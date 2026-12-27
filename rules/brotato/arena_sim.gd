@@ -2,6 +2,7 @@ extends RefCounted
 
 signal weapon_cast(path: String, melee: bool)
 signal enemy_hit(hit: Dictionary)
+signal wave_cleared(arena)
 
 const CULT_V2 = preload("res://rules/brotato/cultivation_v2.gd")
 const EXTREME = preload("res://rules/brotato/extreme_system.gd")
@@ -620,6 +621,8 @@ func step(dt: float, move_vec: Vector2 = Vector2.ZERO, manual_aim: bool = false,
 
 	# 8. Wave completion check
 	if time_left <= 0.0 and not player_dead:
+		# Let presentation retain the final poses before the arena is emptied.
+		wave_cleared.emit(self)
 		# Settle gold still on the ground before the next phase discards this arena.
 		for pickup in pickups:
 			if str(pickup["kind"]) == "gold":

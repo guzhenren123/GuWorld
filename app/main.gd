@@ -5,6 +5,7 @@ const BrotatoUI = preload("res://app/brotato_ui.gd")
 const CombatAudio = preload("res://app/combat_audio.gd")
 const BgmPlayer = preload("res://app/bgm_player.gd")
 const DisplaySettings = preload("res://app/display_settings.gd")
+const PhaseTransition = preload("res://app/phase_transition.gd")
 
 const SAVE_PATH := "user://brotato.v1"
 const GRAPHICS_PATH := "user://graphics.cfg"
@@ -13,6 +14,7 @@ var brotato := BrotatoUI.new()
 var combat_audio := CombatAudio.new()
 var bgm_player := BgmPlayer.new()
 var display := DisplaySettings.new()
+var transition := PhaseTransition.new()
 var seed_value: int:
 	get:
 		return brotato.setup_seed
@@ -31,6 +33,8 @@ var fx: bool:
 		brotato.show_fx = value
 var mouse_blocked := false
 var save_path := SAVE_PATH
+var transitions_enabled := true
+var _last_screen_tag := ""
 var _ground_layer: Node2D
 var _telegraph_layer: Node2D
 var _shadow_layer: Node2D
@@ -43,12 +47,14 @@ func _ready() -> void:
 	add_child(combat_audio)
 	add_child(bgm_player)
 	brotato.combat_audio = combat_audio
+	brotato.wave_cleared.connect(_begin_wave_outro)
 	if not brotato.ensure_loaded():
 		push_error("纯 Mod 数据（content/mod）加载失败，无法启动")
 		get_tree().quit(1)
 		return
 	brotato.disp = display
 	_load_graphics()
+	_last_screen_tag = _screen_tag()
 	_sync_bgm()
 	brotato.prepare_menu_art(art)
 	display.apply(get_window())
@@ -120,7 +126,9 @@ func _load_graphics() -> void:
 		brotato.depth_25d = bool(config.get_value("graphics", "depth_25d", true))
 		combat_audio.enabled = bool(config.get_value("audio", "combat", true))
 		bgm_player.load_from(config)
+		transitions_enabled = bool(config.get_value("ui", "transitions", true))
 	display.load_from(config, get_window())
+	transition.enabled = transitions_enabled and not OS.get_cmdline_user_args().has("--no-transitions")
 
 
 func _save_graphics() -> void:
@@ -129,6 +137,7 @@ func _save_graphics() -> void:
 	config.set_value("graphics", "hud_layout", brotato.hud_layout)
 	config.set_value("graphics", "effects", brotato.show_fx)
 	config.set_value("graphics", "depth_25d", brotato.depth_25d)
+	config.set_value("ui", "transitions", transitions_enabled)
 	config.set_value("audio", "combat", combat_audio.enabled)
 	bgm_player.save_to(config)
 	display.save_to(config)
@@ -139,7 +148,8 @@ func _save_graphics() -> void:
 func _sync_bgm() -> void:
 	if bgm_player == null:
 		return
-	bgm_player.sync_state(brotato.phase_tag(), brotato.current_arena_id(), paused)
+	var tag := "wave" if brotato.wave_outro != null else brotato.phase_tag()
+	bgm_player.sync_state(tag, brotato.current_arena_id(), paused)
 
 
 func _on_window_resized() -> void:
@@ -321,6 +331,9 @@ func _input(event: InputEvent) -> void:
 	if k == KEY_F9:
 		_load()
 		return
+	# A combat hotkey (1–4 or R) must not choose a hidden upgrade or retry.
+	if brotato.wave_outro != null and k in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_R]:
+		return
 	if k == KEY_TAB and not buttons.is_empty():
 		pointer = Vector2(-1, -1)
 		var direction := -1 if event.shift_pressed else 1
@@ -385,7 +398,38 @@ func _physics_process(_delta: float) -> void:
 		brotato.motion.hold()
 
 
+func _begin_wave_outro(arena) -> void:
+	if not transition.enabled or arena != brotato.sim or not _battle_active():
+		return
+	brotato.wave_outro = BrotatoUI.WAVE_OUTRO.new(arena, not brotato.show_fx, get_local_mouse_position())
+	transition.active = false
+	_last_screen_tag = "wave"
+	buttons.clear()
+	focus = -1
+	queue_redraw()
+
+
+func _advance_wave_outro(delta: float) -> bool:
+	var outro := brotato.wave_outro
+	if outro == null:
+		return false
+	queue_redraw()
+	if not transition.enabled or brotato.heroes.opened or _has_wave_overlay() \
+			or brotato.phase_tag() not in ["levelup", "shop", "victory"]:
+		brotato.wave_outro = null
+		return false
+	if outro.advance(delta):
+		return false
+	brotato.wave_outro = null
+	return true
+
+
 func _process(delta: float) -> void:
+	var after_wave := _advance_wave_outro(delta)
+	_watch_phase(after_wave)
+	# The frame ending the cover must not also advance the new reveal.
+	if not after_wave and transition.advance(delta):
+		queue_redraw()
 	art.advance_loading()
 	_sync_bgm()
 	if not is_physics_processing():
@@ -393,7 +437,7 @@ func _process(delta: float) -> void:
 	if _battle_active():
 		brotato.motion.sample(brotato.sim, Engine.get_physics_interpolation_fraction())
 		queue_redraw()
-	elif not help_open and not paused:
+	elif brotato.wave_outro == null and not help_open and not paused:
 		var hero_changed: bool = brotato.heroes.advance(delta)
 		var idle_changed: bool = brotato.step_idle(delta)
 		if hero_changed or idle_changed:
@@ -403,13 +447,98 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
+func _screen_tag() -> String:
+	if brotato.wave_outro != null:
+		return "wave"
+	var phase_tag := brotato.phase_tag()
+	if brotato.heroes.opened:
+		return phase_tag + "|gallery"
+	return phase_tag
+
+
+func _visual_screen_tag(screen_tag: String) -> String:
+	return "gallery" if screen_tag.ends_with("|gallery") else screen_tag
+
+
+func _watch_phase(after_wave := false) -> void:
+	var current := _screen_tag()
+	if _last_screen_tag.is_empty():
+		_last_screen_tag = current
+		return
+	if current == _last_screen_tag:
+		return
+	var previous := _last_screen_tag
+	_last_screen_tag = current
+	var previous_visual := _visual_screen_tag(previous)
+	var current_visual := _visual_screen_tag(current)
+	if previous_visual == current_visual:
+		return
+	var opts := _transition_info(previous_visual, current_visual)
+	opts["after_wave"] = after_wave
+	transition.begin(previous_visual, current_visual, opts)
+	queue_redraw()
+
+
+func _transition_info(_from_tag: String, to_tag: String) -> Dictionary:
+	var th = brotato.th
+	var info_data := {
+		"ink": th.c("bg_paper").darkened(0.82),
+		"paper": th.c("bg_paper"),
+		"gold": th.c("border_gold"),
+		"cinnabar": th.c("cinnabar"),
+		"reduced": not brotato.show_fx,
+	}
+	var wave_no := int(brotato.run.wave) if brotato.run != null else 0
+	var arena_name := ""
+	var char_name := ""
+	if brotato.run != null:
+		arena_name = str(brotato.run.arena.get("name", brotato.current_arena_id()))
+		char_name = str(brotato.run.char_def.get("name", "蛊师"))
+	info_data["wave"] = wave_no
+	info_data["seed"] = hash(_from_tag + ">" + to_tag + ":" + str(wave_no))
+	match to_tag:
+		"setup":
+			info_data["title"] = "出征台"
+			info_data["subtitle"] = "择蛊师 · 定起始蛊 · 选战场"
+		"awaken":
+			info_data["title"] = "开窍"
+			var physique := "先天体质"
+			if brotato.run != null:
+				physique = str(brotato.run.char_def.get("physique_name", physique)).split("（")[0]
+			info_data["subtitle"] = "%s · %s" % [char_name, physique]
+		"wave":
+			info_data["title"] = "第 %d 波" % maxi(1, wave_no)
+			info_data["subtitle"] = "%s · 入局" % (arena_name if not arena_name.is_empty() else "秘境战场")
+		"levelup":
+			info_data["title"] = "机缘"
+			info_data["subtitle"] = "第 %d 波 · 领取升级" % maxi(1, wave_no)
+		"shop":
+			info_data["title"] = "宝鉴"
+			info_data["subtitle"] = "第 %d 波后 · 波间整备" % maxi(1, wave_no)
+		"victory":
+			info_data["title"] = "通关"
+			info_data["subtitle"] = "二十波 · 蛊道大成"
+			info_data["badge"] = "胜"
+		"defeat":
+			info_data["title"] = "身殒"
+			info_data["subtitle"] = "春秋蝉尽 · 重头再来"
+			info_data["badge"] = "败"
+		"gallery":
+			info_data["title"] = "蛊师列传"
+			info_data["subtitle"] = "三师六貌 · 点选定形"
+		"none":
+			info_data["title"] = "蛊界"
+			info_data["subtitle"] = "蛊真人 · 土豆兄弟 纯 MOD 独立版"
+	return info_data
+
+
 func _has_wave_overlay() -> bool:
 	return brotato.tut_ui != null and (brotato.tut_ui.tutorial_open or brotato.tut_ui.theme_picker_open or brotato.tut_ui.settings_open)
 
 
 func _draw() -> void:
-	var in_wave := brotato.phase_tag() == "wave" and not brotato.heroes.opened and not paused and not _has_wave_overlay()
-	var wave_visible := brotato.phase_tag() == "wave" and not brotato.heroes.opened and brotato.sim != null
+	var wave_visible := _screen_tag() == "wave" and brotato.sim != null
+	var in_wave := wave_visible and not paused and not _has_wave_overlay()
 	if _ground_layer != null:
 		if wave_visible and brotato.depth_25d:
 			var next_ground := brotato.prepare_25d_layers(art, vp_size(),
@@ -430,7 +559,7 @@ func _draw() -> void:
 			_shadow_layer.visible = false
 			_actors_layer.visible = false
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if in_wave else CanvasItem.TEXTURE_FILTER_LINEAR
-	if brotato.phase_tag() != "wave" or brotato.heroes.opened:
+	if not wave_visible:
 		background()
 	if brotato.is_active():
 		brotato.render(self)
@@ -440,7 +569,7 @@ func _draw() -> void:
 			brotato.render_overlay(self)
 	if help_open:
 		Menus.help(self)
-	if brotato.phase_tag() == "wave" and not info.is_empty() and Time.get_ticks_msec() <= info_until:
+	if wave_visible and not info.is_empty() and Time.get_ticks_msec() <= info_until:
 		var vp := vp_size()
 		var banner := Rect2((vp.x - 380.0) * 0.5, vp.y - 128.0, 380.0, 38.0)
 		if brotato.th != null and brotato.th.is_mcs() and brotato.th.ui_tex("jade_tab") != null:
@@ -452,3 +581,8 @@ func _draw() -> void:
 			centered(banner.position.x, banner.position.y + 8, banner.size.x, info, 16, GOLD)
 	else:
 		toast()
+	if brotato.wave_outro != null:
+		var alpha := brotato.wave_outro.cover_opacity()
+		if alpha > 0.0:
+			draw_rect(Rect2(Vector2.ZERO, vp_size()), Color(brotato.th.c("bg_paper").darkened(0.82), alpha))
+	transition.draw(self, brotato.th, vp_size())

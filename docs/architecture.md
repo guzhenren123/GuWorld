@@ -6,7 +6,7 @@
 
 ![GuWorld 运行时架构。主场景驱动阶段，阶段协调一局数据和单波模拟，视听层读取状态，存档分别保存局内与战斗数据。](architecture.svg)
 
-从 [main.gd](../app/main.gd) 沿字面量 `extends`、`preload` 和 `load` 递归去重，本次盘点得到 49 个脚本、113 条脚本引用。`app/` 有 25 个，`rules/brotato/` 有 23 个，`adapters/` 有 1 个。总图按运行职责归组。场景节点、动态资源、JSON、着色器及测试脚本另计。文中用文件名的驼峰形式指代脚本，例如 RunState 对应 `run_state.gd`。
+从 [main.gd](../app/main.gd) 沿字面量 `extends`、`preload` 和 `load` 递归去重，本次盘点得到 51 个脚本、115 条脚本引用。`app/` 有 27 个，`rules/brotato/` 有 23 个，`adapters/` 有 1 个。总图按运行职责归组。场景节点、动态资源、JSON、着色器及测试脚本另计。文中用文件名的驼峰形式指代脚本，例如 RunState 对应 `run_state.gd`。
 
 ## 一局流程
 
@@ -42,6 +42,8 @@ stateDiagram-v2
 - **战斗**　`_begin_wave` 创建 [ArenaSim](../rules/brotato/arena_sim.gd)。新波调用 `start_wave_prep`，结算真元补给、重置波内计数、更新魂魄和炼蛊状态。当春秋蝉可用时，战场布置前记录开波快照。第 5、10、15、20 波会在波长的 48% 处触发首领。
 - **结算**　倒计时归零且玩家存活，`ArenaSim.step` 收取地面剩余元石、顽石并标记 `wave_over`。`BrotatoUI.tick` 调用 `finish_wave` 发放收益、处理喂养和补给、结算感悟、生成货架和升级候选。最终波先判胜利。其他波领取完属性、感悟或破境天赋后进入宝鉴。
 - **波间**　商店、空窍、魂魄、道痕、炼蛊、杀招和顽石坊共用 `SHOP`。炼蛊台是带进度的覆盖界面。暂停、教程、主题、设置和形貌预览也各有开关。`Main._battle_active` 控制是否推进战斗。
+- **波末收尾**　`ArenaSim` 清场前发出 `wave_cleared`。[WaveOutro](../app/wave_outro.gd) 保留最后一帧的敌群、拾取物、弹道和 HUD 数值。战场定格后，怪物按与主角的距离由近至远加速倒下。此时 `phase` 和自动存档已经更新，显示键仍是 `wave`，隐藏页面不接受点击、升级或重试。绘制不产生新的击杀或掉落。
+- **完整画面转场**　`Main._watch_phase` 比较显示键与 `heroes.opened` 组成的复合键；变化时由 [PhaseTransition](../app/phase_transition.gd) 在新画面上方绘制确定性墨色揭示。配置项为 `graphics.cfg` 的 `[ui] transitions`，命令行 `--no-transitions` 同时关闭波末收尾与水墨揭示。详见[转场交接](transitions-handoff.md)。
 - **死亡**　`rewind_with_cicada` 回到本波准备后的存档点，撤回波内所得，扣除元海上限 20% 的真元并记录气运代价。每波一次，全局最多两次。无法回溯时进入失败页。失败不自动覆盖上一次存档。
 
 ### 一帧从输入到显示
@@ -90,6 +92,7 @@ stateDiagram-v2
 ### 画面和声音
 
 - [battle_motion.gd](../app/battle_motion.gd) 记录插值与步态，[depth_camera.gd](../app/depth_camera.gd) 统一投影、鼠标反投影与地面预警范围。[battle_art.gd](../app/battle_art.gd) 组织场景对象和绘制排序。2.5D 按 `z = -4 / -3 / -2 / -1` 依次绘制地面、预警、阴影、角色，着色器位于 [app/shaders](../app/shaders/)。
+- [phase_transition.gd](../app/phase_transition.gd) 绘制展卷、晕染、垂帘和落墨四种阶段揭示。它不缓存旧画面；几何抖动由阶段键和波次生成的种子确定，窗口缩放按当前视口重算。
 - [battle_hud.gd](../app/battle_hud.gd) 管三套战斗布局。`F6` 切换，默认 A 墨玉极简。`F7` 切换二维和 2.5D。设置入口在 [tutorial_ui.gd](../app/tutorial_ui.gd)，窗口与分辨率由 [display_settings.gd](../app/display_settings.gd) 处理。
 - 视觉效果分散在 [gu_attack_art.gd](../app/gu_attack_art.gd)、[gu_signature_art.gd](../app/gu_signature_art.gd)、[ice_blade_art.gd](../app/ice_blade_art.gd)、[extreme_art.gd](../app/extreme_art.gd)。[paint.gd](../app/paint.gd) 负责图片解码和纹理缓存，后台任务解码，主线程提交纹理。
 - [combat_audio.gd](../app/combat_audio.gd) 监听 `weapon_cast` 和 `enemy_hit` 信号。更换 `sim` 时重新绑定。[bgm_player.gd](../app/bgm_player.gd) 根据阶段、战场和暂停状态切换音乐。
@@ -161,6 +164,7 @@ sequenceDiagram
 | F5/F9、旧版兼容、锁货、本命、升级、胜利、炼蛊、七战场连续性 | [tests/save_resume.gd](../tests/save_resume.gd) 通过真实主场景连读临时档，检查首领、杀招引导、风道回旋和盗道钩索在相同输入下的结果。`--capture` 还会保存三套 HUD 的暂停画面 |
 | 人物形貌、怪物图集 | [tests/heroes.gd](../tests/heroes.gd) 和 [tests/enemy_art.gd](../tests/enemy_art.gd) |
 | 2D 与 2.5D 规则一致、投影、性能和截图 | [tests/depth_25d.gd](../tests/depth_25d.gd)，`--capture` 增加实机绘制回归 |
+| 阶段转场、列传进出、波末清怪时序、结算一致性、降级和关闭开关 | [tests/transitions.gd](../tests/transitions.gd)，`--capture` 比较停帧像素并保存清怪和揭示关键帧 |
 
 [test.cmd](../test.cmd) 还执行 `--check-build` 启动检查。其他旧测试不在这条默认路径上。数值跑局查 [balance.gd](../tools/balance.gd)、[balance_arsenal.gd](../tools/balance_arsenal.gd)、[balance_monsters.gd](../tools/balance_monsters.gd) 和 [平衡记录](balance.md)。[package.gd](../tools/package.gd) 在 Windows Godot 4.8 环境将脚本、内容、贴图与音乐写入 PCK。传入 `-- --test` 生成带时间戳的试玩包，启动器将存档和配置放到包内 `userdata`。
 

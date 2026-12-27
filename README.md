@@ -9,6 +9,7 @@ Godot 4.8 Windows 单机离线独立版，采用 20 波竞技场生存玩法。�
 双击 [play.cmd](play.cmd)，或用 Godot 4.8 打开 [project.godot](project.godot) 按 F5。
 
 - **主菜单**：按 `Enter` / `1` 直接进入选人、选起始主战蛊与 7 大原著战场开局；按 `F9` / `2` 继续上次进度；左右键 / `N` 调节随机种子。
+- **水墨转场**：撑过一波后，战场短暂停帧，余怪从主角身边向外加速倒下，再以水墨揭示机缘、宝鉴或通关页。按 `V` 关闭战斗特效可缩短动画。在 `graphics.cfg` 的 `[ui]` 下设 `transitions=false`，或用 `--no-transitions` 运行，可跳过收尾和所有界面转场。
 
 ## 蛊师列传
 
@@ -64,7 +65,7 @@ Godot 4.8 Windows 单机离线独立版，采用 20 波竞技场生存玩法。�
 
 ## 测试与数据重新导入
 
-- 运行 [test.cmd](test.cmd) 执行端到端规则、存读档、UI 流程与启动验证。使用 `test.cmd --capture` 可额外运行实机战斗截图回归，并检查绘制日志。
+- 运行 [test.cmd](test.cmd) 执行端到端规则、存读档、UI 流程、转场状态与启动验证。使用 `test.cmd --capture` 可额外检查实机战斗截图、波末停帧与转场关键帧，以及绘制日志。
 - 20 波跑局与蛊虫定点测量见[数值平衡记录](docs/balance.md)。
 - 怪物沿用电狼的粗墨边、两到三档明暗、局部高亮和可辨剪影。同一只怪的三帧须对齐身体与脚点，保持比例和朝向一致。透明三帧原稿放在 [art/source/enemy_strips](art/source/enemy_strips/)，在 [怪物目录](art/source/enemy_catalog.json) 登记。第 0 帧是准备姿势。若第 1 或第 2 帧是明确挥砍、放招或出拳，填写 `attack_frame`，游戏会在对应攻击动作时使用这帧。
 - 在项目根目录运行 `godot --headless --path . --script res://tools/build_enemy_atlas.gd`，也可运行 `python tools/build_enemy_atlas.py` 调用项目附带的 Godot。图集与备用静态图一起生成。分别追加 `-- --check` 或 `--check` 可复验产物。
