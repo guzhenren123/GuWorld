@@ -160,7 +160,8 @@ func draw_theme_picker(ui: CanvasItem, th, hits: Array, vp: Vector2) -> void:
 	th.seal_btn(ui, hits, "theme_close", Rect2(box.end.x - 154, fy_t, 136, 38), "完成 [Esc]", true, 14)
 
 
-func draw_settings(ui: CanvasItem, th, disp, detail: int, detail_names: Array, show_fx: bool, hits: Array, vp: Vector2) -> void:
+func draw_settings(ui: CanvasItem, th, disp, detail: int, detail_names: Array, show_fx: bool,
+		hud_layout: int, hits: Array, vp: Vector2) -> void:
 	if not settings_open or disp == null:
 		return
 	ui.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.05, 0.04, 0.03, 0.58), true)
@@ -282,6 +283,16 @@ func draw_settings(ui: CanvasItem, th, disp, detail: int, detail_names: Array, s
 		var flbl := "%d" % fv if fv > 0 else "不限"
 		var f_sel: bool = (int(disp.fps_cap) == fv)
 		th.btn(ui, hits, "disp_fps:%d" % fv, Rect2(lx + 62.0 + float(fi) * (fw + 6.0), ly - 6, fw, 32), flbl, f_sel, true, f_sel, 12)
+
+	var hud_names := preload("res://app/battle_hud.gd").LABELS
+	ly += 33.0
+	th.txt(ui, "body", Vector2(lx, ly + 19), "战斗 HUD", 11, th.c("ink_muted"))
+	var hud_width := (lw_in - 68.0 - 12.0) / float(hud_names.size())
+	for i in hud_names.size():
+		var active := i == hud_layout
+		th.btn(ui, hits, "set_hud_layout:%d" % i,
+			Rect2(lx + 68.0 + i * (hud_width + 6.0), ly, hud_width, 29),
+			hud_names[i], active, true, active, 11)
 
 	# Right Card: Battle Detail, FX, Audio/BGM, Theme Shortcut
 	var rc := Rect2(x0 + card_w + card_gap, y, card_w, card_h)

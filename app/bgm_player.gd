@@ -58,6 +58,13 @@ func _ready() -> void:
 		_ensure_active_playing()
 
 
+func _exit_tree() -> void:
+	for deck in _decks:
+		deck.stop()
+		deck.stream = null
+	_stream_cache.clear()
+
+
 func _process(delta: float) -> void:
 	if _decks.is_empty():
 		return

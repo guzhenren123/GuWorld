@@ -7,10 +7,14 @@ const REFINE = preload("res://rules/brotato/refinement_system.gd")
 const DAO = preload("res://rules/brotato/dao_traits.gd")
 const DAO_TALENT = preload("res://rules/brotato/dao_talent_tree.gd")
 const DIFFICULTY = preload("res://rules/brotato/difficulty.gd")
+const SHOP_SYS = preload("res://rules/brotato/shop_system.gd")
+const SERIALIZER = preload("res://rules/brotato/run_serializer.gd")
 const MOD_EXT = preload("res://rules/brotato/mod_catalog_ext.gd")
 const MOD_CATALOG = preload("res://rules/brotato/mod_catalog.gd")
 
-const MAX_WEAPONS := 6
+const MAX_WEAPONS := 4
+const SLOT_ROLES: Array[String] = ["attack", "defense", "movement", "control"]
+const ROLE_NAMES := {"attack": "攻", "defense": "防", "movement": "移", "control": "辅"}
 const SHOP_SLOTS := 4
 const CICADA_LUCK_COST := 10
 
@@ -243,11 +247,20 @@ func get_weapon_gu_rank(w_entry: Dictionary) -> int:
 	return clampi(int(w_entry.get("tier", 0)) + 1, 1, 4)
 
 
+func is_weapon_overcast(slot: int) -> bool:
+	if slot < 0 or slot >= weapons.size():
+		return false
+	if not bool(cult.get("overcast_enabled", false)):
+		return false
+	var weapon: Dictionary = weapons[slot]
+	return get_weapon_gu_rank(weapon) == int(cult.get("zhuanshu", 1)) + 1 and not can_use_lotus_bridge(weapon)
+
+
 func can_activate_weapon(slot: int) -> bool:
 	if slot < 0 or slot >= weapons.size():
 		return false
 	var weapon: Dictionary = weapons[slot]
-	return get_weapon_gu_rank(weapon) <= int(cult.get("zhuanshu", 1)) or can_use_lotus_bridge(weapon)
+	return get_weapon_gu_rank(weapon) <= int(cult.get("zhuanshu", 1)) or can_use_lotus_bridge(weapon) or is_weapon_overcast(slot)
 
 
 func can_use_lotus_bridge(weapon: Dictionary) -> bool:
@@ -256,8 +269,70 @@ func can_use_lotus_bridge(weapon: Dictionary) -> bool:
 		and int(items.get("item_ri_heavenly_essence_lotus", 0)) > 0
 
 
+func weapon_role(id: String) -> String:
+	var k := str((defs.weapons_by_id.get(id, {}) as Dictionary).get("kind", "ranged"))
+	if k in ["defense", "movement", "control"]:
+		return k
+	return "attack"
+
+
+func attack_slot_cap() -> int:
+	var tier_idx := SOUL.get_tier_index(float(soul.get("value", 10.0)))
+	if tier_idx >= 5:
+		return 4
+	if tier_idx >= 3:
+		return 3
+	if tier_idx >= 1:
+		return 2
+	return 1
+
+
+func role_slot_cap(role: String) -> int:
+	return attack_slot_cap() if role == "attack" else 1
+
+
+func max_weapon_slots() -> int:
+	return attack_slot_cap() + 3
+
+
+func next_attack_slot_soul_req() -> Dictionary:
+	var cap := attack_slot_cap()
+	if cap <= 1:
+		return {"slot": 2, "tier_name": "十人魂", "min": 100}
+	if cap == 2:
+		return {"slot": 3, "tier_name": "千人魂", "min": 700}
+	if cap == 3:
+		return {"slot": 4, "tier_name": "十万人魂", "min": 2500}
+	return {}
+
+
+func find_role_slots(role: String) -> Array[int]:
+	var out: Array[int] = []
+	for i in range(weapons.size()):
+		if weapon_role(str(weapons[i]["id"])) == role:
+			out.append(i)
+	return out
+
+
+func find_role_slot(role: String) -> int:
+	for i in range(weapons.size()):
+		if weapon_role(str(weapons[i]["id"])) == role:
+			return i
+	return -1
+
+
+func weapon_sell_price(slot: int) -> int:
+	if slot < 0 or slot >= weapons.size():
+		return 0
+	var td := weapon_tier_data(weapons[slot])
+	return maxi(5, int(round(float(td.get("value", 15)) * 0.60)))
+
+
 func add_weapon(fam_id: String, tier: int = 0, quality: String = "normal") -> bool:
-	if weapons.size() >= MAX_WEAPONS or not defs.weapons_by_id.has(fam_id):
+	if weapons.size() >= max_weapon_slots() or not defs.weapons_by_id.has(fam_id):
+		return false
+	var role := weapon_role(fam_id)
+	if find_role_slots(role).size() >= role_slot_cap(role):
 		return false
 	var w := _new_weapon_entry(fam_id, tier, quality)
 	weapons.append(w)
@@ -312,14 +387,11 @@ func replace_weapon_in_slot(slot: int, new_fam_id: String, tier: int, quality: S
 func add_item(item_id: String, count: int = 1) -> bool:
 	if not defs.items_by_id.has(item_id):
 		return false
-	if is_utility_gu(item_id) and count > 0 and weapons.size() < MAX_WEAPONS:
-		if count == 1:
-			return add_weapon(item_id)
-		while count > 0 and weapons.size() < MAX_WEAPONS:
-			add_weapon(item_id)
+	if is_utility_gu(item_id) and count > 0 and weapons.size() < max_weapon_slots() and find_role_slots(weapon_role(item_id)).size() < role_slot_cap(weapon_role(item_id)):
+		if add_weapon(item_id):
 			count -= 1
-		if count == 0:
-			return true
+			if count <= 0:
+				return true
 	var item: Dictionary = defs.items_by_id[item_id]
 	var max_nb: int = -1 if is_utility_gu(item_id) else int(item.get("max_nb", -1))
 	var cur: int = int(items.get(item_id, 0))
@@ -610,9 +682,19 @@ func effective_weapon_stats(slot: int, st: Dictionary) -> Dictionary:
 	if int((refinement.get("injured_weapons", {}) as Dictionary).get(tkey, 0)) > 0:
 		dmg *= 0.85
 
+	var is_attack := not bool(wdef.get("utility", false))
+	if is_attack:
+		var role_dmg_mults: Array = [2.10, 2.35, 2.65, 3.00]
+		dmg *= float(role_dmg_mults[clampi(gu_rank - 1, 0, 3)])
+		var atk_share_mults: Array = [1.00, 0.72, 0.58, 0.48]
+		var atk_cnt := clampi(find_role_slots("attack").size(), 1, 4)
+		dmg *= float(atk_share_mults[atk_cnt - 1])
+	var eff_cd := _effective_weapon_cooldown(cd_frames, st, pmods, 24.0 if not is_attack else 3.2)
+	if is_attack:
+		eff_cd = maxf(0.11, eff_cd * 0.68)
 	return {
 		"damage": maxf(1.0, dmg),
-		"cooldown": _effective_weapon_cooldown(cd_frames, st, pmods, 24.0 if bool(wdef.get("utility", false)) else 3.2),
+		"cooldown": eff_cd,
 		"cooldown_frames": cd_frames,
 		"range": clampf(rng_px, 68.0, 760.0),
 		"crit_chance": clampf(crit_ch, 0.0, 0.95),
@@ -653,8 +735,12 @@ func _weapon_essence_cost(weapon: Dictionary, frames: float, path_discount: floa
 	if bool(definition.get("utility", false)):
 		frames = 1.0
 		cost_weight = float(definition["cost"]) / 30.0
+	else:
+		cost_weight *= 0.78
 	if can_use_lotus_bridge(weapon):
 		cost_weight *= 1.5
+	elif bool(cultivation.get("overcast_enabled", false)) and get_weapon_gu_rank(weapon) == int(cultivation.get("zhuanshu", 1)) + 1:
+		cost_weight *= 2.2
 	if int(cultivation.get("gu_feed_due", 0)) > 0:
 		cost_weight *= 1.25
 	var base := CULT_V2.compute_weapon_essence_cost(cultivation, get_weapon_gu_rank(weapon),
@@ -662,35 +748,7 @@ func _weapon_essence_cost(weapon: Dictionary, frames: float, path_discount: floa
 	return base * (1.0 - clampf(path_discount, 0.0, 0.50))
 
 
-func refresh_killer_moves() -> void:
-	var w_counts := {}
-	for w in weapons:
-		var wid := str(w["id"])
-		w_counts[wid] = int(w_counts.get(wid, 0)) + 1
-
-	var newly_unlocked: Array[String] = []
-	var old_ids := {}
-	for km in killer_moves:
-		old_ids[str(km["id"])] = true
-
-	killer_moves.clear()
-	for km in defs.killer_moves:
-		if _matches_requirements(km.get("required_gu", []), w_counts):
-			killer_moves.append(km)
-		elif _matches_alt_requirements(km.get("alternate_required_gu", []), w_counts):
-			killer_moves.append(km)
-		else:
-			continue
-		var kid: String = str(km["id"])
-		if not km_cooldowns.has(kid):
-			km_cooldowns[kid] = 0.0
-		if not old_ids.has(kid):
-			newly_unlocked.append(str(km["name"]))
-	if not newly_unlocked.is_empty():
-		add_log("领悟杀招：%s！" % "、".join(newly_unlocked))
-
-
-func _matches_requirements(req_list: Array, w_counts: Dictionary) -> bool:
+func _matches_requirements(req_list: Array, w_counts: Dictionary, max_w_rank: Dictionary = {}) -> bool:
 	if req_list.is_empty():
 		return false
 	for req in req_list:
@@ -700,6 +758,8 @@ func _matches_requirements(req_list: Array, w_counts: Dictionary) -> bool:
 		var owned := 0
 		if gtype == "weapon" or defs.weapons_by_id.has(gid):
 			owned = int(w_counts.get(gid, 0))
+			if cnt > 1 and int(max_w_rank.get(gid, 0)) >= cnt:
+				owned = cnt
 		else:
 			owned = int(items.get(gid, 0))
 		if owned < cnt:
@@ -707,23 +767,63 @@ func _matches_requirements(req_list: Array, w_counts: Dictionary) -> bool:
 	return true
 
 
+func refresh_killer_moves(announce := true) -> void:
+	var w_counts := {}
+	var max_w_rank := {}
+	for w in weapons:
+		var wid := str(w["id"])
+		w_counts[wid] = int(w_counts.get(wid, 0)) + 1
+		max_w_rank[wid] = maxi(int(max_w_rank.get(wid, 0)), int(w.get("tier", 0)) + 1)
+
+	var newly_unlocked: Array[String] = []
+	var old_ids := {}
+	for km in killer_moves:
+		old_ids[str(km["id"])] = true
+
+	killer_moves.clear()
+	for km in defs.killer_moves:
+		if _matches_requirements(km.get("required_gu", []), w_counts, max_w_rank):
+			killer_moves.append(km)
+		elif _matches_alt_requirements(km.get("alternate_required_gu", []), w_counts, max_w_rank):
+			killer_moves.append(km)
+		else:
+			continue
+		var kid: String = str(km["id"])
+		if not km_cooldowns.has(kid):
+			km_cooldowns[kid] = 0.0
+		if not old_ids.has(kid):
+			newly_unlocked.append(str(km["name"]))
+	if announce and not newly_unlocked.is_empty():
+		add_log("领悟杀招：%s！" % "、".join(newly_unlocked))
+
+
 func can_activate_killer_move(km: Dictionary) -> bool:
 	var usable := {}
+	var max_w_rank := {}
 	for slot in range(weapons.size()):
 		if can_activate_weapon(slot):
 			var id := str(weapons[slot]["id"])
 			usable[id] = int(usable.get(id, 0)) + 1
-	return _matches_requirements(km.get("required_gu", []), usable) \
-		or _matches_alt_requirements(km.get("alternate_required_gu", []), usable)
+			max_w_rank[id] = maxi(int(max_w_rank.get(id, 0)), int(weapons[slot].get("tier", 0)) + 1)
+	return _matches_requirements(km.get("required_gu", []), usable, max_w_rank) \
+		or _matches_alt_requirements(km.get("alternate_required_gu", []), usable, max_w_rank)
 
 
-func _matches_alt_requirements(alt_groups: Array, w_counts: Dictionary) -> bool:
+func _matches_alt_requirements(alt_groups: Array, w_counts: Dictionary, max_w_rank: Dictionary = {}) -> bool:
 	if alt_groups.is_empty():
 		return false
 	for grp in alt_groups:
-		if grp is Array and _matches_requirements(grp, w_counts):
+		if grp is Array and _matches_requirements(grp, w_counts, max_w_rank):
 			return true
 	return false
+
+
+func missing_killer_move_components() -> Dictionary:
+	return SHOP_SYS.missing_killer_move_components(self)
+
+
+func offer_build_badge(off: Dictionary) -> Dictionary:
+	return SHOP_SYS.offer_build_badge(self, off)
 
 
 func is_weapon_natal(slot: int) -> bool:
@@ -818,6 +918,13 @@ func dismantle_weapon(slot: int) -> Dictionary:
 
 
 func _shift_slot_maps_after_remove(removed_slot: int) -> void:
+	var primary := int(cult.get("primary_weapon_slot", 0))
+	if primary >= removed_slot:
+		cult["primary_weapon_slot"] = primary - 1 if primary > removed_slot else 0
+	for embryo in refinement.get("embryos", []):
+		var bound := int(embryo.get("weapon_slot", -1))
+		if bound >= removed_slot:
+			embryo["weapon_slot"] = bound - 1 if bound > removed_slot else -1
 	var nat: Dictionary = refinement.get("natal_gu", {})
 	if str(nat.get("type", "")) == "weapon":
 		var ns: int = int(nat.get("slot", -1))
@@ -893,7 +1000,7 @@ func preview_recipe_check(recipe: Dictionary, options: Dictionary) -> Dictionary
 				var ok_item := fusion_material_count(need_i) >= need_c or (alt_i != "" and fusion_material_count(alt_i) >= 1)
 				if not ok_item:
 					return {"ok": false, "reason": "缺少辅蛊：%s×%d" % [str((defs.items_by_id.get(need_i, {}) as Dictionary).get("name", need_i)), need_c], "gold": req_gold}
-				if weapons.size() >= MAX_WEAPONS and is_utility_gu(str(recipe.get("out_id", ""))) and not bool(recipe.get("out_weapon", false)) and need_w.is_empty():
+				if weapons.size() >= max_weapon_slots() and is_utility_gu(str(recipe.get("out_id", ""))) and not bool(recipe.get("out_weapon", false)) and need_w.is_empty():
 					var use_alt := fusion_material_count(need_i) < need_c
 					var material := alt_i if use_alt else need_i
 					var count := 1 if use_alt else need_c
@@ -942,7 +1049,11 @@ func begin_orbit_refinement(recipe: Dictionary, options: Dictionary) -> Dictiona
 
 
 func finish_orbit_refinement(sess: Dictionary, forced_roll: float = -1.0) -> Dictionary:
-	var outcome := REFINE.finalize_orbit(sess, cult, forced_roll)
+	if sess.get("phase") == "done":
+		return sess.get("outcome", {})
+	var outcome := REFINE.finalize_orbit(sess, cult, rng, forced_roll)
+	if not outcome.has("status"):
+		return outcome
 	var recipe: Dictionary = sess.get("recipe", {})
 	var cat: String = str(recipe.get("category", ""))
 	var slot: int = int(sess.get("weapon_slot", -1))
@@ -1009,7 +1120,7 @@ func finish_orbit_refinement(sess: Dictionary, forced_roll: float = -1.0) -> Dic
 								_shift_slot_maps_after_remove(i)
 								break
 					var output := str(recipe.get("out_id", ""))
-					if is_utility_gu(output) and weapons.size() < MAX_WEAPONS:
+					if is_utility_gu(output) and weapons.size() < max_weapon_slots():
 						add_weapon(output, maxi(0, int(recipe.get("rank", 1)) - 1), qgrade)
 					else:
 						add_item(output, 1)
@@ -1037,240 +1148,51 @@ func finish_orbit_refinement(sess: Dictionary, forced_roll: float = -1.0) -> Dic
 
 
 static func shop_max_tier_for_rank(player_rank: int) -> int:
-	return clampi(player_rank, 1, 3)
+	return SHOP_SYS.shop_max_tier_for_rank(player_rank)
 
 
 static func shop_tier_chances(player_rank: int, luck: int, mode: String = DIFFICULTY.STANDARD) -> Array[float]:
-	var lp := maxf(0.0, float(luck))
-	var p1 := 0.0
-	var p2 := 0.0
-	var p3 := 0.0
-	match clampi(player_rank, 1, 5):
-		1:
-			p1 = clampf(0.10 + lp * 0.003, 0.10, 0.35)
-		2:
-			p2 = clampf(0.08 + lp * 0.0025, 0.08, 0.26)
-			p1 = clampf(0.28 + lp * 0.0035, 0.28, 0.50)
-		3:
-			p3 = clampf(0.06 + lp * 0.0020, 0.06, 0.20)
-			p2 = clampf(0.22 + lp * 0.0030, 0.22, 0.40)
-			p1 = 0.34
-		4:
-			p3 = clampf(0.14 + lp * 0.0028, 0.14, 0.34)
-			p2 = clampf(0.28 + lp * 0.0022, 0.28, 0.40)
-			p1 = 0.32
-		_:
-			p3 = clampf(0.20 + lp * 0.0030, 0.20, 0.42)
-			p2 = clampf(0.30 + lp * 0.0020, 0.30, 0.40)
-			p1 = 0.28
-	var sum_hi := p1 + p2 + p3
-	if sum_hi > 0.92:
-		var scale := 0.92 / sum_hi
-		p1 *= scale
-		p2 *= scale
-		p3 *= scale
-		sum_hi = 0.92
-	var high_tier_rate := float(DIFFICULTY.profile(mode)["shop_high_tier"])
-	var p0 := maxf(0.0, 1.0 - sum_hi * high_tier_rate)
-	return [p0, p1 * high_tier_rate, p2 * high_tier_rate, p3 * high_tier_rate]
+	return SHOP_SYS.shop_tier_chances(player_rank, luck, mode)
 
 
 func _roll_shop_tier(player_rank: int, luck: int) -> int:
-	var chances := shop_tier_chances(player_rank, luck, difficulty_id)
-	var r := rng.randf()
-	var acc := 0.0
-	for t in [3, 2, 1]:
-		acc += chances[t]
-		if r < acc:
-			return t
-	return 0
+	return SHOP_SYS.roll_shop_tier(self, player_rank, luck)
 
 
-func roll_shop(is_reroll: bool = false) -> void:
-	var st := compute_stats()
-	var luck: int = int(st.get("luck", 0))
-	var luck_factor: float = float(luck) * 0.004
-	var player_rank: int = clampi(int(cult.get("zhuanshu", 1)), 1, 5)
-	var main_p: String = str(cult.get("main_path", ""))
-	var locked: bool = bool(cult.get("main_path_locked", false))
-	var w_rep_rate := 0.45 if locked else 0.32
-	var i_rep_rate := 0.32 if locked else 0.22
-
-	var new_offers: Array = []
-	var new_locked: Array = []
-	for slot in range(SHOP_SLOTS):
-		var previous: Dictionary = shop_offers[slot] if slot < shop_offers.size() and shop_offers[slot] is Dictionary else {}
-		if slot < shop_locked.size() and bool(shop_locked[slot]) and not previous.is_empty() and not bool(previous.get("bought", false)):
-			new_offers.append(previous.duplicate(true))
-			new_locked.append(true)
-			continue
-		new_locked.append(false)
-		var early_stock := not is_reroll and wave <= 3 and slot < 2
-		var is_weapon := early_stock or rng.randf() < (0.48 if weapons.size() < MAX_WEAPONS else 0.31)
-		if is_weapon:
-			new_offers.append(_pick_shop_weapon(player_rank, luck, main_p, w_rep_rate, early_stock))
-		else:
-			var it_offer := _pick_shop_item(player_rank, luck, luck_factor, main_p, i_rep_rate)
-			if it_offer.is_empty():
-				it_offer = _pick_shop_weapon(player_rank, luck, main_p, w_rep_rate)
-			new_offers.append(it_offer)
-	shop_offers = new_offers
-	shop_locked = new_locked
+func roll_shop(is_reroll: bool = false, boss_harvest: bool = false) -> void:
+	SHOP_SYS.roll_shop(self, is_reroll, boss_harvest)
 
 
-func _pick_shop_weapon(player_rank: int, luck: int, main_p: String, replace_rate: float, attack_only := false) -> Dictionary:
-	var attack_pool: Array[Dictionary] = []
-	var utility_pool: Array[Dictionary] = []
-	for w in defs.weapons:
-		var lootable := bool(w.get("can_loot", true)) or (str(w["id"]) == "item_ri_hidden_stone_gu" and bool(unlocked_specials.get("hidden_stone", false)))
-		if lootable:
-			if bool(w.get("utility", false)):
-				utility_pool.append(w)
-			else:
-				attack_pool.append(w)
-	var eligible := utility_pool if not attack_only and not utility_pool.is_empty() and rng.randf() < 0.33 else attack_pool
-	if eligible.is_empty():
-		return {}
-	var chosen: Dictionary = eligible[rng.randi_range(0, eligible.size() - 1)]
-	if main_p != "" and str(chosen.get("path", "")) != main_p and rng.randf() < replace_rate:
-		var same_p: Array[Dictionary] = []
-		for w in eligible:
-			if str(w.get("path", "")) == main_p:
-				same_p.append(w)
-		if not same_p.is_empty():
-			chosen = same_p[rng.randi_range(0, same_p.size() - 1)]
-	var max_tier := shop_max_tier_for_rank(player_rank)
-	var tier := _roll_shop_tier(player_rank, luck)
-	if weapons.size() == MAX_WEAPONS and rng.randf() < 0.30:
-		var upgrade_options: Array[Dictionary] = []
-		for owned in weapons:
-			if attack_only and is_utility_gu(str(owned["id"])):
-				continue
-			if int(owned["tier"]) < 3 and int(owned["tier"]) < player_rank and bool((defs.weapons_by_id[owned["id"]] as Dictionary).get("can_loot", true)):
-				upgrade_options.append(owned)
-		if not upgrade_options.is_empty():
-			var owned: Dictionary = upgrade_options[rng.randi_range(0, upgrade_options.size() - 1)]
-			var matched_tier := mini(int(owned["tier"]), max_tier)
-			var high_tier_rate := float(DIFFICULTY.profile(difficulty_id)["shop_high_tier"])
-			if matched_tier <= tier or high_tier_rate >= 1.0 or rng.randf() < high_tier_rate:
-				chosen = defs.weapons_by_id[owned["id"]]
-				tier = matched_tier
-	var tiers: Array = chosen["tiers"]
-	tier = maxi(tier, int(chosen.get("minimum_tier", 0)))
-	var td: Dictionary = tiers[clampi(tier, 0, tiers.size() - 1)]
-	var price := maxi(10, int(round(float(td.get("value", 20)) * (1.0 + 0.04 * float(wave)))))
-	return {
-		"kind": "weapon",
-		"id": str(chosen["id"]),
-		"tier": tier,
-		"price": price,
-		"bought": false,
-		"name": str(chosen["name"]),
-		"path": str(chosen["path"]),
-		"icon": str(chosen["icon"]),
-		"desc": str(chosen["description"])
-	}
+func _pick_featured_offer(player_rank: int, luck: int, luck_factor: float, main_p: String, km_gaps: Dictionary) -> Dictionary:
+	return SHOP_SYS.pick_featured_offer(self, player_rank, luck, luck_factor, main_p, km_gaps)
 
 
-func _pick_shop_item(player_rank: int, luck: int, luck_factor: float, main_p: String, replace_rate: float) -> Dictionary:
-	var max_tier := shop_max_tier_for_rank(player_rank)
-	var eligible: Array[Dictionary] = []
-	for it in defs.items:
-		var ok_loot := bool(it.get("can_loot", true))
-		var iid := str(it["id"])
-		if not ok_loot:
-			continue
-		if int(it.get("tier", 0)) > max_tier:
-			continue
-		var max_nb: int = int(it.get("max_nb", -1))
-		if max_nb > 0 and int(items.get(iid, 0)) >= max_nb:
-			continue
-		eligible.append(it)
-	if eligible.is_empty():
-		return {}
-	var target_tier := mini(_roll_shop_tier(player_rank, luck), max_tier)
-	var tier_pool: Array[Dictionary] = []
-	for t in range(target_tier, -1, -1):
-		for it in eligible:
-			if int(it.get("tier", 0)) == t:
-				tier_pool.append(it)
-		if not tier_pool.is_empty():
-			break
-	if tier_pool.is_empty():
-		for t in range(target_tier + 1, max_tier + 1):
-			for it in eligible:
-				if int(it.get("tier", 0)) == t:
-					tier_pool.append(it)
-			if not tier_pool.is_empty():
-				break
-	if tier_pool.is_empty():
-		tier_pool = eligible
-	var chosen: Dictionary = tier_pool[rng.randi_range(0, tier_pool.size() - 1)]
-	if main_p != "" and str(chosen.get("path", "")) != main_p and rng.randf() < replace_rate:
-		var same_p: Array[Dictionary] = []
-		for it in tier_pool:
-			if str(it.get("path", "")) == main_p:
-				same_p.append(it)
-		if not same_p.is_empty():
-			chosen = same_p[rng.randi_range(0, same_p.size() - 1)]
-	var price := maxi(8, int(round(float(chosen.get("value", 20)) * (1.0 + 0.04 * float(wave)) * (1.0 + luck_factor * 0.05))))
-	return {
-		"kind": "item",
-		"id": str(chosen["id"]),
-		"tier": int(chosen.get("tier", 0)),
-		"price": price,
-		"bought": false,
-		"name": str(chosen["name"]),
-		"path": str(chosen["path"]),
-		"icon": str(chosen["icon"]),
-		"desc": str(chosen["description"])
-	}
+func _build_weapon_offer(chosen: Dictionary, tier: int) -> Dictionary:
+	return SHOP_SYS.build_weapon_offer(self, chosen, tier)
+
+
+func _build_item_offer(chosen: Dictionary, luck_factor: float) -> Dictionary:
+	return SHOP_SYS.build_item_offer(self, chosen, luck_factor)
+
+
+func _pick_shop_weapon(player_rank: int, luck: int, main_p: String, replace_rate: float, attack_only := false, km_gaps: Dictionary = {}) -> Dictionary:
+	return SHOP_SYS.pick_shop_weapon(self, player_rank, luck, main_p, replace_rate, attack_only, km_gaps)
+
+
+func _pick_shop_item(player_rank: int, luck: int, luck_factor: float, main_p: String, replace_rate: float, km_gaps: Dictionary = {}) -> Dictionary:
+	return SHOP_SYS.pick_shop_item(self, player_rank, luck, luck_factor, main_p, replace_rate, km_gaps)
 
 
 func shang_market_offers() -> Array:
-	if arena_id != "shang_arena" or wave < 6:
-		return []
-	var out: Array = []
-	for iid in ["item_ri_self_reliance_gu", "item_ri_bitter_strength_gu", "item_ri_wind_qi_gu"]:
-		if not defs.items_by_id.has(iid):
-			continue
-		var it: Dictionary = defs.items_by_id[iid]
-		var w_req: int = int(it.get("shang_wave", 8))
-		var owned := int(items.get(iid, 0))
-		var max_nb := int(it.get("max_nb", 1))
-		var price := 110 if iid == "item_ri_wind_qi_gu" else maxi(24, int(round(float(it.get("value", 40)) * (1.0 + 0.03 * float(wave)))))
-		out.append({
-			"id": iid,
-			"name": str(it["name"]),
-			"icon": str(it["icon"]),
-			"desc": str(it["description"]),
-			"wave_req": w_req,
-			"unlocked": wave >= w_req,
-			"owned": max_nb > 0 and owned >= max_nb,
-			"price": price
-		})
-	return out
+	return SHOP_SYS.shang_market_offers(self)
 
 
 func buy_shang_offer(iid: String) -> Dictionary:
-	for off in shang_market_offers():
-		if str(off["id"]) == iid:
-			if not bool(off["unlocked"]):
-				return {"ok": false, "reason": "需第 %d 波开启" % int(off["wave_req"])}
-			if bool(off["owned"]):
-				return {"ok": false, "reason": "已持有上限"}
-			var p: int = int(off["price"])
-			if gold < p:
-				return {"ok": false, "reason": "元石不足"}
-			gold -= p
-			add_item(iid)
-			add_log("商家坊市购入：%s" % str(off["name"]))
-			return {"ok": true}
-	return {"ok": false, "reason": "无效商品"}
+	return SHOP_SYS.buy_shang_offer(self, iid)
 
 
 func reroll_cost() -> int:
-	return 0 if free_rerolls > 0 else (3 + reroll_count * 2 + int(wave / 3))
+	return 0 if free_rerolls > 0 else (2 + reroll_count * 2 + int(wave / 5))
 
 
 func reroll_shop() -> bool:
@@ -1287,93 +1209,15 @@ func reroll_shop() -> bool:
 
 
 func shop_offer_status(off: Dictionary) -> Dictionary:
-	if off.is_empty() or bool(off.get("bought", false)):
-		return {"ok": false, "mode": "sold", "reason": "已售罄"}
-	var id := str(off.get("id", ""))
-	var result := {"ok": true, "mode": "item", "reason": ""}
-	if off.get("kind") == "weapon":
-		if not defs.weapons_by_id.has(id):
-			return {"ok": false, "mode": "unavailable", "reason": "货品不可用"}
-		var tier := int(off["tier"])
-		var target := weapons.size()
-		if target >= MAX_WEAPONS:
-			target = -1
-			if tier < 3:
-				for i in range(weapons.size()):
-					if weapons[i]["id"] == id and int(weapons[i]["tier"]) == tier:
-						target = i
-						break
-		if target < 0:
-			return {"ok": false, "mode": "full", "reason": "武器栏已满且无同阶可合一"}
-		result["weapon_slot"] = target
-		result["mode"] = "equipped" if target == weapons.size() else "combined"
-	else:
-		var item: Dictionary = defs.items_by_id.get(id, {})
-		if item.is_empty():
-			return {"ok": false, "mode": "unavailable", "reason": "货品不可用"}
-		var limit := int(item.get("max_nb", -1))
-		if limit > 0 and int(items.get(id, 0)) >= limit:
-			return {"ok": false, "mode": "capped", "reason": "已达持有上限"}
-	if gold < int(off.get("price", 0)):
-		result["ok"] = false
-		result["reason"] = "元石不足"
-	return result
+	return SHOP_SYS.shop_offer_status(self, off)
 
 
 func shop_weapon_timing(off: Dictionary, status: Dictionary, stats: Dictionary) -> Dictionary:
-	var mode: String = status["mode"]
-	if mode not in ["equipped", "combined", "full"]:
-		return {}
-	var slot: int = int(status.get("weapon_slot", -1))
-	var weapon := _new_weapon_entry(off["id"], off["tier"])
-	var cultivation := cult
-	if mode == "combined":
-		weapon = weapons[slot].duplicate()
-		weapon["tier"] = int(weapon["tier"]) + 1
-	elif mode == "equipped":
-		# Equipping a weapon can complete a path synergy or a proficiency stage.
-		var path: String = weapon["path"]
-		stats = compute_stats({}, path)
-		cultivation = cult.duplicate()
-		cultivation["proficiency"] = (cult.get("proficiency", {}) as Dictionary).duplicate()
-		CULT_V2.add_proficiency(cultivation, path, 8.0, true)
-	var mods := DAO_TALENT.aggregate_path_mods(dao_talents, str(weapon["path"]), defs.paths)
-	var rank := get_weapon_gu_rank(weapon)
-	var frames := _weapon_cooldown_frames(rank, weapon_tier_data(weapon),
-		REFINE.quality_bonus_stats(str(weapon["quality"])))
-	return {
-		"essence": _weapon_essence_cost(weapon, frames, float(mods.get("essence_save_pct", 0.0)), cultivation),
-		"cooldown": _effective_weapon_cooldown(frames, stats, mods, 24.0 if is_utility_gu(str(weapon["id"])) else 3.2),
-	}
+	return SHOP_SYS.shop_weapon_timing(self, off, status, stats)
 
 
 func buy_offer(slot: int) -> Dictionary:
-	if slot < 0 or slot >= shop_offers.size():
-		return {"ok": false, "reason": "无效槽位"}
-	var off: Dictionary = shop_offers[slot]
-	var status := shop_offer_status(off)
-	if not bool(status["ok"]):
-		return status
-	var price: int = int(off.get("price", 0))
-	var id: String = off["id"]
-	match str(status["mode"]):
-		"equipped":
-			if not add_weapon(id, int(off["tier"])):
-				return {"ok": false, "reason": "无法装配此蛊"}
-		"combined":
-			var target: int = status["weapon_slot"]
-			weapons[target]["tier"] = int(off["tier"]) + 1
-			_record_owned_rank(id, int(off["tier"]) + 2)
-			if int(insight.get("refinement", 0)) >= 50:
-				gold += 15
-			refresh_killer_moves()
-		"item":
-			if not add_item(id):
-				return {"ok": false, "reason": "已达持有上限"}
-	gold -= price
-	off["bought"] = true
-	shop_locked[slot] = false
-	return {"ok": true, "mode": status["mode"]}
+	return SHOP_SYS.buy_offer(self, slot)
 
 
 func sell_weapon(slot: int) -> Dictionary:
@@ -1858,9 +1702,10 @@ func finish_wave(sim_summary: Dictionary = {}) -> Dictionary:
 			var interest := mini(18, maxi(0, int(gold * 0.08)))
 			gold += interest
 	reroll_count = 0
-	free_rerolls = 1 if (EXTREME.is_active_extreme(cult) and EXTREME.get_physique_key(cult) == "xiaoyao_zhixin") else 0
+	var boss_harvest := wave in [5, 10, 15]
+	free_rerolls = (1 if (EXTREME.is_active_extreme(cult) and EXTREME.get_physique_key(cult) == "xiaoyao_zhixin") else 0) + (1 if boss_harvest else 0)
 	engrave_last_undo.clear()
-	roll_shop(false)
+	roll_shop(false, boss_harvest)
 	if pending_levelups > 0 and levelup_choices.is_empty():
 		roll_levelup_choices()
 	wave_summary = {
@@ -1882,7 +1727,7 @@ func gain_xp(amount: float) -> void:
 		level += 1
 		pending_levelups += 1
 		insight_pending_levels += 1
-		xp_next = float(round(25.0 + float(level) * 18.0 + pow(float(level), 1.35) * 4.5))
+		xp_next = float(round(25.0 + float(level) * 20.0 + pow(float(level), 1.42) * 5.0))
 
 
 func wave_duration() -> float:
@@ -1898,181 +1743,8 @@ func add_log(line: String) -> void:
 
 
 func snapshot() -> Dictionary:
-	return {
-		"v": 2,
-		"char_id": char_id,
-		"arena_id": arena_id,
-		"difficulty_id": difficulty_id,
-		"wave": wave,
-		"gold": gold,
-		"rough_stones": rough_stones.duplicate(true),
-		"stone_shop_bought_wave": stone_shop_bought_wave,
-		"stone_shop_stock": stone_shop_stock.duplicate(true),
-		"xp": xp,
-		"level": level,
-		"xp_next": xp_next,
-		"pending_levelups": pending_levelups,
-		"insight_pending_levels": insight_pending_levels,
-		"insight_offers": insight_offers.duplicate(),
-		"reroll_count": reroll_count,
-		"free_rerolls": free_rerolls,
-		"weapons": weapons.duplicate(true),
-		"items": items.duplicate(true),
-		"item_order": item_order.duplicate(),
-		"unlocked_specials": unlocked_specials.duplicate(true),
-		"stats_bonus": stats_bonus.duplicate(true),
-		"cult": cult.duplicate(true),
-		"soul": soul.duplicate(true),
-		"refinement": refinement.duplicate(true),
-		"marks": marks.duplicate(true),
-		"insight": insight.duplicate(true),
-		"dao_talents": dao_talents.duplicate(true),
-		"engrave_available": engrave_available,
-		"engrave_used": engrave_used,
-		"cicada_uses": cicada_uses,
-		"cicada_last_wave": cicada_last_wave,
-		"awakening_pending": awakening_pending,
-		"pending_perk_pick": pending_perk_pick,
-		"auto_cast_km": auto_cast_km,
-		"kills_total": kills_total,
-		"shop_offers": shop_offers.duplicate(true),
-		"shop_locked": shop_locked.duplicate(true),
-		"log": log.duplicate()
-	}
+	return SERIALIZER.snapshot(self)
 
 
-func restore(raw: Variant) -> bool:
-	if not (raw is Dictionary):
-		return false
-	var d: Dictionary = raw
-	if not (d.get("weapons") is Array) or (d["weapons"] as Array).is_empty():
-		return false
-	var cid: String = str(d.get("char_id", ""))
-	if cid == "" or not defs.characters_by_id.has(cid):
-		return false
-	var aid: String = str(d.get("arena_id", arena_id))
-	if aid != "" and not defs.arenas_by_id.has(aid):
-		return false
-	char_id = cid
-	arena_id = aid
-	char_def = defs.characters_by_id[char_id]
-	arena = defs.arenas_by_id.get(arena_id, arena)
-	difficulty_id = DIFFICULTY.normalize(str(d.get("difficulty_id", DIFFICULTY.STANDARD)))
-	wave = clampi(int(d.get("wave", 1)), 1, max_waves)
-	gold = maxi(0, int(d.get("gold", 30)))
-	rough_stones = (d.get("rough_stones", []) as Array).duplicate(true) if d.get("rough_stones", []) is Array else []
-	stone_shop_bought_wave = int(d.get("stone_shop_bought_wave", -1))
-	stone_shop_stock = (d.get("stone_shop_stock", {}) as Dictionary).duplicate(true) if d.get("stone_shop_stock", {}) is Dictionary else {}
-	xp = maxf(0.0, float(d.get("xp", 0.0)))
-	level = maxi(1, int(d.get("level", 1)))
-	xp_next = maxf(10.0, float(d.get("xp_next", 22.0)))
-	pending_levelups = maxi(0, int(d.get("pending_levelups", 0)))
-	insight_pending_levels = maxi(0, int(d.get("insight_pending_levels", 0)))
-	reroll_count = maxi(0, int(d.get("reroll_count", 0)))
-	free_rerolls = maxi(0, int(d.get("free_rerolls", 0)))
-	if d.get("weapons") is Array:
-		weapons = (d["weapons"] as Array).duplicate(true)
-		for weapon in weapons:
-			var definition: Dictionary = defs.weapons_by_id.get(str(weapon["id"]), {})
-			weapon["path"] = str(definition.get("path", weapon.get("path", "moon")))
-	if d.get("items") is Dictionary:
-		items = (d["items"] as Dictionary).duplicate(true)
-	if d.get("item_order") is Array:
-		item_order.clear()
-		for k in d["item_order"]:
-			item_order.append(str(k))
-	if d.get("unlocked_specials") is Dictionary:
-		unlocked_specials = (d["unlocked_specials"] as Dictionary).duplicate(true)
-	if d.get("stats_bonus") is Dictionary:
-		stats_bonus = (d["stats_bonus"] as Dictionary).duplicate(true)
-	if d.get("cult") is Dictionary:
-		cult = (d["cult"] as Dictionary).duplicate(true)
-		cult.erase("rank_overrides")
-		cult.erase("yali_suppressed_wave")
-		var former_ownership: Dictionary = cult.get("control_gu_owned", {})
-		for path in former_ownership:
-			var gu: Dictionary = defs.control_gu.get(str(path), {})
-			if gu.is_empty() or not bool(former_ownership[path]):
-				continue
-			var item_id := str(gu["id"])
-			items[item_id] = 1
-			if not item_order.has(item_id):
-				item_order.append(item_id)
-		cult.erase("control_gu_owned")
-		if int(cult.get("slotted_utility_version", 0)) < 1:
-			var preferred: Dictionary = defs.control_gu.get(str(cult.get("control_gu_path", "")), {})
-			var candidates := item_order.duplicate()
-			if not preferred.is_empty() and candidates.has(preferred["id"]):
-				candidates.erase(preferred["id"])
-				candidates.push_front(preferred["id"])
-			for item_id in candidates:
-				if not is_utility_gu(str(item_id)):
-					continue
-				var count := int(items.get(item_id, 0))
-				while count > 0 and weapons.size() < MAX_WEAPONS:
-					weapons.append(_new_weapon_entry(str(item_id), 0))
-					_record_owned_rank(str(item_id), 1)
-					count -= 1
-				if count <= 0:
-					items.erase(item_id)
-					item_order.erase(item_id)
-				else:
-					items[item_id] = count
-			cult["slotted_utility_version"] = 1
-		cult.erase("control_gu_path")
-	if d.get("soul") is Dictionary:
-		soul = (d["soul"] as Dictionary).duplicate(true)
-	if d.get("refinement") is Dictionary:
-		refinement = (d["refinement"] as Dictionary).duplicate(true)
-	cult["soul"] = soul
-	cult["refinement"] = refinement
-	if d.get("marks") is Dictionary:
-		for k in (d["marks"] as Dictionary).keys():
-			marks[str(k)] = int(d["marks"][k])
-	if d.get("insight") is Dictionary:
-		for k in (d["insight"] as Dictionary).keys():
-			insight[str(k)] = int(d["insight"][k])
-	dao_talents.clear()
-	if d.get("dao_talents") is Dictionary:
-		for pk in (d["dao_talents"] as Dictionary).keys():
-			var pt_raw: Variant = (d["dao_talents"] as Dictionary)[pk]
-			if pt_raw is Dictionary:
-				var clean_pt := {}
-				for nk in (pt_raw as Dictionary).keys():
-					clean_pt[str(nk)] = int((pt_raw as Dictionary)[nk])
-				dao_talents[str(pk)] = clean_pt
-	engrave_available = int(d.get("engrave_available", 0))
-	engrave_used = int(d.get("engrave_used", 0))
-	cicada_uses = int(d.get("cicada_uses", 0))
-	cicada_last_wave = int(d.get("cicada_last_wave", -1))
-	awakening_pending = bool(d.get("awakening_pending", false))
-	pending_perk_pick = bool(d.get("pending_perk_pick", false))
-	auto_cast_km = bool(d.get("auto_cast_km", true))
-	kills_total = int(d.get("kills_total", 0))
-	if d.get("shop_offers") is Array:
-		shop_offers = (d["shop_offers"] as Array).duplicate(true)
-		for offer in shop_offers:
-			if not offer is Dictionary or not offer.has("path"):
-				continue
-			var id := str(offer.get("id", ""))
-			var definition: Dictionary = defs.weapons_by_id.get(id, defs.items_by_id.get(id, {}))
-			offer["path"] = str(definition.get("path", offer["path"]))
-			if offer.get("kind") == "item" and is_utility_gu(id):
-				offer["kind"] = "weapon"
-				offer["tier"] = 0
-				offer["desc"] = str(definition["description"])
-	if d.get("shop_locked") is Array:
-		shop_locked = (d["shop_locked"] as Array).duplicate(true)
-	if d.get("log") is Array:
-		log.clear()
-		for l in d["log"]:
-			log.append(str(l))
-	insight_offers.clear()
-	for io in d.get("insight_offers", []):
-		insight_offers.append(str(io))
-	if insight_pending_levels > 0 and insight_offers.is_empty():
-		insight_offers = DAO.generate_insight_offers(all_path_ids(), self)
-	if pending_levelups > 0:
-		roll_levelup_choices()
-	refresh_killer_moves()
-	return true
+func restore(raw: Variant, in_wave := false) -> bool:
+	return SERIALIZER.restore(self, raw, in_wave)

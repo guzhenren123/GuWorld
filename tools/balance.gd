@@ -70,6 +70,19 @@ func play_run(catalog: Catalog, character: Dictionary, arena: Dictionary, seed: 
 				var controls := choose_movement(sim, policy, seed)
 				movement = controls[0]
 				dash = controls[1]
+				if sim.gu_momentum >= 60.0 and sim.right_skill_cd <= 0.0 and not sim.enemies.is_empty():
+					var nearest: Dictionary = sim.enemies[0]
+					var best_d := (nearest["pos"] as Vector2).distance_squared_to(sim.player_pos)
+					for en in sim.enemies:
+						var dd := (en["pos"] as Vector2).distance_squared_to(sim.player_pos)
+						if dd < best_d:
+							best_d = dd
+							nearest = en
+					sim.trigger_right_skill(nearest["pos"])
+				if dash:
+					sim.trigger_defense_gu()
+				if sim.divine_charge >= 100.0:
+					sim.trigger_divine_skill(-1)
 			sim.step(DT, movement, false, Vector2.ZERO, dash)
 			if sim.player_dead:
 				var rewound = sim.rewind_with_cicada()

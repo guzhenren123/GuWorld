@@ -1,6 +1,7 @@
 extends RefCounted
 
 const MAX_EMBRYOS := 4
+const ORBIT_CATEGORIES := ["weapon_upgrade", "relic", "aptitude", "canon_fusion", "liquor"]
 const PROFICIENCY_CAP := 5000.0
 const HUMAN_EXTRA_GOLD := 8
 const HAIRY_MAIN_DESTROY_CHANCE := 0.25
@@ -282,6 +283,40 @@ static func start_orbit_session(recipe: Dictionary, options: Dictionary, cult: D
 	}
 
 
+static func valid_saved_orbit(raw: Variant, run) -> bool:
+	if not raw is Dictionary or not raw.get("recipe") is Dictionary or not raw.get("slots") is Array:
+		return false
+	var recipe: Dictionary = raw["recipe"]
+	if not recipe.has_all(["id", "category"]) or recipe["id"] != raw.get("recipe_id") \
+			or recipe["category"] not in ORBIT_CATEGORIES:
+		return false
+	var recipes: Array = run.ext.recipes_full.get(recipe["category"], [])
+	if not recipes.any(func(r): return r["id"] == recipe["id"]):
+		return false
+	if not raw.has_all(["session_id", "current_chance", "max_chance", "perfect_total_bonus", "progress"]) \
+			or not raw.get("active_index") is int or not raw.get("outcome") is Dictionary:
+		return false
+	var slots: Array = raw["slots"]
+	var index := int(raw.get("active_index", -1))
+	if slots.size() < 3 or slots.size() > 5 or index < 0 or index > slots.size():
+		return false
+	for i in slots.size():
+		var slot: Variant = slots[i]
+		if not slot is Dictionary or not slot.has_all(["name", "angle", "speed", "perfect_arc", "good_arc", "status", "ring_ratio", "icon", "bonus_gain"]):
+			return false
+		if (i >= index) != (slot["status"] == "pending"):
+			return false
+	if raw.get("phase") == "done":
+		return index == slots.size() and raw["outcome"].get("status") in ["success", "exploded"]
+	if raw.get("phase") != "orbiting" or index >= slots.size() or not raw["outcome"].is_empty():
+		return false
+	if recipe.get("category") == "weapon_upgrade":
+		var target := int(raw.get("weapon_slot", -1))
+		if target < 0 or target >= run.weapons.size():
+			return false
+	return true
+
+
 static func tick_orbit(session: Dictionary, dt: float) -> void:
 	if str(session.get("phase", "")) != "orbiting":
 		return
@@ -338,7 +373,7 @@ static func trigger_drop(session: Dictionary) -> Dictionary:
 	return {"ok": true, "grade": grade, "done": done, "bonus": float(slot["bonus_gain"])}
 
 
-static func finalize_orbit(session: Dictionary, cult: Dictionary, forced_roll: float = -1.0) -> Dictionary:
+static func finalize_orbit(session: Dictionary, cult: Dictionary, rng: RandomNumberGenerator, forced_roll: float = -1.0) -> Dictionary:
 	if str(session.get("phase", "")) == "orbiting":
 		# Quick finish remaining slots as good if called headless
 		var slots: Array = session["slots"]
@@ -352,7 +387,7 @@ static func finalize_orbit(session: Dictionary, cult: Dictionary, forced_roll: f
 		return {"ok": false}
 	var guaranteed: bool = bool(session.get("pity_guaranteed", false))
 	var chance: float = clampf(float(session.get("current_chance", 0.7)), 0.15, 0.98)
-	var roll: float = randf() if forced_roll < 0.0 else forced_roll
+	var roll: float = rng.randf() if forced_roll < 0.0 else forced_roll
 	var ref: Dictionary = cult.get("refinement", {})
 	var recipe_id: String = str(session.get("recipe_id", ""))
 	var rank: int = int(session.get("rank", 1))
@@ -385,7 +420,7 @@ static func finalize_orbit(session: Dictionary, cult: Dictionary, forced_roll: f
 		if str(cult.get("grade", "")) == "extreme":
 			cult["yali"] = minf(100.0, float(cult.get("yali", 0.0)) + 6.0)
 		var is_natal: bool = bool(session.get("is_natal", false))
-		var destroy_main: bool = (str(session.get("style", "human")) == "hairy" and not is_natal and randf() < HAIRY_MAIN_DESTROY_CHANCE)
+		var destroy_main: bool = (str(session.get("style", "human")) == "hairy" and not is_natal and rng.randf() < HAIRY_MAIN_DESTROY_CHANCE)
 		var injure_main: bool = not destroy_main
 		var outcome := {
 			"status": "exploded",

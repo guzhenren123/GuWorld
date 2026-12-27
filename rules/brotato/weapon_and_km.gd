@@ -343,7 +343,7 @@ static func fire_weapon(sim: Object, slot: int, w_entry: Dictionary, ws: Diction
 		extra["on_hit"] = "rule_edict"
 		for ri in range(total_shots):
 			var roff := (float(ri) - float(total_shots - 1) * 0.5) * 0.14
-			sim._fire_single_proj(w_orb, aim_dir.rotated(roff), float(ws["projectile_speed"]), base_dmg * (1.0 if ri == 0 else 0.72), rng_px, maxi(2, int(ws["piercing"]) + 1), Color("f2cf78"), path, 0.0, int(ws["bounce"]), 0.0, "res://art/mod/vfx/vfx_rule_edict_proj.png", false, kb_px, 84.0, "", extra)
+			sim._fire_single_proj(w_orb, aim_dir.rotated(roff), float(ws["projectile_speed"]), base_dmg * (1.0 if ri == 0 else 0.72), rng_px, maxi(2, int(ws["piercing"]) + 1), Color("f2cf78"), path, 0.0, int(ws["bounce"]), 0.0, "sheet:edict", false, kb_px, 84.0, "", extra)
 		return
 
 	# 16. 魂啸蛊 (Soul Howl: piercing soul wave applying 3s Haunted!)
@@ -503,7 +503,7 @@ static func should_auto_cast_km(sim: Object, km: Dictionary) -> bool:
 	return sim.has_enemy_in_range(sim.player_pos, maxf(rad * 1.15, rng))
 
 
-static func cast_killer_move(sim: Object, km: Dictionary) -> Dictionary:
+static func cast_killer_move(sim: Object, km: Dictionary, momentum_mult: float = 1.0) -> Dictionary:
 	var run: Object = sim.run
 	var kid: String = str(km["id"])
 	var kpath: String = str(km.get("path", "moon"))
@@ -535,6 +535,7 @@ static func cast_killer_move(sim: Object, km: Dictionary) -> Dictionary:
 	dmg *= damage_scale
 	if stage >= 2:
 		dmg *= 1.25
+	dmg *= maxf(1.0, momentum_mult)
 
 	var rad: float = clampf(float(km.get("radius", 180.0)) * (1.25 if stage >= 3 else 1.0), 140.0, 440.0)
 	var dur: float = clampf(float(km.get("duration", 2.4)) * (1.25 if stage >= 4 else 1.0), 1.2, 6.5)
@@ -557,8 +558,12 @@ static func cast_killer_move(sim: Object, km: Dictionary) -> Dictionary:
 	else:
 		_cast_existing_killer_move(sim, kid, kpath, ppos, st, damage_scale, stage, dmg, rad, dur, col)
 
-	sim.add_screen_feel(0.032, 9.0)
-	sim.banner_text = "施展杀招 · %s！" % str(km["name"])
+	if momentum_mult >= 1.45:
+		sim.add_screen_feel(0.045, 10.5)
+		sim.banner_text = "蛊意成招 · %s！" % str(km["name"])
+	else:
+		sim.add_screen_feel(0.032, 9.0)
+		sim.banner_text = "施展杀招 · %s！" % str(km["name"])
 	sim.banner_timer = 1.6
 	return {"ok": true}
 
@@ -576,8 +581,12 @@ static func _cast_existing_killer_move(sim: Object, kid: String, kpath: String, 
 			sim._spawn_ring(ppos, rad, Color("79d8ff"), 0.5, "res://art/mod/vfx/vfx_ice_storm_ring.png")
 
 		"ri_fire_sea_twin_dragons_mortal_v1", "fire_sea_twin_dragons":
-			var tgt: Dictionary = sim._nearest_enemy(ppos, 380.0)
-			var ctr: Vector2 = tgt["pos"] if not tgt.is_empty() else ppos
+			var ctr: Vector2 = ppos
+			if bool(sim.manual_aim_active) and (sim.aim_world_pos as Vector2) != Vector2.ZERO:
+				ctr = ppos + ((sim.aim_world_pos as Vector2) - ppos).limit_length(380.0)
+			else:
+				var tgt: Dictionary = sim._nearest_enemy(ppos, 380.0)
+				ctr = tgt["pos"] if not tgt.is_empty() else ppos
 			sim.active_kms.append({
 				"id": "ri_fire_sea_twin_dragons_mortal_v1", "left": dur, "tick": 0.0, "interval": 0.34,
 				"pos": ctr, "radius": rad, "dmg": dmg, "path": "flame", "stage": stage,

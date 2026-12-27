@@ -17,7 +17,8 @@ func is_open() -> bool:
 
 func open_session(s: Dictionary) -> void:
 	session = s
-	outcome = {}
+	outcome = s.get("outcome", {})
+	elapsed = 0.0
 	feedback = ""
 	feedback_t = 0.0
 	flight = {}

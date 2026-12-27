@@ -15,12 +15,12 @@ const FLAT_PERSPECTIVE := 0.0
 var enabled := true
 var viewport_size := Vector2(1280.0, 800.0)
 var origin := Vector2(640.0, 400.0)
-var focus := Vector2(740.0, 470.0)
+var focus := Vector2(1110.0, 705.0)
 var shake := Vector2.ZERO
 var zoom := DEPTH_ZOOM
 var slope := DEPTH_SLOPE
 var perspective := DEPTH_PERSPECTIVE
-var arena_rect := Rect2(0.0, 0.0, 1480.0, 940.0)
+var arena_rect := Rect2(0.0, 0.0, 2220.0, 1410.0)
 var valid := false
 
 

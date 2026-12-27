@@ -87,6 +87,9 @@ func _run() -> void:
 	_test_ten_path_migration()
 	_test_three_talents_sword_set()
 	_test_combat_system_upgrades()
+	_test_four_slot_and_guigu_combat()
+	_test_canon_hardcore_combat()
+	_test_soul_attack_slot_unlock()
 	_test_snapshot_persistence()
 	await _test_ui_and_screenshots()
 	print("BROTATO checks=", checks, " failures=", failures)
@@ -345,7 +348,7 @@ func _test_upkeep_and_hidden_scale_recipe() -> void:
 	var catalog := ModCatalog.new()
 	catalog.load_all()
 	var run := RunState.new(catalog, "character_ri_bai_ning_bing", "weapon_ri_moon_blade", "qingmao", 68)
-	run.add_weapon("weapon_ri_moon_blade", 3)
+	run.add_weapon("item_ri_jade_skin_gu", 3)
 	check(run.gu_upkeep_cost() == 3, "feeding costs scale with the ranks of equipped Gu")
 	run.cult["zhuanshu"] = 1
 	var slot_stats := run.effective_weapon_stats(0, run.compute_stats())
@@ -529,28 +532,33 @@ func _test_utility_shop_slots() -> void:
 		"the ordinary shop rolls all utility categories as equipment")
 	var id := "item_ri_control_ice"
 	var gu: Dictionary = catalog.weapons_by_id[id]
-	for i in range(5):
-		run.add_weapon("weapon_ri_moon_blade")
+	check(run.add_weapon("item_ri_jade_skin_gu"), "equip defense slot")
+	check(run.add_weapon("item_ri_hidden_stone_gu"), "equip movement slot")
+	check(not run.add_weapon("weapon_ri_fire_snake"), "same attack role cannot occupy a second slot")
 	var offer := {"kind": "weapon", "id": id, "tier": 0, "price": 44, "bought": false}
 	run.shop_offers = [offer]
 	run.shop_locked = [true]
 	run.gold = 100
-	check(not run.buy_offer(0)["ok"] and run.gold == 100, "full slots reject a utility Gu without a same-rank match")
-	check(run.sell_weapon(5)["ok"] and run.buy_offer(0)["ok"] and run.weapons.size() == 6,
-		"freeing a slot makes an ordinary utility purchase equip immediately")
+	check(run.buy_offer(0)["ok"] and run.weapons.size() == 4, "ordinary utility purchase equips the open control slot")
 	run.shop_offers = [offer.duplicate()]
 	run.shop_offers[0]["bought"] = false
 	run.shop_locked = [true]
 	run.roll_shop(true)
 	check(run.shop_locked[0] and run.shop_offers[0]["id"] == id and run.buy_offer(0)["ok"]
-		and int(run.weapons[5]["tier"]) == 1 and run.weapons.size() == 6, "a locked utility offer survives reroll and merges at full slots")
+		and int(run.weapons[3]["tier"]) == 1 and run.weapons.size() == 4, "a locked utility offer survives reroll and merges at full slots")
+	run.shop_offers = [{"kind": "weapon", "id": "item_ri_control_wind", "tier": 0, "price": 44, "bought": false}]
+	var replaced_ctl := run.buy_offer(0)
+	check(bool(replaced_ctl["ok"]) and str(replaced_ctl["mode"]) == "replaced" and int(replaced_ctl["refund"]) > 0
+		and run.weapons.size() == 4 and str(run.weapons[3]["id"]) == "item_ri_control_wind",
+		"a non-natal same-role utility offer replaces with refund credit")
+	run.weapons[3] = {"id": id, "tier": 0, "rank5": false, "quality": "normal", "path": "ice", "kills": 0, "dmg": 0}
 	var legacy := run.snapshot()
 	legacy["cult"].erase("slotted_utility_version")
 	legacy["cult"]["control_gu_owned"] = {"wind": true}
 	legacy["cult"]["control_gu_path"] = "wind"
-	check(run.restore(legacy) and run.weapons.size() == 6 and int(run.items.get("item_ri_control_wind", 0)) == 1,
+	check(run.restore(legacy) and run.weapons.size() == 4 and int(run.items.get("item_ri_control_wind", 0)) == 1,
 		"a full legacy loadout preserves old control Gu in the reserve")
-	check(run.sell_weapon(5)["ok"] and run.equip_reserve_gu("item_ri_control_wind") and run.weapons.size() == 6,
+	check(run.sell_weapon(3)["ok"] and run.equip_reserve_gu("item_ri_control_wind") and run.weapons.size() == 4,
 		"a migrated control Gu can be moved into a free slot without a second purchase")
 
 	var battle_run := RunState.new(catalog, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 71)
@@ -852,7 +860,7 @@ func _test_arena_events_and_weapons() -> void:
 		check(ok_tex, "weapon VFX exists for " + str(wid) + ": " + t_id)
 
 	var feel_run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 303)
-	feel_run.add_weapon("weapon_ri_earth_blade_gu", 0)
+	feel_run.add_weapon("item_ri_jade_skin_gu", 0)
 	feel_run.cult["zhenyuan"] = 440.0
 	var fsim := ArenaSim.new(feel_run)
 	# Flanking symmetric 2-weapon slots
@@ -890,6 +898,307 @@ func _test_arena_events_and_weapons() -> void:
 	check(b_rad >= 36.0 and float(fsim.enemies[0]["radius"]) >= 20.0, "enlarged monster collision radii applied")
 
 
+func _test_four_slot_and_guigu_combat() -> void:
+	var cat := ModCatalog.new()
+	cat.load_all()
+	var run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_fire_snake", "qingmao", 909)
+	run.cult["zhuanshu"] = 2
+	run.cult["zhenyuan"] = 500.0
+	run.cult["zuida_zhenyuan"] = 500.0
+	# 1. Role uniqueness & MAX_WEAPONS == 4
+	check(RunState.MAX_WEAPONS == 4, "MAX_WEAPONS is 4 (attack/defense/movement/control)")
+	check(not run.add_weapon("weapon_ri_moon_blade"), "second attack Gu is rejected in 4-role slot system")
+	check(run.add_weapon("item_ri_jade_skin_gu"), "defense slot equips")
+	check(not run.add_weapon("item_ri_iron_skin_gu"), "second defense Gu is rejected")
+	check(run.add_weapon("item_ri_hidden_stone_gu"), "movement slot equips")
+	check(run.add_weapon("item_ri_control_ice"), "control slot equips")
+	check(run.weapons.size() == 4, "all four role slots filled")
+	# 2. Tier 2 (rank 2) fire snake satisfies 火海双蛟杀 count: 2 requirement
+	run.add_item("item_ri_fuel_oil_gu", 1)
+	run.add_item("item_ri_fire_claw_gu", 4)
+	run.weapons[0]["tier"] = 0
+	run.refresh_killer_moves()
+	var km_list: Array = cat.killer_moves.filter(func(m): return str(m.get("id", "")) == "ri_fire_sea_twin_dragons_mortal_v1")
+	check(not km_list.is_empty(), "fire sea twin dragons killer move exists")
+	if not km_list.is_empty():
+		var km_def: Dictionary = km_list[0]
+		check(not run.can_activate_killer_move(km_def), "rank 1 fire snake alone does not satisfy count:2")
+		run.weapons[0]["tier"] = 1
+		run.refresh_killer_moves()
+		check(run.can_activate_killer_move(km_def), "rank 2 (tier 1) fire snake satisfies count:2 requirement")
+	# 3. Guigu manual combat loop
+	var sim := ArenaSim.new(run)
+	sim.spawn_acc = -999.0
+	sim.event_state["pillars"].clear()
+	sim.combat_mode = "guigu"
+	sim.guigu_fire_held = false
+	run.cult["zhenyuan"] = 500.0
+	sim._spawn_enemy({"id": "dummy", "name": "靶狼", "hp": 5000, "speed": 0.0, "dmg": 0, "radius": 24}, false)
+	var dummy: Dictionary = sim.enemies[0]
+	dummy["pos"] = sim.player_pos + Vector2(180, 0)
+	dummy["spawn_t"] = 0.0
+	sim.weapon_cds[0] = 0.0
+	sim.weapon_cds[3] = 10.0
+	sim.step(0.05, Vector2.ZERO, true, dummy["pos"], false)
+	check(sim.projectiles.is_empty(), "guigu mode holds attack fire until left mouse is pressed")
+	sim.guigu_fire_held = true
+	sim.step(0.05, Vector2.ZERO, true, dummy["pos"], false)
+	check(not sim.projectiles.is_empty(), "holding left mouse fires attack Gu toward cursor in guigu mode")
+	for _step in range(18):
+		sim.step(0.05, Vector2.ZERO, true, dummy["pos"], false)
+	check(sim.gu_momentum > 0.0 and sim.divine_charge > 0.0, "guigu hits accumulate momentum and divine charge")
+	# Right-click killer move integration: fires 火海双蛟杀 first & consumes momentum, then falls back to attack Gu burst while on CD
+	var mom_before := sim.gu_momentum
+	run.cult["zhenyuan"] = 500.0
+	run.km_cooldowns.erase("ri_fire_sea_twin_dragons_mortal_v1")
+	check(sim.trigger_right_skill(dummy["pos"]) and float(run.km_cooldowns.get("ri_fire_sea_twin_dragons_mortal_v1", 0.0)) > 0.0 and sim.gu_momentum == 0.0 and mom_before > 0.0,
+		"right-click fires unlocked killer move and consumes momentum")
+	sim.gu_momentum = 40.0
+	run.cult["zhenyuan"] = 500.0
+	check(sim.trigger_right_skill(dummy["pos"]) and sim.right_skill_cd > 0.0 and sim.gu_momentum == 0.0,
+		"right-click falls back to attack Gu killer burst while killer move is on cooldown")
+	# Q triggers defense Gu
+	sim.weapon_cds[1] = 0.0
+	check(sim.trigger_defense_gu() and sim.weapon_cds[1] > 0.0, "Q triggers equipped defense Gu")
+	# Base guard works without a defense Gu
+	var bare_run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 910)
+	bare_run.cult["zhenyuan"] = 400.0
+	var bare_sim := ArenaSim.new(bare_run)
+	check(bare_sim.trigger_defense_gu() and bare_sim.base_guard_cd > 0.0, "Q triggers base guard when no defense Gu is equipped")
+	# Space triggers dash
+	sim.dash_cd = 0.0
+	sim.stamina = ArenaSim.STAMINA_MAX
+	check(sim.trigger_dash(Vector2.RIGHT) and sim.dash_cd > 0.0, "Space dash triggers movement Gu / ghost-step")
+	# E triggers control Gu
+	sim.weapon_cds[3] = 0.0
+	run.cult["zhenyuan"] = 500.0
+	check(sim.trigger_control_gu() and sim.weapon_cds[3] > 0.0, "E triggers control Gu")
+	# R triggers full divine charge burst, resets charge & refunds 35% of remaining killer move cooldown
+	var km_cd_before := float(run.km_cooldowns.get("ri_fire_sea_twin_dragons_mortal_v1", 0.0))
+	sim.divine_charge = 100.0
+	run.cult["zhenyuan"] = 500.0
+	check(sim.trigger_divine_skill(-1) and sim.divine_charge == 0.0
+		and km_cd_before > 0.0 and is_equal_approx(float(run.km_cooldowns.get("ri_fire_sea_twin_dragons_mortal_v1", 0.0)), km_cd_before * 0.65),
+		"R consumes 100% divine charge and trims killer move cooldowns by 35%")
+	# T absorbs primeval stone
+	run.gold = 30
+	run.cult["zhenyuan"] = 50.0
+	run.cult["stone_cooldown"] = 0.0
+	check(sim.try_stone_absorb(true) and float(run.cult["zhenyuan"]) > 50.0, "T absorbs primeval stone for essence")
+
+
+func _test_canon_hardcore_combat() -> void:
+	var cat := ModCatalog.new()
+	cat.load_all()
+	var run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_fire_snake", "qingmao", 950)
+	run.cult["zhuanshu"] = 2
+	run.cult["zhenyuan"] = 500.0
+	run.cult["zuida_zhenyuan"] = 500.0
+	run.weapons[0]["tier"] = 1
+	run.add_weapon("item_ri_jade_skin_gu", 1)
+	run.add_weapon("item_ri_hidden_stone_gu", 1)
+	run.add_weapon("item_ri_control_ice", 1)
+	run.add_item("item_ri_fuel_oil_gu", 1)
+	run.add_item("item_ri_fire_claw_gu", 4)
+	run.refresh_killer_moves()
+	var km_id := "ri_fire_sea_twin_dragons_mortal_v1"
+
+	# 1. 一心一用（常人魂）：凝聚封锁主战蛊与腾挪；受击打断反噬（扣血/魂伤/散元/50%CD）
+	run.soul["value"] = 10.0
+	run.soul["injury"] = 0.0
+	var sim := ArenaSim.new(run)
+	sim.spawn_acc = -999.0
+	sim.event_state["pillars"].clear()
+	sim.km_channel_enabled = true
+	sim.combat_mode = "guigu"
+	sim.cached_stats["dodge"] = 0
+	sim._spawn_enemy({"id": "dummy", "name": "靶狼", "hp": 5000, "speed": 0.0, "dmg": 0, "radius": 24}, false)
+	var dummy: Dictionary = sim.enemies[0]
+	dummy["pos"] = sim.player_pos + Vector2(180, 0)
+	dummy["spawn_t"] = 0.0
+	check(sim.mind_concurrency() == 1 and sim.mind_label() == "一心一用", "ordinary soul gives mind concurrency 1")
+	check(sim.trigger_killer_move(0, dummy["pos"]) and not sim.km_channel.is_empty(), "killer move enters channeling state")
+	var ch_dur_1 := float(sim.km_channel["duration"])
+	sim.dash_cd = 0.0
+	sim.stamina = ArenaSim.STAMINA_MAX
+	check(not sim.trigger_dash(Vector2.RIGHT), "mind concurrency 1 blocks dash while channeling")
+	var hp_before := sim.hp
+	var ess_before := float(run.cult["zhenyuan"])
+	sim.weapon_cds[1] = 10.0 # 防御蛊冷却中，模拟无护体硬吃
+	sim._hurt_player(2, sim.player_pos + Vector2(30, 0))
+	check(sim.km_channel.is_empty() and sim.km_backlash_count == 1
+		and sim.hp < hp_before - 2.0
+		and float(run.soul["injury"]) >= 12.0
+		and float(run.cult["zhenyuan"]) < ess_before
+		and float(run.km_cooldowns.get(km_id, 0.0)) >= 2.0,
+		"unprotected hit interrupts channel and inflicts backlash damage, soul injury, essence loss and 50% CD")
+
+	# 2. 护体稳招：开启 Q 防御后吃伤不打断，推进凝聚完成施放
+	run.km_cooldowns.erase(km_id)
+	run.cult["zhenyuan"] = 500.0
+	sim.invuln_timer = 0.0
+	sim.weapon_cds[1] = 0.0
+	check(sim.trigger_defense_gu() and sim.trigger_killer_move(0, dummy["pos"]), "defense Gu + start channeling")
+	sim._hurt_player(2, sim.player_pos + Vector2(30, 0))
+	check(not sim.km_channel.is_empty() and sim.km_backlash_count == 1, "active guard keeps killer move channel unbroken")
+	sim.step(ch_dur_1 + 0.05, Vector2.ZERO, true, dummy["pos"], false)
+	sim.step(ch_dur_1 + 0.05, Vector2.ZERO, true, dummy["pos"], false)
+	var guard_ticks := 0
+	while not sim.km_channel.is_empty() and guard_ticks < 40:
+		sim.step(0.05, Vector2.ZERO, true, dummy["pos"], false)
+		guard_ticks += 1
+	check(sim.km_channel.is_empty() and float(run.km_cooldowns.get(km_id, 0.0)) > 6.0, "guarded channel completes and casts killer move")
+
+	# 3. 一心三用（千人魂）：凝聚显著加速；一心四用（百万人魂）：带 1 层心神护持稳招
+	run.soul["value"] = 800.0
+	run.km_cooldowns.erase(km_id)
+	check(sim.mind_concurrency() == 3 and sim.mind_label() == "一心三用", "thousand-man soul gives mind concurrency 3")
+	var ch_dur_3 := sim.killer_move_channel_duration(run.killer_moves[0])
+	check(ch_dur_3 < ch_dur_1 * 0.72, "thousand-man soul noticeably shortens channel time")
+	run.soul["value"] = 4500.0
+	run.cult["zhenyuan"] = 500.0
+	sim.utility_guard_until = 0.0
+	sim.invuln_timer = 0.0
+	sim.weapon_cds[1] = 10.0
+	check(sim.mind_concurrency() == 4 and sim.mind_label() == "一心四用", "million-man soul gives mind concurrency 4")
+	check(sim.trigger_killer_move(0, dummy["pos"]) and int(sim.km_channel["poise"]) == 1, "million-man soul grants 1 poise layer")
+	sim._hurt_player(2, sim.player_pos + Vector2(30, 0))
+	check(not sim.km_channel.is_empty() and int(sim.km_channel["poise"]) == 0, "poise absorbs one hit without backlash")
+	sim._hurt_player(2, sim.player_pos + Vector2(30, 0))
+	check(sim.km_channel.is_empty() and sim.km_backlash_count == 2, "second hit after poise breaks channel with backlash")
+
+	# 4. 越阶强催：默认关；开启后 1 转可催 2 转耗元 ×2.2 并触发反噬，但 3 转仍不可催
+	var oc_run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 951)
+	oc_run.cult["zhuanshu"] = 1
+	oc_run.weapons[0]["tier"] = 1
+	oc_run.cult["zhenyuan"] = 500.0
+	oc_run.cult["zuida_zhenyuan"] = 500.0
+	check(not oc_run.can_activate_weapon(0), "rank-one cannot activate rank-two Gu without overcast")
+	var normal_rank2_cost := oc_run.weapon_essence_cost(0, oc_run.effective_weapon_stats(0, oc_run.compute_stats()))
+	oc_run.cult["overcast_enabled"] = true
+	check(oc_run.is_weapon_overcast(0) and oc_run.can_activate_weapon(0), "overcast allows rank-one to force rank-two Gu")
+	var oc_cost := oc_run.weapon_essence_cost(0, oc_run.effective_weapon_stats(0, oc_run.compute_stats()))
+	check(is_equal_approx(oc_cost, normal_rank2_cost * 2.2), "overcast multiplies essence cost by exactly 2.2x")
+	oc_run.weapons[0]["tier"] = 2
+	check(not oc_run.can_activate_weapon(0), "overcast cannot force two ranks higher (rank 3 at rank 1)")
+	oc_run.weapons[0]["tier"] = 1
+	var oc_sim := ArenaSim.new(oc_run)
+	oc_sim.spawn_acc = -999.0
+	oc_sim.event_state["pillars"].clear()
+	oc_sim.combat_mode = "guigu"
+	oc_sim.guigu_fire_held = true
+	for _k in range(25):
+		oc_run.cult["zhenyuan"] = 500.0
+		oc_sim.hp = 50.0
+		oc_sim.weapon_cds[0] = 0.0
+		oc_sim.step(0.05, Vector2.ZERO, true, oc_sim.player_pos + Vector2(180, 0), false)
+		if oc_sim.overcast_backlash_count > 0:
+			break
+	check(oc_sim.overcast_backlash_count > 0, "repeated overcast triggers aperture backlash")
+
+	# 5. 元海干涸气力肉搏 + 手动急吸元石纳元调息易伤
+	var dry_run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 952)
+	dry_run.cult["auto_stone"] = false
+	dry_run.cult["zhenyuan"] = 0.0
+	dry_run.cult["depleted_timer"] = 1.0
+	dry_run.gold = 40
+	var dry_sim := ArenaSim.new(dry_run)
+	dry_run.cult["auto_stone"] = false
+	dry_run.cult["zhenyuan"] = 0.0
+	dry_run.cult["depleted_timer"] = 1.0
+	dry_sim.spawn_acc = -999.0
+	dry_sim.event_state["pillars"].clear()
+	dry_sim.combat_mode = "guigu"
+	dry_sim.guigu_fire_held = true
+	dry_sim.cached_stats["dodge"] = 0
+	dry_sim._spawn_enemy({"id": "brawl_dummy", "name": "木桩", "hp": 500, "speed": 0.0, "dmg": 0, "radius": 24}, false)
+	var bd: Dictionary = dry_sim.enemies[0]
+	bd["pos"] = dry_sim.player_pos + Vector2(56, 0)
+	bd["spawn_t"] = 0.0
+	var bd_hp0 := float(bd["hp"])
+	dry_sim.step(0.05, Vector2.ZERO, true, bd["pos"], false)
+	check(dry_sim.brawl_hits >= 1 and float(bd["hp"]) < bd_hp0 and float(dry_run.cult["zhenyuan"]) > 0.0,
+		"dry essence falls back to stamina brawl, damages enemy and restores slight essence")
+	dry_run.cult["stone_cooldown"] = 0.0
+	dry_run.cult["zhenyuan"] = 50.0
+	check(dry_sim.try_stone_absorb(true) and dry_sim.stone_absorb_vuln_t > 0.0,
+		"manual stone absorb opens vulnerable recovery window")
+	var ess_post_stone := float(dry_run.cult["zhenyuan"])
+	var hp_pre_hit := dry_sim.hp
+	dry_sim._hurt_player(8, dry_sim.player_pos + Vector2(20, 0))
+	check(dry_sim.hp < hp_pre_hit - 8.0 and float(dry_run.cult["zhenyuan"]) < ess_post_stone,
+		"getting hit during stone absorption deals amplified damage and scatters essence")
+
+
+func _test_soul_attack_slot_unlock() -> void:
+	var cat := ModCatalog.new()
+	cat.load_all()
+	var run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 977)
+	run.cult["zhuanshu"] = 2
+	run.cult["zhenyuan"] = 800.0
+	run.cult["zuida_zhenyuan"] = 800.0
+	run.gold = 500
+
+	# 1. 常人魂（10）: 1 攻伐槽，总 4 槽
+	run.soul["value"] = 10.0
+	check(run.attack_slot_cap() == 1 and run.max_weapon_slots() == 4, "ordinary soul unlocks 1 attack slot (4 total)")
+	check(not run.add_weapon("weapon_ri_fire_snake"), "second attack Gu rejected at ordinary soul")
+
+	# 2. 十人魂（100）: 2 攻伐槽，总 5 槽
+	run.soul["value"] = 100.0
+	check(run.attack_slot_cap() == 2 and run.max_weapon_slots() == 5, "ten-man soul unlocks 2 attack slots (5 total)")
+	check(run.add_weapon("weapon_ri_fire_snake"), "second attack Gu equips at ten-man soul")
+	check(not run.add_weapon("weapon_ri_ice_blade"), "third attack Gu rejected at ten-man soul")
+
+	# 3. 千人魂（700）: 3 攻伐槽，总 6 槽；空攻伐槽买同名同阶先 equipped，满槽再 combined
+	run.soul["value"] = 700.0
+	check(run.attack_slot_cap() == 3 and run.max_weapon_slots() == 6, "thousand-man soul unlocks 3 attack slots (6 total)")
+	var moon_off := {"kind": "weapon", "id": "weapon_ri_moon_blade", "tier": 0, "price": 20, "bought": false}
+	run.shop_offers = [moon_off.duplicate()]
+	run.shop_locked = [false]
+	var st_open := run.shop_offer_status(run.shop_offers[0])
+	check(st_open["mode"] == "equipped" and run.buy_offer(0)["mode"] == "equipped" and run.find_role_slots("attack").size() == 3,
+		"matching weapon fills open attack slot before merging")
+	run.shop_offers = [moon_off.duplicate()]
+	var st_full := run.shop_offer_status(run.shop_offers[0])
+	check(st_full["mode"] == "combined" and run.buy_offer(0)["mode"] == "combined" and int(run.weapons[0]["tier"]) == 1,
+		"matching weapon merges once all unlocked attack slots are occupied")
+
+	# 4. 十万人魂（2500）: 4 攻伐槽 + 3 脉 = 总 7 槽；坐标与存读档无损保留
+	run.soul["value"] = 2500.0
+	check(run.attack_slot_cap() == 4 and run.max_weapon_slots() == 7, "hundred-thousand-man soul unlocks 4 attack slots (7 total)")
+	check(run.add_weapon("weapon_ri_ice_blade"), "fourth attack Gu equips")
+	check(run.add_weapon("item_ri_jade_skin_gu"), "defense slot equips")
+	check(run.add_weapon("item_ri_hidden_stone_gu"), "movement slot equips")
+	check(run.add_weapon("item_ri_control_ice"), "control slot equips")
+	check(run.weapons.size() == 7 and run.find_role_slots("attack").size() == 4, "all 7 slots filled (4 attack + 3 utility)")
+	var sim := ArenaSim.new(run)
+	for s in range(7):
+		var p := sim.weapon_world_pos(s)
+		check(p.is_finite() and p != sim.player_pos, "flank position valid for slot %d/7" % s)
+	var snap := run.snapshot()
+	var restored := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 978)
+	check(restored.restore(snap) and restored.weapons.size() == 7 and restored.find_role_slots("attack").size() == 4,
+		"snapshot/restore preserves all 7 soul-unlocked slots")
+	check(restored.next_attack_slot_soul_req().is_empty(), "max 4 attack slots reports no further unlock requirement")
+
+	# 5. 固定魂魄与同流派下验证 1/2/3/4 攻伐蛊火力分摊系数 [1.00, 0.72, 0.58, 0.48]
+	var bal_run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 979)
+	bal_run.soul["value"] = 2500.0
+	bal_run.cult["zhuanshu"] = 2
+	var fixed_st := bal_run.compute_stats()
+	var base_d := float(bal_run.effective_weapon_stats(0, fixed_st)["damage"])
+	bal_run.add_weapon("weapon_ri_moon_blade")
+	check(is_equal_approx(float(bal_run.effective_weapon_stats(0, fixed_st)["damage"]) / base_d, 0.72),
+		"2 attack Gu apply 0.72x per-slot sharing multiplier")
+	bal_run.add_weapon("weapon_ri_moon_blade")
+	check(is_equal_approx(float(bal_run.effective_weapon_stats(0, fixed_st)["damage"]) / base_d, 0.58),
+		"3 attack Gu apply 0.58x per-slot sharing multiplier")
+	bal_run.add_weapon("weapon_ri_moon_blade")
+	check(is_equal_approx(float(bal_run.effective_weapon_stats(0, fixed_st)["damage"]) / base_d, 0.48),
+		"4 attack Gu apply 0.48x per-slot sharing multiplier")
+
+
 func _test_snapshot_persistence() -> void:
 	var cat := ModCatalog.new()
 	cat.load_all()
@@ -902,14 +1211,120 @@ func _test_snapshot_persistence() -> void:
 	run.cult["physique_key"] = "dali_zhenwu"
 	run.cult["awakened"] = true
 	run.cult["grade"] = "extreme"
+	run.engrave_available = 1
+	Refine.add_materials(run.refinement, {"mortal": 2})
+	check(bool(run.perform_engrave("strength")["ok"]), "engrave before taking snapshot")
+	run.pending_levelups = 1
+	run.roll_levelup_choices()
+	for _i in range(5):
+		run.rng.randi()
 	var snap := run.snapshot()
 
 	var loaded := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 1)
+	loaded.marks["moon"] = 80
+	loaded.insight["moon"] = 35
+	loaded.marks["obsolete_path"] = 60
+	loaded.insight["obsolete_path"] = 25
 	check(loaded.restore(snap) and loaded.snapshot() == snap, "full V2 snapshot roundtrip exact")
+	check(loaded.rng.seed == run.rng.seed and loaded.rng.state == run.rng.state, "restore RNG seed and state")
+	check(loaded.pending_levelups > 0 and loaded.levelup_choices == run.levelup_choices,
+		"restore pending level-up choices without rerolling")
+	check(not run.engrave_last_undo.is_empty() and loaded.engrave_last_undo == run.engrave_last_undo,
+		"restore the last engraving undo")
 
 	var bad := snap.duplicate(true)
 	bad["weapons"] = []
 	check(not loaded.restore(bad) and loaded.snapshot() == snap, "reject tampered empty weapons save")
+	bad["gold"] = 1
+	bad["rng_seed"] = 23
+	bad["weapons"] = snap["weapons"].duplicate(true)
+	bad["weapons"].append({"id": "unknown_weapon"})
+	check(not loaded.restore(bad) and loaded.snapshot() == snap, "reject unknown weapon without changing the run")
+	for _i in range(5):
+		check(loaded.rng.randi() == run.rng.randi(), "continue the saved RNG sequence")
+
+	var legacy := snap.duplicate(true)
+	for key in ["rng_seed", "rng_state", "levelup_choices", "engrave_last_undo"]:
+		legacy.erase(key)
+	legacy["marks"].erase("moon")
+	legacy["insight"].erase("moon")
+	loaded.marks["moon"] = 80
+	loaded.insight["moon"] = 35
+	check(loaded.restore(legacy) and not loaded.levelup_choices.is_empty(), "roll missing pending choices for old saves")
+	check(loaded.marks.get("moon") == 0 and loaded.insight.get("moon") == 0,
+		"clear stale marks and insight for paths missing from the save")
+	check(loaded.engrave_last_undo.is_empty(), "clear engraving undo when missing from the save")
+	legacy["pending_levelups"] = 0
+	legacy["levelup_choices"] = run.levelup_choices.duplicate(true)
+	check(loaded.restore(legacy) and loaded.levelup_choices.is_empty(), "clear choices when no level-up is pending")
+
+	# Shop rhythm, killer-move gap detection, Boss harvest featured slot, and mid-wave bounties
+	var sr := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_sword_split_light", "qingmao", 55)
+	sr.wave = 1
+	sr.free_rerolls = 0
+	sr.reroll_count = 0
+	check(sr.reroll_cost() == 2, "smoothed wave 1 first reroll costs 2 stones")
+	sr.wave = 10
+	check(sr.reroll_cost() == 4, "smoothed wave 10 first reroll costs 4 stones")
+	sr.add_item("item_ri_sword_sword_coat_gu", 1)
+	var gaps := sr.missing_killer_move_components()
+	check((gaps["finish_one"] as Dictionary).has("item_ri_sword_edge_guide_gu"), "missing_killer_move_components detects 1-piece killer move gaps")
+	var one_id := "item_ri_sword_edge_guide_gu"
+	var badge := sr.offer_build_badge({"kind": "item", "id": one_id, "tier": 0, "path": "sword"})
+	check(str(badge["tone"]) == "gold" and str(badge["label"]).begins_with("差1成招"), "shop badge highlights 1-piece killer move finisher")
+	sr.wave = 5
+	sr.cult["zhuanshu"] = 1
+	sr.finish_wave()
+	check(sr.free_rerolls >= 1 and bool(sr.shop_offers[0].get("featured", false)) and int(sr.shop_offers[0].get("tier", 0)) <= 1,
+		"post-boss harvest shop grants free reroll and respects rank tier cap")
+	sr.wave = 3
+	var hit_gap := 0
+	for _i in range(40):
+		sr.roll_shop(true)
+		for off in sr.shop_offers:
+			if (gaps["finish_one"] as Dictionary).has(str(off.get("id", ""))):
+				hit_gap += 1
+				break
+	check(hit_gap >= 8, "weighted shop surfaces 1-piece killer move components reliably (%d/40)" % hit_gap)
+
+	for bkind in ["rich_mine", "bounty_elite", "spirit_array"]:
+		var br := RunState.new(cat, "character_ri_fang_yuan_proto", "", "qingmao", 77)
+		br.wave = 2
+		var bsim := ArenaSim.new(br)
+		bsim.event_state["bounty"] = {
+			"state": "scheduled", "kind": bkind, "trigger_at": 1.0,
+			"left": 0.0, "pos": Vector2.ZERO, "radius": 88.0, "hold": 0.0, "uid": -1
+		}
+		bsim.elapsed = 1.2
+		ArenaEvents.tick_events(bsim, 0.1)
+		check(str(bsim.event_state["bounty"]["state"]) == "active", "bounty activates: " + bkind)
+		if bkind == "rich_mine":
+			var found_rm: Dictionary = {}
+			for p in bsim.event_state["pillars"]:
+				if bool(p.get("is_rich_mine", false)):
+					found_rm = p
+					break
+			check(not found_rm.is_empty(), "rich_mine spawns a temporary rich vein")
+			ArenaEvents.on_pillar_destroyed(bsim, found_rm)
+			check(str(bsim.event_state["bounty"]["state"]) == "done", "destroying rich_mine completes bounty")
+		elif bkind == "bounty_elite":
+			var found_be: Dictionary = {}
+			for e in bsim.enemies:
+				if bool(e.get("bounty", false)):
+					found_be = e
+					break
+			check(not found_be.is_empty(), "bounty_elite marks an enemy")
+			var old_rr := br.free_rerolls
+			var old_g := br.gold
+			ArenaEvents.on_enemy_killed(bsim, found_be)
+			check(br.free_rerolls == old_rr + 1 and br.gold == old_g + 10 and str(bsim.event_state["bounty"]["state"]) == "done",
+				"killing bounty_elite grants free reroll and 10 gold")
+		elif bkind == "spirit_array":
+			bsim.player_pos = bsim.event_state["bounty"]["pos"]
+			var old_g := br.gold
+			ArenaEvents.tick_events(bsim, 3.1)
+			check(br.gold == old_g + 8 and str(bsim.event_state["bounty"]["state"]) == "done",
+				"holding spirit_array completes bounty and grants reward")
 
 
 func _test_battle_readability_and_collision() -> void:
@@ -917,6 +1332,30 @@ func _test_battle_readability_and_collision() -> void:
 	cat.load_all()
 	var run := RunState.new(cat, "character_ri_fang_yuan_proto", "", "qingmao", 88)
 	var sim := ArenaSim.new(run)
+	check(sim.arena_rect.size == Vector2(2220.0, 1410.0) and sim.player_pos == Vector2(1110.0, 705.0),
+		"expanded arena defaults to 2220x1410 with centered spawn")
+	var tmpl: Dictionary = run.arena["enemies"][0]
+	for ppos in [sim.arena_rect.get_center(), Vector2(60.0, 60.0)]:
+		sim.enemies.clear()
+		sim.player_pos = ppos
+		for _i in range(20):
+			sim._spawn_enemy(tmpl, false)
+			var spos: Vector2 = sim.enemies.back()["pos"]
+			check(sim.arena_rect.has_point(spos) and spos.distance_to(ppos) >= ArenaSim.SPAWN_SAFE_DIST - 0.5,
+				"ring spawn stays inside bounds and outside safe distance")
+	sim.enemies.clear()
+	sim.player_pos = sim.arena_rect.get_center()
+	run.wave = 16
+	check(ArenaSim.max_enemies_for(16, 1.0) == ArenaSim.MAX_ENEMIES, "wave 16 reaches expanded enemy cap 96")
+	for _i in range(120):
+		sim._tick_spawner(0.25)
+	check(sim.enemies.size() > 58 and sim.enemies.size() == ArenaSim.MAX_ENEMIES,
+		"spawner fills past old cap 58 and stops at 96")
+	var grid := preload("res://rules/brotato/enemy_grid.gd").new()
+	check(grid._cell(Vector2(2200.0, 1390.0)) != grid._cell(Vector2(1520.0, 988.0)),
+		"enemy spatial grid separates outer expanded arena cells")
+	sim.enemies.clear()
+	run.wave = 1
 	sim.event_state["pillars"] = []
 	var start := Vector2(400, 400)
 	var target := {"hp": 500, "speed": 0.0}
@@ -1064,8 +1503,8 @@ func _test_difficulty_shop_odds() -> void:
 		var run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 3601, id)
 		run.cult["zhuanshu"] = 3
 		run.wave = 8
-		for i in range(RunState.MAX_WEAPONS - 1):
-			run.add_weapon("weapon_ri_moon_blade", 2)
+		for fid in ["item_ri_jade_skin_gu", "item_ri_hidden_stone_gu", "item_ri_control_ice"]:
+			run.add_weapon(fid, 2)
 		var weapons_total := 0
 		var weapons_high := 0
 		var items_total := 0
@@ -1156,51 +1595,57 @@ func _test_shop_purchase_preview() -> void:
 	var run := RunState.new(catalog, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 73)
 	var moon := {"kind": "weapon", "id": "weapon_ri_moon_blade", "tier": 0, "price": 20}
 	var flame := {"kind": "weapon", "id": "weapon_ri_fire_snake", "tier": 0, "price": 20}
+	var ctl := {"kind": "weapon", "id": "item_ri_control_ice", "tier": 0, "price": 20}
 	run.gold = 100
 	run.cult["zhuanshu"] = 2
-	run.cult["proficiency"]["moon"] = 98.0
-	run.dao_talents = {"moon": {"m2": 1}}
-	run.shop_offers = [moon.duplicate(), flame]
+	run.cult["proficiency"]["ice"] = 98.0
+	run.dao_talents = {"ice": {"m2": 1}}
+	run.shop_offers = [ctl.duplicate(), flame]
 	run.shop_locked = [false, false]
 	var first := run.shop_offer_status(run.shop_offers[0])
 	var timing := run.shop_weapon_timing(run.shop_offers[0], first, run.compute_stats())
-	check(first["mode"] == "equipped" and first["weapon_slot"] == 1, "a duplicate takes a new slot when room remains")
-	check(run.cult["proficiency"]["moon"] == 98.0 and run.gold == 100 and run.weapons.size() == 1,
+	check(first["mode"] == "equipped" and first["weapon_slot"] == 1, "a different role takes a new slot when room remains")
+	check(run.cult["proficiency"]["ice"] == 98.0 and run.gold == 100 and run.weapons.size() == 1,
 		"shop preview does not spend money, grant proficiency or equip the preview")
-	check(run.buy_offer(0)["mode"] == "equipped" and run.gold == 80 and run.cult["proficiency"]["moon"] == 106.0
-		and run.compute_stats()["attack_speed"] >= 6, "purchase grants the predicted proficiency and two-moon synergy")
+	check(run.buy_offer(0)["mode"] == "equipped" and run.gold == 80 and run.cult["proficiency"]["ice"] == 106.0,
+		"purchase grants the predicted proficiency for the newly equipped role")
 	var stats := run.effective_weapon_stats(1, run.compute_stats())
-	var base := CultV2.compute_weapon_essence_cost(run.cult, 1, stats["cooldown_frames"], "moon",
-		catalog.weapons_by_id[moon["id"]].get("essence_weight", 1.0))
-	check(is_equal_approx(run.weapon_essence_cost(1, stats), base * 0.92)
+	var ctl_def: Dictionary = catalog.weapons_by_id[ctl["id"]]
+	var base := CultV2.compute_weapon_essence_cost(run.cult, 1, 1.0, "ice", float(ctl_def["cost"]) / 30.0)
+	check(is_equal_approx(run.weapon_essence_cost(1, stats), base * 0.91)
 		and is_equal_approx(float(timing["essence"]), run.weapon_essence_cost(1, stats))
 		and is_equal_approx(float(timing["cooldown"]), float(stats["cooldown"])),
-		"new-slot preview and equipped timing both include dao discount, proficiency and path synergy")
+		"new-slot preview and equipped timing both include dao discount and proficiency")
 	var arena := ArenaSim.new(run)
 	arena.spawn_acc = -999.0
 	arena.event_state["pillars"].clear()
 	run.cult["auto_stone"] = false
 	run.cult["zhenyuan"] = run.cult["zuida_zhenyuan"]
-	arena.weapon_cds[0] = 10.0
-	arena.weapon_cds[1] = 0.0
+	arena.weapon_cds[0] = 0.0
+	arena.weapon_cds[1] = 10.0
+	var atk_stats := run.effective_weapon_stats(0, run.compute_stats())
 	var before := float(run.cult["zhenyuan"])
 	arena.step(1.0 / 60.0, Vector2.ZERO, true, arena.player_pos + Vector2(180.0, 0.0))
-	check(arena.projectiles.size() > 0 and is_equal_approx(before - float(run.cult["zhenyuan"]), float(timing["essence"])),
+	check(arena.projectiles.size() > 0 and is_equal_approx(before - float(run.cult["zhenyuan"]), run.weapon_essence_cost(0, atk_stats)),
 		"the displayed charge is the amount removed on a real cast")
 
-	for i in range(4):
-		run.add_weapon("weapon_ri_ice_blade")
+	run.add_weapon("item_ri_jade_skin_gu")
+	run.add_weapon("item_ri_hidden_stone_gu")
 	run.shop_offers[0] = moon.duplicate()
 	run.weapons[0]["quality"] = "supreme"
+	var rep := run.shop_offer_status(run.shop_offers[1])
+	check(rep["mode"] == "replaced" and bool(rep["ok"]) and int(rep["refund"]) > 0,
+		"a non-natal occupied role offers replacement with refund credit")
+	run.refinement["natal_gu"] = {"type": "weapon", "slot": 0, "id": "weapon_ri_moon_blade"}
 	var blocked := run.shop_offer_status(run.shop_offers[1])
 	check(blocked["mode"] == "full" and not blocked["ok"] and not run.buy_offer(1)["ok"] and run.gold == 80,
-		"a full roster disables unmatched offers and preserves gold")
+		"a natal-locked role disables unmatched offers and preserves gold")
 	var combine := run.shop_offer_status(run.shop_offers[0])
 	var upgrade := run.shop_weapon_timing(run.shop_offers[0], combine, run.compute_stats())
 	check(combine["mode"] == "combined" and combine["weapon_slot"] == 0 and run.buy_offer(0)["mode"] == "combined",
-		"a full roster buys a matching weapon by upgrading the first same-tier slot")
+		"a full roster buys a matching weapon by upgrading the same-tier slot")
 	stats = run.effective_weapon_stats(0, run.compute_stats())
-	check(run.weapons.size() == 6 and run.weapons[0]["tier"] == 1 and run.gold == 60
+	check(run.weapons.size() == 4 and run.weapons[0]["tier"] == 1 and run.gold == 60
 		and is_equal_approx(float(upgrade["essence"]), run.weapon_essence_cost(0, stats))
 		and is_equal_approx(float(upgrade["cooldown"]), float(stats["cooldown"])),
 		"the upgrade preview matches the result including the equipped weapon's quality")
@@ -1267,7 +1712,7 @@ func _test_monster_health_scaling() -> void:
 			ordinary_hp = float(enemy["max_hp"])
 		if ordinary_hp > 0.0 and promoted_hp > 0.0:
 			break
-	check(is_equal_approx(ordinary_hp, float(roster[0]["hp"]) * 4.92)
+	check(is_equal_approx(ordinary_hp, float(roster[0]["hp"]) * 5.16)
 		and is_equal_approx(promoted_hp, ordinary_hp * 1.6), "late HP curve and random elite multiplier")
 	sim.elapsed = sim.wave_duration * 0.5
 	sim.spawn_acc = 0.0
@@ -1325,7 +1770,7 @@ func _test_difficulty_modes() -> void:
 		last_attack_cd = named_elite["attack_cd"]
 
 		run.wave = 1
-		var spawn_interval := 1.205 / float(profile["spawn_rate"])
+		var spawn_interval := ArenaSim.spawn_interval_for(1, float(profile["spawn_rate"]))
 		sim._tick_spawner(spawn_interval - 0.01)
 		check(sim.enemies.is_empty(), id + " respects the spawn interval")
 		sim._tick_spawner(0.02)
@@ -1877,7 +2322,7 @@ func _test_motion_sampling() -> void:
 	var gu := motion.slots[0]
 	check(absf(angle_difference(gu.previous_angle, gu.angle)) < 0.2 and gu.left, "Gu turns by the short arc")
 	check(gu.flash > 0.0 and gu.flash < 1.0 and gu.origin != gu.previous, "Gu kick is eased instead of snapping")
-	fighter.add_weapon("weapon_ri_earth_blade_gu", 0)
+	fighter.add_weapon("item_ri_jade_skin_gu", 0)
 	sim.hitstop_timer = 0.01
 	bt.tick(dt, Vector2.ZERO, false, Vector2.ZERO)
 	check(motion.slots.size() == 2, "new Gu slot is safe during hitstop")
@@ -2571,6 +3016,15 @@ func _test_ui_and_screenshots() -> void:
 	check(bt.tut_ui.settings_open, "F10 opens Display Settings modal")
 	ui.info = ""
 	await _frame("settings")
+	for layout in bt.BATTLE_HUD.LABELS.size():
+		check(_click_ui_button("set_hud_layout:%d" % layout) and bt.hud_layout == layout,
+			"settings select battle HUD layout %d" % layout)
+		await _frame()
+	var hud_config := ConfigFile.new()
+	check(hud_config.load(ui.GRAPHICS_PATH) == OK and hud_config.get_value("graphics", "hud_layout", -1) == 2,
+		"the selected HUD layout is written to graphics settings")
+	_key(KEY_F6)
+	check(bt.hud_layout == 0, "F6 cycles from layout C back to layout A")
 	ui._act("disp_res:1920x1080")
 	check(ui.display.resolution == Vector2i(1920, 1080) and ui.display.window_mode == "windowed", "Resolution preset sets 1920x1080 windowed")
 	_key(KEY_F11)
@@ -2636,18 +3090,36 @@ func _test_ui_and_screenshots() -> void:
 	check(bt.phase == bt.Phase.WAVE and bt.sim != null, "Awaken confirm starts Wave 1")
 	check(bt.sim.enemy_hit.is_connected(ui.combat_audio.play_hit) and bt.sim.weapon_cast.is_connected(ui.combat_audio.play_cast),
 		"manual actions have audio from the first frame of the wave")
+	for layout in bt.BATTLE_HUD.LABELS.size():
+		ui._act("set_hud_layout:%d" % layout)
+		await _frame()
+		for action in ["hud_stone", "hud_aim", "hud_hold_gu", "hud_more", "hud_overcast", "hud_right_skill", "hud_defense_gu", "hud_dash", "hud_divine"]:
+			var button := _ui_button(action)
+			check(not button.is_empty() and root.get_visible_rect().encloses(button["rect"]),
+				"battle HUD layout %d shows %s inside the viewport" % [layout, action])
+		var stone_button := _ui_button("hud_stone")
+		if not stone_button.is_empty():
+			var hit_rect: Rect2 = stone_button.rect
+			check(bt.ui_hit_contains(stone_button, hit_rect.get_center()) and not bt.ui_hit_contains(stone_button, hit_rect.position + Vector2.ONE * 2),
+				"stone diamond receives clicks only within its visible shape")
+		var quiet: bool = bt.sim.hold_gu_fire
+		check(_click_ui_button("hud_hold_gu") and bt.sim.hold_gu_fire != quiet,
+			"battle HUD layout %d toggles quiet casting" % layout)
+		bt.sim.hold_gu_fire = quiet
+	ui._act("set_hud_layout:2")
 	await _frame()
 	var r: RunState = bt.run
 	r.weapons = [
 		{"id": "weapon_ri_blood_moon", "tier": 1, "quality": "spirit"},
-		{"id": "weapon_ri_fire_snake", "tier": 2, "quality": "supreme"},
-		{"id": "weapon_ri_ice_blade", "tier": 1, "quality": "normal"},
-		{"id": "weapon_ri_myriad_self", "tier": 1, "quality": "mutated"}
+		{"id": "item_ri_jade_skin_gu", "tier": 1, "quality": "normal"},
+		{"id": "item_ri_lightning_wing_gu", "tier": 1, "quality": "normal"},
+		{"id": "item_ri_control_ice", "tier": 1, "quality": "mutated"}
 	]
 	r.add_item("item_ri_shadow_orb_gu", 1)
 	r.add_item("item_ri_white_jade_gu", 1)
 	r.add_item("item_ri_liquor_worm_1", 1)
 	r.refresh_killer_moves()
+	r.cult["zhuanshu"] = 2
 	r.cult["zhenyuan"] = float(r.cult["zuida_zhenyuan"])
 	var aim_click := InputEventMouseButton.new()
 	aim_click.button_index = MOUSE_BUTTON_LEFT
@@ -2662,17 +3134,27 @@ func _test_ui_and_screenshots() -> void:
 	check(bt.sim.manual_aim_active and bt.sim.aim_world_pos.is_equal_approx(world_at_click) and not bt.pending_aim.is_finite(),
 		"quick aim is applied once at the displayed location")
 	_key(KEY_SHIFT)
-	check(bt.pending_dash, "short key press reaches the next combat step")
+	check(bt.pending_dash, "short shift press reaches the next combat step")
 	bt.step_wave(ui)
 	check(not bt.pending_dash and bt.sim.dash_cd > 0.0, "dash edge is consumed exactly once")
+	bt.sim.dash_cd = 0.0
+	bt.sim.dash_timer = 0.0
+	bt.sim.stamina = ArenaSim.STAMINA_MAX
+	_key(KEY_SPACE)
+	check(bt.pending_dash, "space triggers ghost-step dash")
+	bt.step_wave(ui)
+	check(not bt.pending_dash and bt.sim.dash_cd > 0.0, "space dash edge is consumed cleanly")
 	var right := InputEventMouseButton.new()
 	right.button_index = MOUSE_BUTTON_RIGHT
+	right.position = Vector2(680, 360)
 	right.pressed = true
 	ui._input(right)
-	check(bt.pending_dash, "short right click reaches the next combat step")
+	check(bt.pending_right_skill == right.position, "right click queues Guigu burst skill coordinates")
+	bt.step_wave(ui)
+	check(not bt.pending_right_skill.is_finite() and bt.sim.right_skill_cd > 0.0, "right click burst triggers and enters cooldown")
 	ui._blur()
 	ui._input(right)
-	check(ui.paused and not bt.pending_dash, "focus loss clears dash and pause ignores new presses")
+	check(ui.paused and not bt.pending_dash and not bt.pending_right_skill.is_finite(), "focus loss clears inputs and pause ignores new presses")
 	ui.paused = false
 	bt.sim = ArenaSim.new(r)
 	bt.sim._spawn_enemy({"id": "wolf", "name": "豪电狼", "hp": 80, "speed": 90, "dmg": 8, "radius": 20, "icon": "res://art/mod/enemies/bold_lightning_wolf.png"}, false)
@@ -2854,27 +3336,42 @@ func _test_shop_binding(bt) -> void:
 	var white_ice := RunState.new(bt.defs, "character_ri_bai_ning_bing", moon, "qingmao", 42)
 	white_ice.gold = 100
 	white_ice.weapons[0]["quality"] = "spirit"
-	white_ice.add_weapon("weapon_ri_white_boar_gu")
-	white_ice.add_weapon(moon, 0, "mutated")
-	white_ice.add_weapon("weapon_ri_ice_blade")
+	white_ice.add_weapon("item_ri_jade_skin_gu")
+	white_ice.add_weapon("item_ri_hidden_stone_gu")
+	white_ice.add_weapon("item_ri_control_ice")
 	white_ice.refinement["injured_weapons"] = {"slot_2": 1, "slot_3": 2}
+	white_ice.shop_offers = [
+		{"kind": "weapon", "id": moon, "name": "月光蛊", "path": "moon", "tier": 0, "price": 20, "bought": false},
+		{"kind": "weapon", "id": "item_ri_shadow_orb_gu", "name": "暗影珠蛊", "path": "dark", "tier": 0, "price": 15, "bought": false},
+		{}, {},
+	]
+	white_ice.shop_locked = [false, false, false, false]
 	white_ice.finish_wave()
+	white_ice.shop_offers = [
+		{"kind": "weapon", "id": moon, "name": "月光蛊", "path": "moon", "tier": 0, "price": 20, "bought": false},
+		{"kind": "item", "id": "item_ri_shadow_orb_gu", "name": "暗影珠蛊", "path": "dark", "tier": 0, "price": 15, "bought": false},
+		{}, {},
+	]
+	white_ice.shop_locked = [false, false, false, false]
 	check(bt.open_save(white_ice.snapshot()), "open White Ice shop")
 	await _frame()
 	check(_click_ui_button("w_natal") and bt.run.is_weapon_natal(0), "shop binds the selected Gu")
 	await _frame()
-	check(_click_ui_button("sel_w:2"), "select the ordinary duplicate Gu in the shop")
+	check(_click_ui_button("sel_w:2"), "select another role slot in the shop")
 	await _frame()
 	check(not bool(_ui_button("w_natal").get("enabled", true)), "another slot cannot be bound once a natal Gu is set")
-	check(_click_ui_button("w_combine"), "combine from the ordinary duplicate's shop slot")
-	check(bt.run.weapons.size() == 3 and bt.run.is_weapon_natal(0)
-		and bt.run.get_weapon_gu_rank(bt.run.weapons[0]) == 2 and bt.run.weapons[0]["quality"] == "spirit"
-		and bt.comp_ui.sel_weapon == 0, "shop merge retains, upgrades, and selects the original natal Gu")
-	check(bt.run.refinement["injured_weapons"] == {"slot_2": 2}, "merge keeps injuries with the surviving Gu")
+	check(_click_ui_button("shop_buy:0"), "buy matching moon blade to merge into natal slot")
+	check(bt.run.weapons.size() == 4 and bt.run.is_weapon_natal(0)
+		and bt.run.get_weapon_gu_rank(bt.run.weapons[0]) == 2 and bt.run.weapons[0]["quality"] == "spirit",
+		"shop merge retains and upgrades the original natal Gu")
+	check(bt.run.refinement["injured_weapons"] == {"slot_2": 1, "slot_3": 2}, "merge keeps injuries intact")
 	_key(KEY_F9)
 	check(bt.run.is_weapon_natal(0) and bt.run.get_weapon_gu_rank(bt.run.weapons[0]) == 2,
 		"shop autosave restores the upgraded natal Gu")
 
+	await _frame()
+	bt.run.shop_offers[0] = {"kind": "weapon", "id": moon, "name": "月光蛊", "path": "moon", "tier": 1, "price": 20, "bought": false}
+	bt.run.gold = 200
 	await _frame()
 	var offer: Dictionary = bt.run.shop_offers[0].duplicate(true)
 	check(_click_ui_button("shop_lock:0") and bt.run.shop_locked[0], "lock an offer using the shop button")
@@ -2883,6 +3380,8 @@ func _test_shop_binding(bt) -> void:
 		"shop reroll keeps the locked offer")
 	_key(KEY_F9)
 	check(bt.run.shop_locked[0] and bt.run.shop_offers[0] == offer, "shop autosave restores the locked offer")
+	bt.run.gold = 200
+	bt.run.shop_offers[1] = {"kind": "item", "id": "item_ri_shadow_orb_gu", "name": "暗影珠蛊", "path": "dark", "tier": 0, "price": 15, "bought": false}
 	await _frame()
 	check(_click_ui_button("shop_buy:1") and bt.run.shop_offers[1]["bought"], "buy an unlocked offer before the next wave")
 	await _frame()

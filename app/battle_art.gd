@@ -39,7 +39,68 @@ class VisibleEnemy:
 var _visible: Array[VisibleEnemy] = []
 var _visible_collected := false
 var _body_centers := {}
+var _border_cache_key := ""
+var _border_decor: Array = []
 const UPRIGHT_IMPACTS := ["soul", "dream", "time", "rule", "refinement", "heaven", "food", "human"]
+const PROP_DIR := "res://art/mod/props/"
+const BORDER_THEMES := {
+	"qingmao": {
+		"primary": [PROP_DIR + "qingmao.png"],
+		"secondary": [PROP_DIR + "stone_forest.png"],
+		"corner": PROP_DIR + "qingmao.png",
+		"base_size": 92.0,
+		"tint_a": Color(0.86, 0.91, 0.89),
+		"tint_b": Color(0.76, 0.83, 0.82),
+	},
+	"stone_forest": {
+		"primary": [PROP_DIR + "stone_forest.png"],
+		"secondary": [PROP_DIR + "hu_immortal.png"],
+		"corner": PROP_DIR + "stone_forest.png",
+		"base_size": 88.0,
+		"tint_a": Color(0.88, 0.89, 0.87),
+		"tint_b": Color(0.75, 0.80, 0.85),
+	},
+	"huanglong": {
+		"primary": [PROP_DIR + "huanglong.png"],
+		"secondary": [PROP_DIR + "qingmao.png", PROP_DIR + "stone_forest.png"],
+		"corner": PROP_DIR + "huanglong.png",
+		"base_size": 86.0,
+		"tint_a": Color(0.88, 0.90, 0.88),
+		"tint_b": Color(0.78, 0.86, 0.84),
+	},
+	"white_bone": {
+		"primary": [PROP_DIR + "white_bone.png"],
+		"secondary": [PROP_DIR + "stone_forest.png"],
+		"corner": PROP_DIR + "white_bone.png",
+		"base_size": 86.0,
+		"tint_a": Color(0.87, 0.90, 0.92),
+		"tint_b": Color(0.77, 0.82, 0.85),
+	},
+	"shang_arena": {
+		"primary": [PROP_DIR + "shang_arena.png"],
+		"secondary": [PROP_DIR + "sancha.png"],
+		"corner": PROP_DIR + "sancha.png",
+		"base_size": 86.0,
+		"tint_a": Color(0.90, 0.88, 0.84),
+		"tint_b": Color(0.82, 0.81, 0.79),
+	},
+	"sancha": {
+		"primary": [PROP_DIR + "sancha.png"],
+		"secondary": [PROP_DIR + "stone_forest.png", PROP_DIR + "huanglong.png"],
+		"corner": PROP_DIR + "sancha.png",
+		"base_size": 90.0,
+		"tint_a": Color(0.89, 0.87, 0.84),
+		"tint_b": Color(0.80, 0.78, 0.76),
+	},
+	"hu_immortal": {
+		"primary": [PROP_DIR + "hu_immortal.png"],
+		"secondary": [PROP_DIR + "white_bone.png", PROP_DIR + "qingmao.png"],
+		"corner": PROP_DIR + "hu_immortal.png",
+		"base_size": 84.0,
+		"tint_a": Color(0.90, 0.86, 0.91),
+		"tint_b": Color(0.80, 0.82, 0.88),
+	},
+}
 
 
 func _init() -> void:
@@ -733,3 +794,197 @@ static func _behind(a: VisibleEnemy, b: VisibleEnemy) -> bool:
 	if a.world.y == b.world.y:
 		return a.uid < b.uid
 	return a.world.y < b.world.y
+
+
+func prepare_border_art(paint, arena_id: String) -> void:
+	var theme: Dictionary = BORDER_THEMES.get(arena_id, BORDER_THEMES["qingmao"])
+	paint.prepare(str(theme["corner"]))
+	for path in theme["primary"]:
+		paint.prepare(str(path))
+	for path in theme["secondary"]:
+		paint.prepare(str(path))
+
+
+func border_decor_for(arena_id: String, arena_rect: Rect2) -> Array:
+	var key := "%s:%d:%d" % [arena_id, roundi(arena_rect.size.x), roundi(arena_rect.size.y)]
+	if key == _border_cache_key:
+		return _border_decor
+	_border_cache_key = key
+	_border_decor = []
+	var theme: Dictionary = BORDER_THEMES.get(arena_id, BORDER_THEMES["qingmao"])
+	var primary: Array = theme["primary"]
+	var secondary: Array = theme["secondary"]
+	var corner_art := str(theme["corner"])
+	var base_size := float(theme["base_size"])
+	var tint_a: Color = theme["tint_a"]
+	var tint_b: Color = theme["tint_b"]
+	var w := arena_rect.size.x
+	var h := arena_rect.size.y
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4109 + arena_id.hash()
+
+	# Four corner landmark clusters (3 pieces per corner)
+	var corners := [
+		{"origin": Vector2(-10.0, -10.0), "dx": 1.0, "dy": 1.0, "fg": false},
+		{"origin": Vector2(w + 10.0, -10.0), "dx": -1.0, "dy": 1.0, "fg": false},
+		{"origin": Vector2(-10.0, h + 10.0), "dx": 1.0, "dy": -1.0, "fg": true},
+		{"origin": Vector2(w + 10.0, h + 10.0), "dx": -1.0, "dy": -1.0, "fg": true},
+	]
+	for c in corners:
+		var o: Vector2 = c["origin"]
+		var dx: float = c["dx"]
+		var dy: float = c["dy"]
+		var fg: bool = c["fg"]
+		_border_decor.append({
+			"pos": o,
+			"art": corner_art,
+			"size": base_size * rng.randf_range(1.18, 1.30),
+			"tint": tint_b,
+			"flip_x": dx < 0.0,
+			"major": true,
+			"fg": fg,
+		})
+		_border_decor.append({
+			"pos": Vector2(o.x + dx * rng.randf_range(76.0, 112.0), o.y + dy * rng.randf_range(4.0, 14.0)),
+			"art": str(primary[rng.randi_range(0, primary.size() - 1)]),
+			"size": base_size * rng.randf_range(0.74, 0.92),
+			"tint": tint_a,
+			"flip_x": rng.randf() < 0.5,
+			"major": true,
+			"fg": fg,
+		})
+		_border_decor.append({
+			"pos": Vector2(o.x + dx * rng.randf_range(4.0, 16.0), o.y + dy * rng.randf_range(76.0, 112.0)),
+			"art": str(secondary[rng.randi_range(0, secondary.size() - 1)]),
+			"size": base_size * rng.randf_range(0.72, 0.90),
+			"tint": tint_a,
+			"flip_x": rng.randf() < 0.5,
+			"major": false,
+			"fg": fg,
+		})
+
+	# Top edge clusters: two staggered rows for depth
+	var x := 160.0
+	while x < w - 160.0:
+		var count := rng.randi_range(2, 3)
+		for i in range(count):
+			var back := (i == 0)
+			var use_sec := (not back) and rng.randf() < 0.32
+			var art := str(secondary[rng.randi_range(0, secondary.size() - 1)]) if use_sec else str(primary[rng.randi_range(0, primary.size() - 1)])
+			var py := rng.randf_range(-26.0, -6.0) if back else rng.randf_range(-4.0, 12.0)
+			var px := clampf(x + float(i) * rng.randf_range(48.0, 76.0), 140.0, w - 140.0)
+			_border_decor.append({
+				"pos": Vector2(px, py),
+				"art": art,
+				"size": base_size * (rng.randf_range(0.92, 1.22) if back else rng.randf_range(0.70, 0.96)),
+				"tint": tint_b if back else tint_a,
+				"flip_x": rng.randf() < 0.5,
+				"major": back,
+				"fg": false,
+			})
+		x += float(count - 1) * 60.0 + rng.randf_range(155.0, 215.0)
+
+	# Bottom edge clusters: sparser and lower so foreground stays readable
+	x = 180.0
+	while x < w - 180.0:
+		var count := rng.randi_range(1, 2)
+		for i in range(count):
+			var use_sec := rng.randf() < 0.32
+			var art := str(secondary[rng.randi_range(0, secondary.size() - 1)]) if use_sec else str(primary[rng.randi_range(0, primary.size() - 1)])
+			var px := clampf(x + float(i) * rng.randf_range(50.0, 78.0), 160.0, w - 160.0)
+			_border_decor.append({
+				"pos": Vector2(px, rng.randf_range(h - 2.0, h + 22.0)),
+				"art": art,
+				"size": base_size * rng.randf_range(0.66, 0.92),
+				"tint": tint_a,
+				"flip_x": rng.randf() < 0.5,
+				"major": i == 0,
+				"fg": true,
+			})
+		x += float(count - 1) * 62.0 + rng.randf_range(185.0, 255.0)
+
+	# Left and right edge clusters
+	for side in [-1.0, 1.0]:
+		var y := 140.0
+		while y < h - 140.0:
+			var count := rng.randi_range(1, 2)
+			for i in range(count):
+				var outer := (i == 0)
+				var use_sec := rng.randf() < 0.30
+				var art := str(secondary[rng.randi_range(0, secondary.size() - 1)]) if use_sec else str(primary[rng.randi_range(0, primary.size() - 1)])
+				var px := rng.randf_range(-28.0, 10.0) if side < 0.0 else rng.randf_range(w - 10.0, w + 28.0)
+				var py := clampf(y + float(i) * rng.randf_range(52.0, 80.0), 130.0, h - 130.0)
+				_border_decor.append({
+					"pos": Vector2(px, py),
+					"art": art,
+					"size": base_size * (rng.randf_range(0.86, 1.16) if outer else rng.randf_range(0.72, 0.94)),
+					"tint": tint_b if outer else tint_a,
+					"flip_x": rng.randf() < 0.5,
+					"major": outer,
+					"fg": false,
+				})
+			y += float(count - 1) * 64.0 + rng.randf_range(160.0, 225.0)
+
+	_border_decor.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var ap: Vector2 = a["pos"]
+		var bp: Vector2 = b["pos"]
+		if ap.y == bp.y:
+			return ap.x < bp.x
+		return ap.y < bp.y
+	)
+	return _border_decor
+
+
+func draw_border_shadows(ui: CanvasItem, paint, arena_id: String, arena_rect: Rect2, view: Rect2, cam, detail: int) -> void:
+	if detail <= 0 or not paint.enabled:
+		return
+	var tex: Texture2D = paint._texture(ATLAS + ".png")
+	if tex == null or not _shadow.has_area():
+		return
+	var is_cam: bool = cam is Object
+	var is_25d: bool = is_cam and bool(cam.enabled)
+	for item in border_decor_for(arena_id, arena_rect):
+		var wp: Vector2 = item["pos"]
+		var sp: Vector2 = cam.project(wp, 0.0) if is_cam else (wp + cam)
+		var sc: float = cam.scale_at(wp) if is_cam else 1.0
+		if not view.grow(150.0 * sc).has_point(sp):
+			continue
+		var foot := sp + Vector2(0.0, 14.0 * sc)
+		var w := float(item["size"]) * 0.86 * sc
+		ui.draw_texture_rect_region(tex, Rect2(foot + Vector2(-w * 0.62, -w * 0.19), Vector2(w * 1.24, w * 0.38)),
+			_shadow, Color(0.014, 0.028, 0.032, 0.72))
+		if is_25d:
+			var cast_off := SUN_DIR * (w * 0.34)
+			ui.draw_texture_rect_region(tex, Rect2(foot + cast_off + Vector2(-w * 0.56, -w * 0.17), Vector2(w * 1.12, w * 0.34)),
+				_shadow, Color(0.014, 0.028, 0.032, 0.28))
+
+
+func draw_border_decor_item(ui: CanvasItem, paint, item: Dictionary, view: Rect2, cam, detail: int,
+		p_world: Vector2, p_box: Rect2) -> void:
+	if not paint.enabled:
+		return
+	if detail <= 0 and not bool(item.get("major", false)):
+		return
+	var is_cam: bool = cam is Object
+	var wp: Vector2 = item["pos"]
+	var sp: Vector2 = cam.project(wp, 0.0) if is_cam else (wp + cam)
+	var sc: float = cam.scale_at(wp) if is_cam else 1.0
+	if not view.grow(140.0 * sc).has_point(sp):
+		return
+	var tex: Texture2D = paint._texture(str(item["art"]))
+	if tex == null:
+		return
+	var isz := tex.get_size()
+	var extent := float(item["size"]) * sc
+	var size := (isz * (extent / maxf(isz.x, isz.y))).round()
+	var foot := sp + Vector2(0.0, 14.0 * sc)
+	var rect := Rect2(foot - Vector2(size.x * 0.5, size.y), size)
+	var tint: Color = item["tint"]
+	if wp.y > p_world.y and rect.intersects(p_box):
+		tint = Color(tint.r, tint.g, tint.b, tint.a * 0.38)
+	if bool(item.get("flip_x", false)):
+		ui.draw_set_transform(foot, 0.0, Vector2(-1.0, 1.0))
+		ui.draw_texture_rect(tex, Rect2(Vector2(-size.x * 0.5, -size.y), size), false, tint)
+		ui.draw_set_transform(Vector2.ZERO)
+	else:
+		ui.draw_texture_rect(tex, rect, false, tint)

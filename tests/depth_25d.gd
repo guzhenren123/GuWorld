@@ -38,6 +38,7 @@ func _run() -> void:
 	_test_a08_armored_and_dedup()
 	await _test_a09_qingmao_six_segments()
 	await _test_b01_b05_seven_arenas()
+	_test_border_decor()
 	await _test_a10_benchmarks()
 	if capture:
 		await _capture_koi_and_warning()
@@ -115,8 +116,7 @@ func _capture_six_slot_volley() -> void:
 	bt.detail = 2
 	bt.depth_25d = true
 	bt.run.weapons.clear()
-	for id in ["weapon_ri_sword_gu", "weapon_ri_flying_leaf_gu", "weapon_ri_moon_blade", "weapon_ri_fire_snake",
-			"weapon_ri_three_claw_water_dragon", "weapon_ri_thunder_burst"]:
+	for id in ["weapon_ri_fire_snake", "item_ri_jade_skin_gu", "item_ri_lightning_wing_gu", "item_ri_control_ice"]:
 		bt.run.add_weapon(id, 1)
 	bt.sim = ARENA_SIM.new(bt.run)
 	var sim: ARENA_SIM = bt.sim
@@ -153,8 +153,8 @@ func _capture_six_slot_volley() -> void:
 	sim._tick_fx(0.08)
 	sim.elapsed += 0.08
 	bt.motion.sync_if_needed(sim)
-	check(sim.run.weapons.size() == 6 and sim.enemies.size() == 144 and sim.projectiles.size() == 80,
-		"stress scene has six armed slots, 144 enemies and 80 simultaneous projectiles")
+	check(sim.run.weapons.size() == 4 and sim.enemies.size() == 144 and sim.projectiles.size() == 80,
+		"stress scene has four armed role slots, 144 enemies and 80 simultaneous projectiles")
 	await _capture_combat_frame("depth-six-slot-volley")
 	var frame := root.get_texture().get_image()
 	var red_edges := 0
@@ -182,9 +182,9 @@ func _capture_shop_choices() -> void:
 	var bt = ui.brotato
 	bt.phase = bt.Phase.SHOP
 	bt.run.weapons.clear()
-	for id in ["weapon_ri_moon_blade", "weapon_ri_ice_blade", "weapon_ri_fire_snake", "weapon_ri_sword_gu",
-			"weapon_ri_flying_leaf_gu", "weapon_ri_bone_spear"]:
+	for id in ["weapon_ri_moon_blade", "item_ri_jade_skin_gu", "item_ri_hidden_stone_gu", "item_ri_control_ice"]:
 		bt.run.add_weapon(id)
+	bt.run.refinement["natal_gu"] = {"type": "weapon", "slot": 0, "id": "weapon_ri_moon_blade"}
 	var lunar: Dictionary = bt.run.defs.weapons_by_id["weapon_ri_moon_blade"]
 	var wave: Dictionary = bt.run.defs.weapons_by_id["weapon_ri_water_surge"]
 	bt.run.gold = 100
@@ -208,7 +208,7 @@ func _test_a03_gutstone_radius() -> void:
 	var bt = ui.brotato
 	_start_arena("hu_immortal", 777, 6)
 	check(is_equal_approx(bt.GUTSTONE_DRAW_RADIUS, 44.0), "A03: gutstone display radius matches authoritative 44.0")
-	var gs_pos := Vector2(740.0, 470.0)
+	var gs_pos: Vector2 = bt.sim.arena_rect.get_center()
 	for dist in [42.0, 44.0, 46.0]:
 		bt.sim.event_state["gutstones"] = [{"pos": gs_pos, "hold": 0.0, "done": false}]
 		bt.sim.player_pos = gs_pos + Vector2(dist, 0.0)
@@ -235,8 +235,15 @@ func _test_a04_toggle_and_save_isolation() -> void:
 	check(not bt.depth_25d, "A04: F7 toggles depth_25d off")
 	var save_path := "user://test_depth_25d.v1"
 	check(bt.save_run(save_path), "A04: save_run succeeds")
-	var raw_txt := FileAccess.get_file_as_string(save_path)
-	check(not raw_txt.contains("depth_25d"), "A04: save file does not store presentation flag depth_25d")
+	var raw := FileAccess.get_file_as_bytes(save_path)
+	var flag := "depth_25d".to_utf8_buffer()
+	var contains_flag := false
+	for i in range(raw.size() - flag.size() + 1):
+		if raw[i] == flag[0] and raw.slice(i, i + flag.size()) == flag:
+			contains_flag = true
+			break
+	check(not raw.is_empty() and not contains_flag, "A04: save file does not store presentation flag depth_25d")
+	check(not bt.run.snapshot().has("depth_25d"), "A04: run snapshot excludes presentation flag depth_25d")
 	ui._input(ev)
 	check(bt.depth_25d, "A04: F7 toggles depth_25d back on")
 	check(bt.load_run(save_path), "A04: load_run succeeds")
@@ -262,7 +269,7 @@ func _test_a05_projection_roundtrip() -> void:
 	var cam := DEPTH_CAMERA.new()
 	var viewports := [Vector2(1280, 720), Vector2(1920, 1080), Vector2(2560, 1440), Vector2(2560, 1080)]
 	var shakes := [Vector2.ZERO, Vector2(11.5, -8.25)]
-	var arena := Rect2(0, 0, 1480, 940)
+	var arena := Rect2(Vector2.ZERO, ARENA_SIM.ARENA_SIZE)
 	var max_w_err := 0.0
 	var max_s_err := 0.0
 	var tested := 0
@@ -272,7 +279,7 @@ func _test_a05_projection_roundtrip() -> void:
 				cam.begin_frame(vp, arena, Vector2(520.0, 390.0), sh, is_25d)
 				for gx in range(9):
 					for gy in range(9):
-						var wp := Vector2(lerpf(0.0, 1480.0, float(gx) / 8.0), lerpf(0.0, 940.0, float(gy) / 8.0))
+						var wp := Vector2(lerpf(0.0, arena.size.x, float(gx) / 8.0), lerpf(0.0, arena.size.y, float(gy) / 8.0))
 						var sp := cam.project(wp, 0.0)
 						var w_back := cam.unproject(sp)
 						var s_back := cam.project(w_back, 0.0)
@@ -289,8 +296,8 @@ func _test_a05_projection_roundtrip() -> void:
 
 func _test_a06_ground_telegraphs() -> void:
 	var cam := DEPTH_CAMERA.new()
-	cam.begin_frame(Vector2(1920, 1080), Rect2(0, 0, 1480, 940), Vector2(740, 470), Vector2.ZERO, true)
-	var center := Vector2(740.0, 470.0)
+	cam.begin_frame(Vector2(1920, 1080), Rect2(Vector2.ZERO, ARENA_SIM.ARENA_SIZE), ARENA_SIM.HALF, Vector2.ZERO, true)
+	var center := ARENA_SIM.HALF
 	var radius := 84.0
 	var poly := cam.project_ground_circle(center, radius, 36)
 	var max_err := 0.0
@@ -308,9 +315,10 @@ func _test_a07_decoupled_collection_and_sorting() -> void:
 	_start_arena("qingmao", 99, 5)
 	bt.sim.enemies.clear()
 	var tmpl: Dictionary = bt.run.arena["enemies"][0]
+	var ctr: Vector2 = bt.sim.arena_rect.get_center()
 	for i in range(6):
 		bt.sim._spawn_enemy(tmpl, false)
-		bt.sim.enemies[i]["pos"] = Vector2(640.0 + float(i) * 28.0, 470.0 if i < 3 else 490.0)
+		bt.sim.enemies[i]["pos"] = ctr + Vector2(-100.0 + float(i) * 28.0, 0.0 if i < 3 else 20.0)
 		bt.sim.enemies[i]["uid"] = 100 + (6 - i)
 	bt.motion.sync_if_needed(bt.sim)
 	var cam := DEPTH_CAMERA.new()
@@ -334,9 +342,9 @@ func _test_a07_decoupled_collection_and_sorting() -> void:
 					var b = vis[i + 1]
 					check(a.world.y < b.world.y or (a.world.y == b.world.y and int(a.enemy["uid"]) < int(b.enemy["uid"])),
 						"A07: enemies stably sorted by (foot.y, uid)")
-	bt.sim.event_state["pillars"] = [{"uid": 107, "alive": true, "pos": Vector2(742, 470)}]
-	bt.sim.allies = [{"uid": 8000, "pos": Vector2(742, 475)}]
-	bt.sim.pickups = [{"uid": 7000, "pos": Vector2(742, 480)}]
+	bt.sim.event_state["pillars"] = [{"uid": 107, "alive": true, "pos": ctr + Vector2(2, 0)}]
+	bt.sim.allies = [{"uid": 8000, "pos": ctr + Vector2(2, 5)}]
+	bt.sim.pickups = [{"uid": 7000, "pos": ctr + Vector2(2, 10)}]
 	bt.depth_cam.begin_frame(Vector2(1920, 1080), bt.sim.arena_rect, bt.motion.player, Vector2.ZERO, true)
 	bt._build_frame_scene_cache(Vector2(1920, 1080))
 	var layer_order: Array[int] = []
@@ -446,10 +454,47 @@ func _run_segment(seg: Dictionary, is_25d: bool) -> Dictionary:
 	}
 
 
+func _test_border_decor() -> void:
+	var bt = ui.brotato
+	var arena_rect: Rect2 = bt.sim.arena_rect
+	var inner := Rect2(44.0, 44.0, arena_rect.size.x - 88.0, arena_rect.size.y - 88.0)
+	var summary := []
+	for arena in bt.defs.arenas:
+		var aid := str(arena["id"])
+		var decor: Array = bt.battle_art.border_decor_for(aid, arena_rect)
+		var decor_again: Array = bt.battle_art.border_decor_for(aid, arena_rect)
+		check(decor.size() >= 40 and decor.size() <= 120, "border decor count sane for %s (%d)" % [aid, decor.size()])
+		check(decor == decor_again, "border decor deterministic cache for " + aid)
+		var arts := {}
+		var flips := {}
+		var prev_y := -10000.0
+		var ok_order := true
+		var ok_band := true
+		var ok_files := true
+		for item in decor:
+			var pos: Vector2 = item["pos"]
+			var art := str(item["art"])
+			if pos.y < prev_y:
+				ok_order = false
+			prev_y = pos.y
+			if inner.has_point(pos):
+				ok_band = false
+			if not art.begins_with("res://art/mod/props/") or not FileAccess.file_exists(art):
+				ok_files = false
+			arts[art] = true
+			flips[bool(item.get("flip_x", false))] = true
+		check(ok_order, "border decor sorted by y for " + aid)
+		check(ok_band, "border decor stays outside inner combat area for " + aid)
+		check(ok_files, "border decor reuses existing props art for " + aid)
+		check(arts.size() >= 2 and flips.size() == 2, "border decor varies art and facing for " + aid)
+		summary.append("%s=%d(%d)" % [aid, decor.size(), arts.size()])
+	print("BORDER OK: " + ", ".join(summary))
+
+
 func _test_a10_benchmarks() -> void:
 	var cases := [
 		{"label": "default-detail2-normal", "detail": 2, "count": 24, "frames": 60, "budget_p95": 16.7},
-		{"label": "low-detail0-fixed58", "detail": 0, "count": 58, "frames": 60, "budget_p95": 16.7},
+		{"label": "low-detail0-fixed96", "detail": 0, "count": 96, "frames": 60, "budget_p95": 16.7},
 		{"label": "stress-detail0-144", "detail": 0, "count": 144, "frames": 45, "budget_p95": 33.3},
 	]
 	var bt = ui.brotato
@@ -463,8 +508,8 @@ func _test_a10_benchmarks() -> void:
 		for i in range(int(c["count"])):
 			bt.sim._spawn_enemy(tmpl, false)
 			bt.sim.enemies[i]["pos"] = Vector2(
-				fmod(120.0 + float(i) * 97.0, 1240.0),
-				fmod(120.0 + float(i) * 73.0, 700.0)
+				120.0 + fmod(float(i) * 97.0, bt.sim.arena_rect.size.x - 240.0),
+				120.0 + fmod(float(i) * 73.0, bt.sim.arena_rect.size.y - 240.0)
 			)
 		var times: Array[float] = []
 		for f in range(int(c["frames"])):
@@ -484,7 +529,7 @@ func _test_a10_benchmarks() -> void:
 		check(bt.sim.enemies.size() > 0, "A10 [%s]: no entity drop/crash" % c["label"])
 	# Recovery back to normal density
 	_start_arena("qingmao", 4242, 1)
-	check(bt.sim.enemies.size() <= 58, "A10: recovery to normal wave density succeeds")
+	check(bt.sim.enemies.size() <= ARENA_SIM.MAX_ENEMIES, "A10: recovery to normal wave density succeeds")
 
 
 func _test_b01_b05_seven_arenas() -> void:

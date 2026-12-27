@@ -121,6 +121,7 @@ static func new_cultivation(paths: Array) -> Dictionary:
 		"stabilize_uses_wave": 0,
 		"stone_cooldown": 0.0,
 		"auto_stone": true,
+		"overcast_enabled": false,
 		"depleted_timer": 0.0,
 		"stone_haste_timer": 0.0,
 		"main_path": "",

@@ -38,7 +38,7 @@ static func setup_arena(sim: Object) -> void:
 	# Spawn 4 destructible props (石柱 / 翠竹 / 礁木 / 骨簇 / 木桩 / 传承碑 / 胆石) dropping Dao materials
 	var w_bounds: Rect2 = sim.arena_rect
 	var ctr := w_bounds.get_center()
-	var offsets: Array[Vector2] = [Vector2(-320, -180), Vector2(320, -180), Vector2(-320, 180), Vector2(320, 180)]
+	var offsets: Array[Vector2] = [Vector2(-480, -270), Vector2(480, -270), Vector2(-480, 270), Vector2(480, 270)]
 	var prop_name: String = str(run.arena.get("prop_name", "灵柱"))
 	for i in range(offsets.size()):
 		(st["pillars"] as Array).append({
@@ -58,6 +58,19 @@ static func setup_arena(sim: Object) -> void:
 		st["major_delay"] = 3.5
 		st["major_ready"] = true
 		_setup_major_sites(sim, st, aid, ctr)
+	elif run.wave >= 2:
+		var kinds := ["rich_mine", "bounty_elite", "spirit_array"]
+		var pick := str(kinds[(run.wave + run.rng.randi_range(0, 2)) % kinds.size()])
+		st["bounty"] = {
+			"state": "scheduled",
+			"kind": pick,
+			"trigger_at": run.rng.randf_range(7.5, 10.5),
+			"left": 0.0,
+			"pos": Vector2.ZERO,
+			"radius": 88.0,
+			"hold": 0.0,
+			"uid": -1,
+		}
 
 	# Sub-events by Arena & Wave
 	if aid == "white_bone":
@@ -84,6 +97,120 @@ static func setup_arena(sim: Object) -> void:
 			"kind": "dang_hun_bell", "title": "荡魂山坪（站1.2秒震波+显胆石）",
 			"pos": ctr, "radius": 64.0, "hold": 0.0, "need": 1.2, "done": false
 		})
+
+
+static func _pick_bounty_pos(sim: Object, min_d: float, max_d: float) -> Vector2:
+	var pos: Vector2 = sim.arena_rect.get_center()
+	for _i in range(12):
+		var angle: float = sim.run.rng.randf_range(0.0, TAU)
+		var dist: float = sim.run.rng.randf_range(min_d, max_d)
+		var cand: Vector2 = sim.player_pos + Vector2.from_angle(angle) * dist
+		cand.x = clampf(cand.x, 96.0, sim.arena_rect.size.x - 96.0)
+		cand.y = clampf(cand.y, 96.0, sim.arena_rect.size.y - 96.0)
+		if cand.distance_to(sim.player_pos) >= min_d * 0.72:
+			return cand
+	return pos
+
+
+static func _tick_bounty(sim: Object, dt: float) -> void:
+	var st: Dictionary = sim.event_state
+	var b: Dictionary = st.get("bounty", {})
+	if b.is_empty():
+		return
+	var state := str(b.get("state", ""))
+	var kind := str(b.get("kind", ""))
+	if state == "scheduled":
+		if sim.elapsed >= float(b.get("trigger_at", 9.0)):
+			b["state"] = "active"
+			match kind:
+				"rich_mine":
+					var mpos := _pick_bounty_pos(sim, 460.0, 740.0)
+					var uid: int = 110000 + sim.run.wave
+					b["pos"] = mpos
+					b["left"] = 13.0
+					b["uid"] = uid
+					(st["pillars"] as Array).append({
+						"uid": uid, "name": "富灵矿脉",
+						"pos": mpos, "hp": 8.0, "max_hp": 8.0,
+						"alive": true, "is_mine": true, "is_rich_mine": true,
+					})
+					sim.banner_text = "富灵矿脉现世！13秒内采爆得丰厚元石与顽石"
+					sim.banner_timer = 2.6
+				"bounty_elite":
+					var picked: Dictionary = {}
+					for e in sim.enemies:
+						if not bool(e.get("is_boss", false)) and float(e["hp"]) > 0.0 and (e["pos"] as Vector2).distance_to(sim.player_pos) >= 260.0:
+							picked = e
+							break
+					if picked.is_empty():
+						var roster: Array = sim.run.arena.get("enemies", [])
+						if roster.is_empty():
+							b["state"] = "expired"
+							return
+						sim._spawn_enemy(roster[0], false)
+						picked = sim.enemies.back()
+					picked["bounty"] = true
+					picked["is_elite"] = true
+					picked["hp"] = float(picked["hp"]) * 1.35
+					picked["max_hp"] = float(picked["max_hp"]) * 1.35
+					picked["radius"] = maxf(float(picked.get("radius", 20.0)), 26.0)
+					picked["name"] = "悬赏·" + str(picked.get("name", "妖兽"))
+					b["uid"] = int(picked["uid"])
+					b["pos"] = picked["pos"]
+					b["left"] = 15.0
+					sim.banner_text = "悬赏妖兽现身！15秒内斩杀获免费刷新券+10元石"
+					sim.banner_timer = 2.6
+				"spirit_array":
+					b["pos"] = _pick_bounty_pos(sim, 440.0, 680.0)
+					b["left"] = 14.0
+					b["hold"] = 0.0
+					b["radius"] = 88.0
+					sim.banner_text = "聚灵阵眼开启！站入阵中3秒引动清场震波"
+					sim.banner_timer = 2.6
+	elif state == "active":
+		b["left"] = float(b.get("left", 0.0)) - dt
+		if kind == "rich_mine":
+			var target_uid := int(b.get("uid", -1))
+			if float(b["left"]) <= 0.0:
+				var pillars: Array = st.get("pillars", [])
+				for i in range(pillars.size() - 1, -1, -1):
+					if int(pillars[i].get("uid", -1)) == target_uid and bool(pillars[i].get("alive", false)):
+						pillars[i]["alive"] = false
+						pillars.remove_at(i)
+				b["state"] = "expired"
+		elif kind == "bounty_elite":
+			var target_uid := int(b.get("uid", -1))
+			var alive_e: Dictionary = {}
+			for e in sim.enemies:
+				if int(e.get("uid", -1)) == target_uid:
+					alive_e = e
+					break
+			if alive_e.is_empty():
+				b["state"] = "expired"
+			else:
+				b["pos"] = alive_e["pos"]
+				if float(b["left"]) <= 0.0:
+					alive_e.erase("bounty")
+					b["state"] = "expired"
+		elif kind == "spirit_array":
+			var pos: Vector2 = b["pos"]
+			var rad := float(b.get("radius", 88.0))
+			if sim.player_pos.distance_to(pos) <= rad:
+				b["hold"] = float(b.get("hold", 0.0)) + dt
+				if float(b["hold"]) >= 3.0:
+					b["state"] = "done"
+					var main_p := str(sim.run.cult.get("main_path", "moon"))
+					sim._pulse_aoe(pos, 280.0, 28.0 + float(sim.run.wave) * 4.0, Color("6ce6cd"), main_p, 180.0)
+					sim._clear_enemy_bullets(pos, 260.0)
+					sim.run.add_marks(main_p, 8, "聚灵阵眼")
+					sim._heal_player(3)
+					sim.run.gold += 8
+					sim.banner_text = "聚灵阵成！清场震波 · 道痕+8 · 元石+8"
+					sim.banner_timer = 2.5
+			else:
+				b["hold"] = maxf(0.0, float(b.get("hold", 0.0)) - dt * 0.8)
+			if str(b["state"]) == "active" and float(b["left"]) <= 0.0:
+				b["state"] = "expired"
 
 
 static func _has_bone_pillar_item(run: Object) -> bool:
@@ -135,10 +262,10 @@ static func _spawn_mine(sim: Object) -> void:
 	var found := false
 	for attempt in 12:
 		var angle: float = sim.run.rng.randf_range(0.0, TAU)
-		var distance: float = sim.run.rng.randf_range(220.0, 320.0)
+		var distance: float = sim.run.rng.randf_range(340.0, 540.0)
 		pos = sim.player_pos + Vector2.from_angle(angle) * distance
-		pos.x = clampf(pos.x, 56.0, sim.arena_rect.size.x - 56.0)
-		pos.y = clampf(pos.y, 56.0, sim.arena_rect.size.y - 56.0)
+		pos.x = clampf(pos.x, 72.0, sim.arena_rect.size.x - 72.0)
+		pos.y = clampf(pos.y, 72.0, sim.arena_rect.size.y - 72.0)
 		found = true
 		for pillar in st["pillars"]:
 			if bool(pillar.get("alive", false)) and (pillar["pos"] as Vector2).distance_squared_to(pos) < 80.0 * 80.0:
@@ -164,6 +291,8 @@ static func tick_events(sim: Object, dt: float) -> void:
 	if float(st["mine_timer"]) <= 0.0:
 		st["mine_timer"] = 10.0
 		_spawn_mine(sim)
+
+	_tick_bounty(sim, dt)
 
 	# Major event countdown & hazards
 	if bool(st.get("major_ready", false)) and not bool(st.get("major_done", false)):
@@ -317,7 +446,7 @@ static func _complete_site(sim: Object, site: Dictionary) -> void:
 			if found_spear >= 0:
 				run.weapons[found_spear]["tier"] = mini(3, int(run.weapons[found_spear]["tier"]) + 1)
 				sim.banner_text = "奶泉锻骨：骨枪蛊升阶为螺旋骨枪蛊！"
-			elif run.weapons.size() < run.MAX_WEAPONS:
+			elif run.weapons.size() < run.max_weapon_slots():
 				run.add_weapon("weapon_ri_bone_spear", 0)
 				sim.banner_text = "白骨奶泉显圣：获得 1转「骨枪蛊」！"
 			else:
@@ -368,6 +497,16 @@ static func on_enemy_killed(sim: Object, enemy: Dictionary) -> void:
 		var dp := str(dm_pool[run.rng.randi_range(0, dm_pool.size() - 1)])
 		REFINE.add_dao_material(run.refinement, dp, 2 if bool(enemy.get("is_boss", false)) else 1)
 		run.add_log("战利：%s精材 +%d" % [run.path_name(dp), 2 if bool(enemy.get("is_boss", false)) else 1])
+	# Bounty elite kill reward
+	var b: Dictionary = st.get("bounty", {})
+	if bool(enemy.get("bounty", false)) and str(b.get("state", "")) == "active" and str(b.get("kind", "")) == "bounty_elite":
+		b["state"] = "done"
+		run.free_rerolls += 1
+		run.gold += 10
+		if not dm_pool.is_empty():
+			REFINE.add_dao_material(run.refinement, str(dm_pool[run.rng.randi_range(0, dm_pool.size() - 1)]), 1)
+		sim.banner_text = "斩杀悬赏妖兽 · 免费刷新+1 · 元石+10"
+		sim.banner_timer = 2.5
 	# Stone Forest King unlocks Hidden Stone Gu!
 	if run.arena_id == "stone_forest" and bool(enemy.get("is_boss", false)) and not bool(run.unlocked_specials.get("hidden_stone", false)):
 		run.unlocked_specials["hidden_stone"] = true
@@ -379,6 +518,19 @@ static func on_enemy_killed(sim: Object, enemy: Dictionary) -> void:
 static func on_pillar_destroyed(sim: Object, pillar: Dictionary) -> void:
 	var run: Object = sim.run
 	if bool(pillar.get("is_mine", false)):
+		if bool(pillar.get("is_rich_mine", false)):
+			var grade := "high" if run.wave >= 10 else "medium"
+			sim._spawn_pickup(pillar["pos"], "gold", 12)
+			sim._spawn_pickup(pillar["pos"] + Vector2(20, 0), "rough", 1)
+			if not sim.pickups.is_empty():
+				sim.pickups.back()["stone"] = run.make_rough_stone(grade)
+			sim._spawn_ring(pillar["pos"], 68.0, Color("ffd86b"), 0.45)
+			var b: Dictionary = sim.event_state.get("bounty", {})
+			if str(b.get("state", "")) == "active" and str(b.get("kind", "")) == "rich_mine":
+				b["state"] = "done"
+			sim.banner_text = "采爆富灵矿脉 · 元石+12 · %s顽石+1" % ("高等" if grade == "high" else "中等")
+			sim.banner_timer = 2.4
+			return
 		sim._spawn_pickup(pillar["pos"], "gold", 4)
 		sim._spawn_pickup(pillar["pos"] + Vector2(18, 0), "rough", 1)
 		sim._spawn_ring(pillar["pos"], 46.0, Color("e9bb70"), 0.35)

@@ -1,8 +1,8 @@
 extends RefCounted
 
 const CELL := 76.0
-const COLUMNS := 20
-const ROWS := 13
+const COLUMNS := 30
+const ROWS := 19
 var _buckets: Array[Array] = []
 var _occupied: Array[int] = []
 

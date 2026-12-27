@@ -44,6 +44,13 @@ func _ready() -> void:
 		players.append(player)
 
 
+func _exit_tree() -> void:
+	for player in players:
+		player.stop()
+		player.stream = null
+	streams.clear()
+
+
 func bind_arena(sim) -> void:
 	if not sim.weapon_cast.is_connected(play_cast):
 		sim.weapon_cast.connect(play_cast)

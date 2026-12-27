@@ -4,6 +4,7 @@ const MOD_CATALOG = preload("res://rules/brotato/mod_catalog.gd")
 const RUN_STATE = preload("res://rules/brotato/run_state.gd")
 const DIFFICULTY = RUN_STATE.DIFFICULTY
 const ARENA_SIM = preload("res://rules/brotato/arena_sim.gd")
+const ARENA_SNAPSHOT = preload("res://rules/brotato/arena_snapshot.gd")
 const CULT_V2 = preload("res://rules/brotato/cultivation_v2.gd")
 const DAO = preload("res://rules/brotato/dao_traits.gd")
 const EXTREME = preload("res://rules/brotato/extreme_system.gd")
@@ -12,6 +13,7 @@ const REFINE = preload("res://rules/brotato/refinement_system.gd")
 const GU_VFX = preload("res://rules/brotato/gu_vfx_atlas.gd")
 const WEAPON_KM = preload("res://rules/brotato/weapon_and_km.gd")
 const BATTLE_ART = preload("res://app/battle_art.gd")
+const BATTLE_HUD = preload("res://app/battle_hud.gd")
 const GU_ATTACK_ART = preload("res://app/gu_attack_art.gd")
 const GU_SIGNATURE_ART = preload("res://app/gu_signature_art.gd")
 const HUD_AQUA := Color("94dcb9")
@@ -38,7 +40,7 @@ const ARENA_LIGHTING := {
 	"sancha": {"tint": Vector3(0.91, 0.87, 0.82), "light": Vector3(1.12, 0.84, 0.46), "rim": Vector3(1.08, 0.82, 0.48), "haze": Vector3(0.38, 0.35, 0.30), "water": 0.0, "vignette": 0.56},
 	"hu_immortal": {"tint": Vector3(0.86, 0.92, 0.94), "light": Vector3(0.48, 1.20, 1.24), "rim": Vector3(0.46, 1.12, 1.18), "haze": Vector3(0.30, 0.50, 0.56), "water": 0.0, "vignette": 0.48},
 }
-var _frame_light_wp := Vector2(740.0, 470.0)
+var _frame_light_wp := Vector2(1110.0, 705.0)
 var _frame_light_h := 38.0
 var _frame_light_e := 0.0
 var _frame_draw_list: Array = []
@@ -59,11 +61,14 @@ var comp_ui: COMPENDIUM_UI
 var disp: DISPLAY_SETTINGS
 var heroes := HEROES.new()
 var battle_art := BATTLE_ART.new()
+var battle_hud := BATTLE_HUD.new()
+var hud_layout := BATTLE_HUD.DEFAULT_LAYOUT
 var depth_cam := DEPTH_CAMERA.new()
 var depth_25d := true
 var motion := battle_art.motion
 var pending_dash := false
 var pending_aim := Vector2.INF
+var pending_right_skill := Vector2.INF
 var _last_view_size := Vector2.ZERO
 var _last_draw_offset := Vector2.ZERO
 var _warmed_gu := {}
@@ -80,10 +85,12 @@ var phase: int = Phase.NONE
 var setup_char := 0
 var setup_weapon := 0
 var setup_arena := 0
+var setup_seed := 42
 var setup_difficulty := DIFFICULTY.STANDARD
 
 var awaken_sub := "main" # "main", "extreme_pick", "path_pick"
 var manual_aim := false
+var guigu_mode := true
 var hud_controls_open := false
 
 var run
@@ -96,8 +103,12 @@ var sim:
 		battle_art.motion = motion
 		clear_input()
 		_last_view_size = Vector2.ZERO
+		depth_cam.valid = false
+		_frame_cache_ready = false
 		if sim != null:
 			sim.visual_fx_enabled = show_fx
+			# The first input may arrive before the next draw sets up the camera.
+			motion.sync_if_needed(sim)
 			if combat_audio != null:
 				combat_audio.bind_arena(sim)
 var hits: Array = []
@@ -168,10 +179,22 @@ func save_run(path: String) -> bool:
 	var app_key: String = str(heroes.current(run.char_def).get("key", ""))
 	var data := {
 		"brotato_save": true,
+		"resume_version": 1,
 		"phase": phase_tag(),
 		"appearance": app_key,
 		"run": run.snapshot(),
+		"setup_weapon": setup_weapon,
+		"guigu_mode": guigu_mode,
 	}
+	if phase == Phase.WAVE:
+		if sim == null:
+			return false
+		data["battle"] = ARENA_SNAPSHOT.capture(sim)
+	elif phase == Phase.SHOP:
+		data["shop_tab"] = comp_ui.tab
+		data["selected_weapon"] = comp_ui.sel_weapon
+		if ref_ui.is_open():
+			data["orbit"] = ref_ui.session
 	return SAVE.write_data(data, path)
 
 
@@ -181,18 +204,10 @@ func load_run(path: String) -> bool:
 	var parsed: Variant = SAVE.read_data(path)
 	if not (parsed is Dictionary):
 		var f := FileAccess.open(path, FileAccess.READ)
-		if f != null:
+		if f != null and f.get_length() <= SAVE.MAX_BYTES:
 			parsed = JSON.parse_string(f.get_as_text())
 			f.close()
-	if not (parsed is Dictionary):
-		return false
-	var run_raw = parsed.get("run", parsed)
-	if not open_save(run_raw):
-		return false
-	heroes.restore(run.char_def, parsed.get("appearance", ""))
-	if str(parsed.get("phase", "")) == "wave" and not run.awakening_pending:
-		_begin_wave()
-	return true
+	return open_save(parsed)
 
 
 func dispatch(desk, action: String) -> bool:
@@ -211,8 +226,8 @@ func dispatch(desk, action: String) -> bool:
 	var res := on_action(action)
 	if res == "":
 		return false
-	if res == "save" and desk != null and "save_path" in desk:
-		save_run(str(desk.save_path))
+	if res == "save":
+		_autosave(desk)
 	return true
 
 
@@ -221,9 +236,14 @@ func handle_key(desk, keycode: int) -> bool:
 	ev.pressed = true
 	ev.keycode = keycode
 	var res := on_key(ev)
-	if res == "save" and desk != null and "save_path" in desk:
-		save_run(str(desk.save_path))
+	if res == "save":
+		_autosave(desk)
 	return res != ""
+
+
+func _autosave(desk) -> void:
+	if desk != null and "save_path" in desk and not save_run(str(desk.save_path)):
+		desk.notice("自动保存失败，原存档未变")
 
 
 func step_idle(delta: float) -> bool:
@@ -240,6 +260,7 @@ func step_idle(delta: float) -> bool:
 func clear_input() -> void:
 	pending_dash = false
 	pending_aim = Vector2.INF
+	pending_right_skill = Vector2.INF
 
 
 func step_wave(desk) -> void:
@@ -257,11 +278,12 @@ func step_wave(desk) -> void:
 	var tapped := pending_aim.is_finite()
 	var lmb := (held or tapped) and not bool(desk.mouse_blocked)
 	var mpos: Vector2 = pending_aim if tapped and not held else desk.get_local_mouse_position()
-	var dash_held := pending_dash or Input.is_key_pressed(KEY_SHIFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	var r_pos: Vector2 = pending_right_skill
+	var dash_held := pending_dash or Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_SHIFT)
 	clear_input()
-	var ev := tick(dt, mv, lmb, mpos, dash_held)
-	if (ev == "wave_end" or ev == "victory") and desk != null and "save_path" in desk:
-		save_run(str(desk.save_path))
+	var ev := tick(dt, mv, lmb, mpos, dash_held, r_pos)
+	if ev == "wave_end" or ev == "victory":
+		_autosave(desk)
 
 
 func render(desk) -> void:
@@ -279,7 +301,10 @@ func render(desk) -> void:
 	# Reverse hits so foreground overlays/buttons win clicks before background rects
 	for i in range(hits.size() - 1, -1, -1):
 		var h: Dictionary = hits[i]
-		desk.buttons.append({"rect": h["rect"], "action": str(h["id"]), "enabled": h.get("enabled", true)})
+		var button := {"rect": h["rect"], "action": str(h["id"]), "enabled": h.get("enabled", true)}
+		if h.has("shape"):
+			button["shape"] = h["shape"]
+		desk.buttons.append(button)
 
 
 func render_overlay(desk) -> void:
@@ -293,7 +318,7 @@ func render_overlay(desk) -> void:
 		var ext_src = run.ext if run != null else _ext_fallback()
 		tut_ui.draw_tutorial(desk, th, ext_src, hits, vp)
 	tut_ui.draw_theme_picker(desk, th, hits, vp)
-	tut_ui.draw_settings(desk, th, disp, detail, BATTLE_ART.DETAIL_NAMES, show_fx, hits, vp)
+	tut_ui.draw_settings(desk, th, disp, detail, BATTLE_ART.DETAIL_NAMES, show_fx, hud_layout, hits, vp)
 	desk.buttons.clear()
 	for i in range(hits.size() - 1, -1, -1):
 		var h: Dictionary = hits[i]
@@ -314,19 +339,70 @@ func start_setup() -> void:
 
 
 func open_save(raw: Variant) -> bool:
-	ensure_loaded()
-	var tmp_run := RUN_STATE.new(defs, "character_ri_fang_yuan_proto", "", "qingmao", 42)
-	if not tmp_run.restore(raw):
+	if not raw is Dictionary or not ensure_loaded():
 		return false
+	var saved_phase := str(raw.get("phase", ""))
+	if raw.has("resume_version") and (raw["resume_version"] != 1 or not raw.has("run") \
+			or saved_phase not in ["awaken", "wave", "levelup", "shop", "victory", "defeat"]):
+		return false
+	var tmp_run := RUN_STATE.new(defs, "character_ri_fang_yuan_proto", "", "qingmao", 42)
+	if not tmp_run.restore(raw.get("run", raw), saved_phase == "wave"):
+		return false
+	var next_phase := _resume_phase(tmp_run, saved_phase)
+	if raw.has("battle") and next_phase != Phase.WAVE:
+		return false
+	if raw.has("orbit") and (next_phase != Phase.SHOP or not REFINE.valid_saved_orbit(raw["orbit"], tmp_run)):
+		return false
+	var next_sim: ARENA_SIM
+	if next_phase == Phase.WAVE:
+		if raw.has("battle") or raw.has("resume_version"):
+			next_sim = ARENA_SNAPSHOT.restore(tmp_run, raw.get("battle"))
+			if next_sim == null:
+				return false
+		else:
+			# Old wave saves contain an already-prepared run, without a battlefield.
+			next_sim = ARENA_SIM.new(tmp_run, ARENA_SIM.Start.PREPARED)
+			next_sim.combat_mode = "guigu" if guigu_mode else "auto"
+			next_sim.km_channel_enabled = true
+
+	# Commit only after all saved sections have been checked against the candidate run.
 	run = tmp_run
 	setup_char = maxi(0, defs.characters.find(run.char_def))
 	setup_arena = maxi(0, defs.arenas.find(run.arena))
+	var starters := _starting_weapons_for(run.char_def)
+	setup_weapon = clampi(int(raw.get("setup_weapon", starters.find(run.weapons[0].id))), 0, starters.size() - 1)
+	setup_seed = run.rng.seed
 	setup_difficulty = run.difficulty_id
-	comp_ui.reset_stone_animation()
-	sim = null
+	heroes.restore(run.char_def, raw.get("appearance", ""))
+	heroes.opened = false
+	tut_ui.settings_open = false
+	tut_ui.tutorial_open = false
+	tut_ui.theme_picker_open = false
+	awaken_sub = "main"
+	manual_aim = false
+	guigu_mode = bool(raw.get("guigu_mode", guigu_mode))
+	comp_ui = COMPENDIUM_UI.new()
+	comp_ui.tab = clampi(int(raw.get("shop_tab", 0)), 0, COMPENDIUM_UI.TAB_NAMES.size() - 1)
+	comp_ui.sel_weapon = clampi(int(raw.get("selected_weapon", 0)), 0, run.weapons.size() - 1)
+	sim = next_sim
 	ref_ui.close()
-	phase = Phase.AWAKEN if run.awakening_pending else Phase.SHOP
+	phase = next_phase
+	if raw.has("orbit"):
+		ref_ui.open_session(raw["orbit"].duplicate(true))
 	return true
+
+
+func _resume_phase(saved_run, tag: String) -> int:
+	if saved_run.awakening_pending:
+		return Phase.AWAKEN
+	match tag:
+		"wave": return Phase.WAVE
+		"victory": return Phase.VICTORY
+		"defeat": return Phase.DEFEAT
+	if saved_run.pending_levelups > 0 or saved_run.insight_pending_levels > 0 \
+			or (tag == "levelup" and saved_run.pending_perk_pick):
+		return Phase.LEVELUP
+	return Phase.SHOP
 
 
 func snapshot() -> Variant:
@@ -335,7 +411,7 @@ func snapshot() -> Variant:
 	return run.snapshot()
 
 
-func start_new_run(char_idx: int = -1, weapon_idx: int = -1, arena_idx: int = -1, seed_val: int = 0) -> void:
+func start_new_run(char_idx: int = -1, weapon_idx: int = -1, arena_idx: int = -1, seed_val: int = -1) -> void:
 	ensure_loaded()
 	comp_ui.reset_stone_animation()
 	if char_idx >= 0: setup_char = clampi(char_idx, 0, maxi(0, defs.characters.size() - 1))
@@ -343,9 +419,10 @@ func start_new_run(char_idx: int = -1, weapon_idx: int = -1, arena_idx: int = -1
 	var ch: Dictionary = defs.characters[setup_char]
 	var ar: Dictionary = defs.arenas[setup_arena]
 	var sws := _starting_weapons_for(ch)
-	var wid: String = str(sws[clampi(weapon_idx if weapon_idx >= 0 else setup_weapon, 0, maxi(0, sws.size() - 1))])
-	var sd := seed_val if seed_val > 0 else int(Time.get_unix_time_from_system()) & 0x7fffffff
-	run = RUN_STATE.new(defs, str(ch["id"]), wid, str(ar["id"]), sd, setup_difficulty)
+	setup_weapon = clampi(weapon_idx if weapon_idx >= 0 else setup_weapon, 0, sws.size() - 1)
+	if seed_val >= 0:
+		setup_seed = seed_val
+	run = RUN_STATE.new(defs, str(ch["id"]), str(sws[setup_weapon]), str(ar["id"]), setup_seed, setup_difficulty)
 	ref_ui.close()
 	comp_ui.tab = 0
 	if run.awakening_pending:
@@ -365,10 +442,12 @@ func _starting_weapons_for(ch: Dictionary) -> Array:
 func _begin_wave() -> void:
 	run.awakening_pending = false
 	sim = ARENA_SIM.new(run)
+	sim.combat_mode = "guigu" if guigu_mode else "auto"
+	sim.km_channel_enabled = true
 	phase = Phase.WAVE
 
 
-func tick(dt: float, move_vec: Vector2, lmb_held: bool, mouse_screen: Vector2, dash_pressed: bool = false) -> String:
+func tick(dt: float, move_vec: Vector2, lmb_held: bool, mouse_screen: Vector2, dash_pressed: bool = false, right_screen: Vector2 = Vector2.INF) -> String:
 	ensure_loaded()
 	if tut_ui.tutorial_open or tut_ui.theme_picker_open or tut_ui.settings_open:
 		return ""
@@ -379,9 +458,14 @@ func tick(dt: float, move_vec: Vector2, lmb_held: bool, mouse_screen: Vector2, d
 	if phase != Phase.WAVE or sim == null:
 		return ""
 
-	var aim_on := (manual_aim or lmb_held) and Rect2(Vector2.ZERO, last_vp).has_point(mouse_screen)
+	sim.combat_mode = "guigu" if guigu_mode else "auto"
+	sim.guigu_fire_held = lmb_held
+	var in_vp := Rect2(Vector2.ZERO, last_vp).has_point(mouse_screen)
+	var aim_on := (guigu_mode or manual_aim or lmb_held) and in_vp
 	var world_aim := _screen_to_world(mouse_screen, last_vp) if aim_on else Vector2.ZERO
 	motion.before_step(sim, detail > 0)
+	if right_screen.is_finite():
+		sim.trigger_right_skill(_screen_to_world(right_screen, last_vp))
 	sim.step(dt, move_vec, aim_on, world_aim, dash_pressed)
 	motion.after_step(sim, dt)
 
@@ -438,8 +522,7 @@ func on_key(ev: InputEventKey) -> String:
 			tut_ui.tutorial_open = false
 			return "ui"
 		if phase == Phase.SHOP and ref_ui.is_open():
-			ref_ui.handle_action("orb_back", run, tut_ui)
-			return "ui"
+			return on_action("orb_back")
 		if phase == Phase.SETUP:
 			phase = Phase.NONE
 			return "title"
@@ -449,31 +532,39 @@ func on_key(ev: InputEventKey) -> String:
 
 	if phase == Phase.SHOP and ref_ui.is_open():
 		if kc == KEY_SPACE or kc == KEY_ENTER:
-			if str(ref_ui.session.get("phase", "")) == "done":
-				ref_ui.close()
-			else:
-				ref_ui.trigger_drop(run)
-			return "ui"
+			return on_action("orb_done" if ref_ui.session.get("phase") == "done" else "orb_drop")
 		return ""
 
 	if phase == Phase.WAVE and sim != null:
-		if kc == KEY_R:
+		if kc == KEY_T:
 			sim.try_stone_absorb(true)
 			return "ui"
 		if kc == KEY_Q:
-			sim.hold_gu_fire = not sim.hold_gu_fire
+			sim.trigger_defense_gu()
 			return "ui"
-		if kc == KEY_C:
+		if kc == KEY_E or kc == KEY_C:
 			sim.trigger_control_gu()
 			return "ui"
+		if kc == KEY_X:
+			var next_oc: bool = not bool(run.cult.get("overcast_enabled", false))
+			run.cult["overcast_enabled"] = next_oc
+			sim.banner_text = "开启越阶强催（耗元×2.2 · 慎防反噬）" if next_oc else "关闭越阶强催"
+			sim.banner_timer = 1.6
+			return "ui"
 		if kc == KEY_M:
-			manual_aim = not manual_aim
+			guigu_mode = not guigu_mode
+			manual_aim = false
+			sim.combat_mode = "guigu" if guigu_mode else "auto"
 			return "ui"
 		if kc == KEY_SPACE:
-			sim.trigger_killer_move(-1)
+			pending_dash = true
+			return "ui"
+		if kc == KEY_R:
+			sim.trigger_divine_skill(-1)
 			return "ui"
 		if kc >= KEY_1 and kc <= KEY_4:
-			sim.trigger_killer_move(kc - KEY_1)
+			var km_aim: Vector2 = sim.aim_world_pos if sim.manual_aim_active else Vector2.ZERO
+			sim.trigger_killer_move(kc - KEY_1, km_aim)
 			return "ui"
 	elif phase == Phase.LEVELUP:
 		if kc >= KEY_1 and kc <= KEY_4:
@@ -498,11 +589,16 @@ func on_key(ev: InputEventKey) -> String:
 	return ""
 
 
+static func ui_hit_contains(hit: Dictionary, pos: Vector2) -> bool:
+	return (hit["rect"] as Rect2).has_point(pos) \
+		and (not hit.has("shape") or Geometry2D.is_point_in_polygon(pos, hit["shape"]))
+
+
 func on_click(pos: Vector2) -> String:
 	ensure_loaded()
 	for i in range(hits.size() - 1, -1, -1):
 		var h: Dictionary = hits[i]
-		if (h["rect"] as Rect2).has_point(pos):
+		if ui_hit_contains(h, pos):
 			if not bool(h.get("enabled", true)):
 				return "blocked"
 			return on_action(str(h["id"]))
@@ -581,18 +677,18 @@ func on_action(act: String) -> String:
 		if act == "awk_ext_random":
 			CULT_V2.convert_opening_to_extreme(run.cult, run._state_view(), run.all_path_ids(), "", run.rng)
 			awaken_sub = "main"
-			return "ui"
+			return "save"
 		if act.begins_with("awk_ext:"):
 			CULT_V2.convert_opening_to_extreme(run.cult, run._state_view(), run.all_path_ids(), act.substr(8), run.rng)
 			awaken_sub = "main"
-			return "ui"
+			return "save"
 		if act.begins_with("awk_path:"):
 			var p := act.substr(9)
 			run.cult["main_path"] = p
 			run.cult["main_path_locked"] = true
 			run.add_log("开局立志主修：%s" % run.path_name(p))
 			awaken_sub = "main"
-			return "ui"
+			return "save"
 		return ""
 
 	if phase == Phase.WAVE and sim != null:
@@ -602,8 +698,16 @@ func on_action(act: String) -> String:
 		if act == "hud_stone":
 			sim.try_stone_absorb(true)
 			return "ui"
+		if act == "hud_overcast":
+			var next_oc: bool = not bool(run.cult.get("overcast_enabled", false))
+			run.cult["overcast_enabled"] = next_oc
+			sim.banner_text = "开启越阶强催（耗元×2.2 · 慎防反噬）" if next_oc else "关闭越阶强催"
+			sim.banner_timer = 1.6
+			return "ui"
 		if act == "hud_aim":
-			manual_aim = not manual_aim
+			guigu_mode = not guigu_mode
+			manual_aim = false
+			sim.combat_mode = "guigu" if guigu_mode else "auto"
 			return "ui"
 		if act == "hud_auto_stone":
 			run.cult["auto_stone"] = not bool(run.cult.get("auto_stone", true))
@@ -611,11 +715,25 @@ func on_action(act: String) -> String:
 		if act == "hud_hold_gu":
 			sim.hold_gu_fire = not sim.hold_gu_fire
 			return "ui"
+		if act == "hud_right_skill":
+			var target: Vector2 = sim.aim_world_pos if sim.manual_aim_active else sim.player_pos + sim.facing_dir * 260.0
+			sim.trigger_right_skill(target)
+			return "ui"
+		if act == "hud_defense_gu":
+			sim.trigger_defense_gu()
+			return "ui"
+		if act == "hud_dash":
+			pending_dash = true
+			return "ui"
 		if act == "hud_control_gu":
 			sim.trigger_control_gu()
 			return "ui"
+		if act == "hud_divine":
+			sim.trigger_divine_skill(-1)
+			return "ui"
 		if act.begins_with("hud_km:"):
-			sim.trigger_killer_move(int(act.substr(7)))
+			var km_aim: Vector2 = sim.aim_world_pos if sim.manual_aim_active else Vector2.ZERO
+			sim.trigger_killer_move(int(act.substr(7)), km_aim)
 			return "ui"
 		return ""
 
@@ -626,24 +744,24 @@ func on_action(act: String) -> String:
 			run.pick_level_insight(act.substr(9))
 		elif act.begins_with("perk_pick:"):
 			run.apply_breakthrough_perk(act.substr(10))
+		else:
+			return ""
 		if run.pending_levelups <= 0 and run.insight_pending_levels <= 0 and not run.pending_perk_pick:
 			comp_ui.tab = 0
 			phase = Phase.SHOP
-			return "save"
-		return "ui"
+		return "save"
 
 	if phase == Phase.SHOP:
 		if ref_ui.is_open():
-			ref_ui.handle_action(act, run, tut_ui)
-			return "save"
+			return "save" if ref_ui.handle_action(act, run, tut_ui) else ""
 		var res := comp_ui.handle_action(act, run, ref_ui, tut_ui)
 		if res == "start_wave":
-			if run.pending_perk_pick:
+			if run.pending_levelups > 0 or run.insight_pending_levels > 0 or run.pending_perk_pick:
 				phase = Phase.LEVELUP
-				return "ui"
+				return "save"
 			if run.wave >= run.max_waves:
 				phase = Phase.VICTORY
-				return "victory"
+				return "save"
 			run.wave += 1
 			_begin_wave()
 			return "save"
@@ -656,10 +774,10 @@ func on_action(act: String) -> String:
 			start_setup()
 			return "ui"
 		if act == "retry":
-			var rseed: int = int(run.rng.seed) & 0x7fffffff if run != null else 0
 			if run != null:
+				setup_seed = run.rng.seed
 				setup_difficulty = run.difficulty_id
-			start_new_run(setup_char, setup_weapon, setup_arena, rseed)
+			start_new_run()
 			return "save"
 		return ""
 
@@ -686,8 +804,8 @@ func _screen_to_world(spos: Vector2, vp: Vector2) -> Vector2:
 
 func _world_offset(vp: Vector2) -> Vector2:
 	var shake: Vector2 = motion.shake if show_fx and detail > 0 else Vector2.ZERO
-	depth_cam.begin_frame(vp, sim.arena_rect if sim != null else Rect2(0, 0, 1480, 940),
-		motion.player if sim != null else Vector2(740, 470), shake, depth_25d)
+	depth_cam.begin_frame(vp, sim.arena_rect if sim != null else Rect2(0, 0, 2220, 1410),
+		motion.player if sim != null else Vector2(1110, 705), shake, depth_25d)
 	return depth_cam.ground_offset_2d()
 
 
@@ -889,6 +1007,7 @@ func draw_25d_shadows(ui: CanvasItem, paint, vp: Vector2) -> void:
 		return
 	var view := Rect2(Vector2.ZERO, vp)
 	var pillars_arr: Array = sim.event_state.get("pillars", [])
+	battle_art.draw_border_shadows(ui, paint, run.arena_id, sim.arena_rect, view, depth_cam, detail)
 	battle_art.draw_shadows(ui, paint, sim, view, depth_cam, detail,
 		pillars_arr, run.arena, heroes, run.char_def, motion.left, motion.hero_pose(sim),
 		_frame_light_wp, _frame_light_e, _combat_fx_pressure())
@@ -903,7 +1022,16 @@ func draw_25d_actors(ui: CanvasItem, paint, _vp: Vector2) -> void:
 	var p_world: Vector2 = motion.player
 	var pscr := depth_cam.project(p_world, 0.0)
 	var p_sc := depth_cam.scale_at(p_world)
+	var view := Rect2(Vector2.ZERO, _vp)
+	var p_box := Rect2(pscr + Vector2(-18.0 * p_sc, -48.0 * p_sc), Vector2(36.0 * p_sc, 56.0 * p_sc))
+	var border_decor: Array = battle_art.border_decor_for(run.arena_id, sim.arena_rect)
+	var b_idx := 0
+	var b_cnt := border_decor.size()
 	for item in _frame_draw_list:
+		var item_y: float = item.world.y if item is BATTLE_ART.VisibleEnemy else float(item["y"])
+		while b_idx < b_cnt and float((border_decor[b_idx] as Dictionary)["pos"].y) <= item_y:
+			battle_art.draw_border_decor_item(ui, paint, border_decor[b_idx], view, depth_cam, detail, p_world, p_box)
+			b_idx += 1
 		if item is BATTLE_ART.VisibleEnemy:
 			battle_art.draw_single_enemy_body(ui, paint, sim, item, depth_cam, atlas_tex)
 			continue
@@ -928,12 +1056,15 @@ func draw_25d_actors(ui: CanvasItem, paint, _vp: Vector2) -> void:
 				elif sim.invuln_timer > 0.0:
 					p_tint.a -= (0.19 + 0.07 * sin(motion.time * 27.0)) * smoothstep(0.0, 0.10, sim.invuln_timer)
 				_draw_battle_hero(ui, paint, pscr + Vector2(0, 14.0 * p_sc) + motion.hero_offset(sim) * p_sc, p_tint, p_sc)
+	while b_idx < b_cnt:
+		battle_art.draw_border_decor_item(ui, paint, border_decor[b_idx], view, depth_cam, detail, p_world, p_box)
+		b_idx += 1
 	paint.smooth_motion = false
 
 
 func _camera_center(vp: Vector2) -> Vector2:
 	if sim == null:
-		return Vector2(740, 470)
+		return Vector2(1110, 705)
 	motion.sync_if_needed(sim)
 	var half := vp * 0.5
 	var lo: Vector2 = sim.arena_rect.position + half
@@ -970,6 +1101,7 @@ func prepare_menu_art(paint) -> void:
 func _prepare_battle_art(paint, arena: Dictionary, character: Dictionary) -> void:
 	paint.prepare(str(arena.get("ground_art", "")))
 	paint.prepare(str(arena.get("prop_art", "")))
+	battle_art.prepare_border_art(paint, str(arena.get("id", "")))
 	paint.prepare("res://art/mod/ui/primeval_mine.png")
 	paint.prepare(PICKUP_ATLAS)
 	paint.prepare(heroes.current(character).key + "_idle")
@@ -1025,7 +1157,7 @@ func draw_ui(ui: CanvasItem, paint, vp: Vector2) -> void:
 		var ext_src = run.ext if run != null else _ext_fallback()
 		tut_ui.draw_tutorial(ui, th, ext_src, hits, vp)
 	tut_ui.draw_theme_picker(ui, th, hits, vp)
-	tut_ui.draw_settings(ui, th, disp, detail, BATTLE_ART.DETAIL_NAMES, show_fx, hits, vp)
+	tut_ui.draw_settings(ui, th, disp, detail, BATTLE_ART.DETAIL_NAMES, show_fx, hud_layout, hits, vp)
 
 
 func _draw_setup(ui: CanvasItem, paint, vp: Vector2) -> void:
@@ -1396,9 +1528,9 @@ func _draw_awaken(ui: CanvasItem, paint, vp: Vector2) -> void:
 	if not mcs:
 		var ctl_r := Rect2(box.position.x + 24, ctl_y, box.size.x - 48, 30)
 		th.panel(ui, ctl_r, "pill_bg", "border_warm", 1.0)
-		th.txt_center(ui, "bold", ctl_r, "WASD 走位  ·  Shift/右键 身法残影  ·  按住左键/M 集火准星  ·  R 碎石纳元  ·  Space/1-4 杀招  ·  F1 七章教程", 11, th.c("ink_primary"))
+		th.txt_center(ui, "bold", ctl_r, "WASD 走位 · 左键催蛊 · 右键/1-4 杀招 · Q 护体 · 空格/Shift 腾挪 · E 辅蛊 · R 元海潮涌 · T 碎石 · X 越阶 · M 御蛊", 11, th.c("ink_primary"))
 	else:
-		th.txt_center(ui, "body", Rect2(box.position.x + 24, ctl_y, box.size.x - 48, 22), "WASD 走位  ·  Shift/右键 身法残影  ·  按住左键/M 集火  ·  R 碎石纳元  ·  Space/1-4 杀招  ·  F10 设置", 11, th.c("ink_muted"))
+		th.txt_center(ui, "body", Rect2(box.position.x + 24, ctl_y, box.size.x - 48, 22), "WASD 走位 · 左键催蛊 · 右键/1-4 杀招 · Q 护体 · 空格腾挪 · E 辅蛊 · R 元海潮涌 · T 碎石 · X 越阶 · F1 教程", 11, th.c("ink_muted"))
 
 	var b_y := box.end.y - (52.0 if mcs else 62.0)
 	if mcs:
@@ -1453,6 +1585,30 @@ func _draw_ground_events(ui: CanvasItem, paint, view: Rect2) -> void:
 		var gp := depth_cam.project(gwp, 0.0)
 		_draw_ground_zone(ui, gwp, GUTSTONE_DRAW_RADIUS, Color("90f5d8"), 0.22, 2.0)
 		th.txt_center(ui, "bold", Rect2(gp.x - 50, gp.y - 54 * depth_cam.scale_at(gwp) * depth_cam.slope, 100, 18), "胆识石", 11, Color("c3f7e8"))
+
+	var b: Dictionary = st.get("bounty", {})
+	if str(b.get("state", "")) == "active":
+		var bkind := str(b.get("kind", ""))
+		if bkind == "spirit_array":
+			var bwp: Vector2 = b["pos"]
+			var br := float(b.get("radius", 88.0))
+			var bsp := depth_cam.project(bwp, 0.0)
+			_draw_ground_zone(ui, bwp, br, Color("6ce6cd"), 0.16, 2.6)
+			var bprog := clampf(float(b.get("hold", 0.0)) / 3.0, 0.0, 1.0)
+			if bprog > 0.01:
+				if is_25d:
+					var barc := depth_cam.project_ground_arc(bwp, br - 6.0, -PI * 0.5, -PI * 0.5 + TAU * bprog, 32)
+					ui.draw_polyline(barc, Color("ffd86b"), 4.2, true)
+				else:
+					ui.draw_arc(bsp, br - 6.0, -PI * 0.5, -PI * 0.5 + TAU * bprog, 32, Color("ffd86b"), 4.2)
+			th.txt_center(ui, "bold", Rect2(bsp.x - 86, bsp.y - br * depth_cam.scale_at(bwp) * depth_cam.slope - 22, 172, 20),
+				"聚灵阵眼 · %.0fs" % maxf(0.0, ceilf(float(b.get("left", 0.0)))), 12, Color("a6f6e5"))
+		elif bkind == "bounty_elite":
+			for e in sim.enemies:
+				if bool(e.get("bounty", false)):
+					var ewp: Vector2 = motion.position(e)
+					_draw_ground_zone(ui, ewp, float(e.get("radius", 26.0)) + 14.0, Color("ffd86b"), 0.22, 2.8)
+					break
 
 	var sh: Dictionary = st.get("shang_bounty", {})
 	if str(sh.get("state", "idle")) in ["available", "active"]:
@@ -1600,12 +1756,21 @@ func _draw_wave(ui: CanvasItem, paint, vp: Vector2) -> void:
 		_draw_ground_transients(ui, paint, view)
 		_build_frame_scene_cache(vp)
 		battle_art.draw_shadows(ui, paint, sim, view, depth_cam, detail, sim.event_state.get("pillars", []), run.arena)
+		battle_art.draw_border_shadows(ui, paint, run.arena_id, sim.arena_rect, view, depth_cam, detail)
 		battle_art.draw_enemy_telegraphs(ui, depth_cam, detail, false)
 		player_occluded = _frame_player_occluded
 		occluded_windups = _frame_occluded_windups
 		battle_art.clear_body_centers()
 		var atlas_tex: Texture2D = paint._texture(BATTLE_ART.ATLAS + ".png") if paint.enabled else null
+		var p_box_2d := Rect2(pscr + Vector2(-18.0 * p_sc, -48.0 * p_sc), Vector2(36.0 * p_sc, 56.0 * p_sc))
+		var border_decor_2d: Array = battle_art.border_decor_for(run.arena_id, sim.arena_rect)
+		var b_idx_2d := 0
+		var b_cnt_2d := border_decor_2d.size()
 		for item in _frame_draw_list:
+			var item_y_2d: float = item.world.y if item is BATTLE_ART.VisibleEnemy else float(item["y"])
+			while b_idx_2d < b_cnt_2d and float((border_decor_2d[b_idx_2d] as Dictionary)["pos"].y) <= item_y_2d:
+				battle_art.draw_border_decor_item(ui, paint, border_decor_2d[b_idx_2d], view, depth_cam, detail, p_world, p_box_2d)
+				b_idx_2d += 1
 			if item is BATTLE_ART.VisibleEnemy:
 				battle_art.draw_single_enemy(ui, paint, sim, item, depth_cam, atlas_tex, reduce_bars, aim_world)
 				continue
@@ -1631,6 +1796,9 @@ func _draw_wave(ui: CanvasItem, paint, vp: Vector2) -> void:
 					elif sim.invuln_timer > 0.0:
 						p_tint.a -= (0.19 + 0.07 * sin(motion.time * 27.0)) * smoothstep(0.0, 0.10, sim.invuln_timer)
 					_draw_battle_hero(ui, paint, pscr + Vector2(0, 14.0) + motion.hero_offset(sim), p_tint, 1.0)
+		while b_idx_2d < b_cnt_2d:
+			battle_art.draw_border_decor_item(ui, paint, border_decor_2d[b_idx_2d], view, depth_cam, detail, p_world, p_box_2d)
+			b_idx_2d += 1
 
 	# Pass 5: Elevated / airborne effects, weapons, projectiles, impacts, floats
 	var pressure := _combat_fx_pressure()
@@ -1766,7 +1934,7 @@ func _draw_wave(ui: CanvasItem, paint, vp: Vector2) -> void:
 		ui.draw_line(ap + Vector2(0, -20), ap + Vector2(0, -8), rcol, 1.6)
 		ui.draw_line(ap + Vector2(0, 8), ap + Vector2(0, 20), rcol, 1.6)
 
-	# 8. Minimalist Dual-Orb HUD (Essence Orb + Center HP/XP + Soul Orb + Killer Moves Bar)
+	# 8. Battle HUD and pause overlay
 	_draw_battle_hud(ui, paint, vp)
 
 
@@ -1966,161 +2134,81 @@ func _draw_gu_tethers(ui: CanvasItem, paint, view: Rect2, cam) -> void:
 			GU_ATTACK_ART.draw_ray(ui, paint, at, target, Color("e4c981"), age * 0.83, 0.58)
 
 
-func _hud_meter(ui: CanvasItem, r: Rect2, ratio: float, fill: Color) -> void:
-	ui.draw_rect(r, th.c("progress_track"))
-	var width := r.size.x * clampf(ratio, 0.0, 1.0)
-	if width >= 1.0:
-		ui.draw_rect(Rect2(r.position, Vector2(width, r.size.y)), fill)
-
-
 func _draw_battle_hud(ui: CanvasItem, paint, vp: Vector2) -> void:
-	var cult: Dictionary = run.cult
-	var ink := th.c("ink_title")
-	var muted := th.c("ink_muted")
-	var accent := th.c("accent")
-	var warning := th.ui_text_color("health")
-	var center_x := vp.x * 0.5
-	var top := Rect2(center_x - 207, 12, 414, 76)
-	var left := Rect2(14, 12, 222, 76)
-	var right := Rect2(vp.x - 236, 12, 222, 76)
-	for card in [left, top, right]:
-		ui.draw_rect(card, Color(th.c("bg_card"), 0.96))
-
-	var essence := float(cult.get("zhenyuan", 0.0))
-	var purified := CULT_V2.get_purified_essence(cult)
-	var capacity := maxf(1.0, float(cult.get("zuida_zhenyuan", 440.0)))
-	var state := "充盈" if essence / capacity >= CULT_V2.ESSENCE_RICH_RATIO else ""
-	if float(cult.get("depleted_timer", 0.0)) > 0.0:
-		state = "枯竭"
-	elif essence / capacity < CULT_V2.ESSENCE_LOW_RATIO:
-		state = "虚弱"
-	heroes.face(ui, run.char_def, heroes.current(run.char_def), left.position + Vector2(29, 33), Vector2.ONE * 34)
-	var energy_color := th.ui_text_color("essence")
-	th.txt(ui, "ui_bold", left.position + Vector2(54, 25), "真元 %.0f/%.0f" % [essence, capacity], 16, energy_color)
-	if purified > 0.0:
-		th.txt(ui, "ui_bold", left.position + Vector2(126, 58), "精 %.0f" % purified, 13, th.c("accent"))
-	if state != "":
-		th.txt_center(ui, "ui", Rect2(left.position + Vector2(164, 44), Vector2(44, 20)), state, 13, warning if state != "充盈" else energy_color)
-	_hud_meter(ui, Rect2(left.position + Vector2(54, 31), Vector2(154, 5)), essence / capacity, energy_color)
-	if EXTREME.is_active_extreme(cult):
-		var pressure := float(cult.get("yali", 0.0))
-		th.txt(ui, "ui_bold", left.position + Vector2(54, 58), "窍压 %.0f%%" % pressure, 13, warning if pressure >= 70.0 else muted)
-		_hud_meter(ui, Rect2(left.position + Vector2(54, 63), Vector2(154, 3)), pressure / 100.0, warning)
-
-	var hp_max := maxi(1, int(sim.cached_stats["max_hp"]))
-	var hp_ratio := float(sim.hp) / hp_max
-	var remaining: float = sim.time_left
-	th.txt(ui, "ui_bold", top.position + Vector2(14, 25), "第 %d/%d 波" % [run.wave, run.max_waves], 17, ink)
-	th.txt_center(ui, "ui_bold", Rect2(center_x - 62, top.position.y + 1, 124, 34),
-		"%.1f 秒" % remaining, 28, warning if remaining <= 5.0 else ink)
-	var gold_text := "元石 %d" % run.gold
-	var gold_width := th.font("ui_bold").get_string_size(gold_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-	th.txt(ui, "ui_bold", Vector2(top.end.x - 14 - gold_width, top.position.y + 25), gold_text, 16, th.ui_text_color("gold"))
-	th.txt(ui, "ui_bold", top.position + Vector2(14, 46), "生命 %.0f/%d" % [sim.hp, hp_max], 15, warning)
-	var difficulty := DIFFICULTY.profile(run.difficulty_id)
-	th.txt_center(ui, "ui", Rect2(center_x - 44, top.position.y + 33, 88, 17), str(difficulty["name"]), 13,
-		th.readable_accent(difficulty["color"]))
-	th.txt_center(ui, "ui", Rect2(top.end.x - 70, top.position.y + 33, 58, 17), "等级 %d" % run.level, 13, muted)
-	_hud_meter(ui, Rect2(top.position + Vector2(14, 52), Vector2(top.size.x - 28, 6)), hp_ratio, warning)
-	_hud_meter(ui, Rect2(top.position + Vector2(14, 63), Vector2(top.size.x - 28, 2)), run.xp / maxf(1.0, run.xp_next), accent)
-
-	var stamina: float = sim.stamina
-	var dash_text := "体力不足" if not sim.has_dash_stamina() else ("身法 %.1fs" % sim.dash_cd if sim.dash_cd > 0.0 else "Shift 身法")
-	var stamina_color := th.ui_text_color("stamina")
-	th.txt(ui, "ui_bold", right.position + Vector2(14, 24), "体力 %d/%d" % [floori(stamina), int(ARENA_SIM.STAMINA_MAX)], 16, stamina_color)
-	th.txt_center(ui, "ui", Rect2(right.end.x - 104, right.position.y + 9, 94, 20), dash_text, 13, muted if sim.has_dash_stamina() else warning)
-	_hud_meter(ui, Rect2(right.position + Vector2(14, 32), Vector2(194, 5)), stamina / ARENA_SIM.STAMINA_MAX, stamina_color)
-	var soul_tier := SOUL.get_tier(float(run.soul.get("value", 10.0)))
-	var injured := SOUL.is_injured(run.soul)
-	th.txt(ui, "ui", right.position + Vector2(14, 58), str(soul_tier["name"]) + (" · 魂伤" if injured else ""), 13, warning if injured else th.ui_text_color("soul"))
-	if sim.combo_count >= 3:
-		th.txt_center(ui, "ui", Rect2(right.end.x - 101, right.position.y + 43, 90, 21), "%d 连击" % sim.combo_count, 13, accent)
-
-	var action_y := top.end.y + 5
-	ui.draw_rect(Rect2(center_x - 207, action_y, 414, 26), Color(th.c("bg_card"), 0.93))
-	var stone_cd := float(cult.get("stone_cooldown", 0.0))
-	var stone_label := "碎石 %.1fs" % stone_cd if stone_cd > 0.05 else "回%d%%·%d石 [R]" % [roundi(CULT_V2.stone_absorb_ratio(cult) * 100.0), CULT_V2.stone_absorb_cost(cult)]
-	th.quiet_btn(ui, hits, "hud_stone", Rect2(center_x - 207, action_y, 114, 26), stone_label, false, sim.can_stone_absorb(), false, 13)
-	var manual: bool = manual_aim or sim.manual_aim_active
-	th.quiet_btn(ui, hits, "hud_aim", Rect2(center_x - 92, action_y, 108, 26), "手瞄 [M]" if manual else "自瞄 [M]", manual, true, false, 13)
-	th.quiet_btn(ui, hits, "hud_hold_gu", Rect2(center_x + 17, action_y, 98, 26), "解封 [Q]" if sim.hold_gu_fire else "敛息 [Q]", sim.hold_gu_fire, true, false, 13)
-	th.quiet_btn(ui, hits, "hud_more", Rect2(center_x + 116, action_y, 91, 26), "收起" if hud_controls_open else "更多", hud_controls_open, true, false, 13)
-	var notices_y := action_y + 32
-	if hud_controls_open:
-		var options := Rect2(center_x - 151, notices_y, 302, 34)
-		ui.draw_rect(options, Color(th.c("bg_card"), 0.96))
-		var auto_stone := bool(cult.get("auto_stone", true))
-		var auto_label := "自动补元 %d%%" % roundi(CULT_V2.stone_absorb_ratio(cult, false) * 100.0) if auto_stone else "自动补元关"
-		th.quiet_btn(ui, hits, "hud_auto_stone", Rect2(options.position, Vector2(118, 34)), auto_label, auto_stone, true, false, 13)
-		th.quiet_btn(ui, hits, "open_help", Rect2(options.position + Vector2(122, 0), Vector2(88, 34)), "教程 [F1]", false, true, false, 13)
-		th.quiet_btn(ui, hits, "open_settings", Rect2(options.position + Vector2(214, 0), Vector2(88, 34)), "设置 [F10]", false, true, false, 13)
-		notices_y += 40
-
-	for enemy in sim.enemies:
-		if not bool(enemy.get("is_boss", false)):
-			continue
-		var boss := Rect2(center_x - 176, notices_y, 352, 29)
-		ui.draw_rect(boss, Color(th.c("bg_card"), 0.93))
-		th.txt_center(ui, "ui_bold", Rect2(boss.position, Vector2(boss.size.x, 22)), str(enemy["name"]), 14, warning if bool(enemy["boss_enraged"]) else ink)
-		_hud_meter(ui, Rect2(boss.position + Vector2(8, 22), Vector2(boss.size.x - 16, 3)), float(enemy["hp"]) / maxf(1.0, float(enemy["max_hp"])), BATTLE_ART.enemy_health_color(enemy))
-		notices_y += 34
-		break
-	if sim.banner_timer > 0.0 and not sim.banner_text.is_empty():
-		var message := Rect2(center_x - 260, notices_y, 520, 27)
-		ui.draw_rect(message, Color(th.c("bg_card"), 0.93))
-		th.txt_center(ui, "ui", message, sim.banner_text, 15, ink)
-
-	_draw_combat_slots(ui, paint, vp)
-	_draw_killer_hud(ui, paint, vp)
+	_draw_offscreen_indicators(ui, vp)
+	battle_hud.draw_world_status(ui, paint, self, vp)
+	battle_hud.draw(ui, paint, self, vp)
 	if "paused" in ui and bool(ui.paused):
 		_draw_battle_pause(ui, vp)
 
 
-func _draw_combat_slots(ui: CanvasItem, paint, vp: Vector2) -> void:
-	var count := mini(6, run.weapons.size())
-	var start := (vp.x - count * 48.0) * 0.5
-	var tray := Rect2(start - 3, vp.y - 56, count * 48.0 + 6, 43)
-	ui.draw_rect(tray, Color(th.c("bg_card"), 0.96))
-	for i in range(count):
-		var weapon: Dictionary = run.weapons[i]
-		var definition: Dictionary = run.defs.weapons_by_id.get(str(weapon["id"]), {})
-		var slot := Rect2(start + i * 48.0 + 2, tray.position.y + 3, 44, 36)
-		if i > 0:
-			ui.draw_rect(Rect2(slot.position - Vector2(3, 0), Vector2(1, 36)), th.c("border_warm"))
-		var usable: bool = run.can_activate_weapon(i)
-		var cd := float(sim.weapon_cds[i]) if i < sim.weapon_cds.size() else 0.0
-		var progress := 1.0 - cd / maxf(0.01, float(sim.weapon_cd_max[i])) if cd > 0.0 else 1.0
-		var tint := Color.WHITE if usable and cd <= 0.01 else Color(0.78, 0.80, 0.77, 0.78)
-		paint.draw_file(ui, str(definition.get("icon", "")), slot.get_center() - Vector2(0, 2), Vector2.ONE * 27, tint)
-		var role: String = {"control": "控", "defense": "御", "movement": "移"}.get(definition.get("kind"), "")
-		if role != "":
-			th.txt(ui, "ui_bold", slot.position + Vector2(1, 11), role, 12, th.ui_text_color(str(definition["kind"])))
-		if not usable:
-			th.txt(ui, "ui_bold", slot.position + Vector2(21, 32), "未达", 10, th.c("cinnabar"))
-		if str(run.cult.get("essence_policy", "balanced")) == "primary_gu" and int(run.cult.get("primary_weapon_slot", -1)) == i:
-			th.txt(ui, "ui_bold", slot.position + Vector2(32, 11), "主", 9, th.c("accent"))
-		var color: Color = th.readable_accent(run.path_color(str(weapon.get("path", ""))))
-		_hud_meter(ui, Rect2(slot.position + Vector2(4, 33), Vector2(36, 2)), progress if usable else 0.0, color)
+func _draw_offscreen_indicators(ui: CanvasItem, vp: Vector2) -> void:
+	if sim == null or not depth_cam.valid:
+		return
+	var targets: Array = []
+	for e in sim.enemies:
+		if bool(e.get("is_boss", false)):
+			targets.append({"pos": motion.position(e), "label": "首领", "color": Color("ff726a"), "prio": 0})
+			break
+	var st: Dictionary = sim.event_state
+	var b: Dictionary = st.get("bounty", {})
+	if str(b.get("state", "")) == "active":
+		var left_s := "%ds" % maxi(0, ceili(float(b.get("left", 0.0))))
+		var bname := "富矿" if str(b.get("kind", "")) == "rich_mine" else ("悬赏" if str(b.get("kind", "")) == "bounty_elite" else "阵眼")
+		targets.append({"pos": b["pos"], "label": "%s %s" % [bname, left_s], "color": Color("ffd86b"), "prio": 1})
+	if st.has("spring_pos") and bool(st.get("major_active", false)):
+		targets.append({"pos": st["spring_pos"], "label": "灵泉", "color": Color("6ce6cd"), "prio": 2})
+	for site in st.get("sub_sites", []):
+		if not bool(site.get("done", false)):
+			targets.append({"pos": site["pos"], "label": str(site.get("title", "奇遇")).left(4), "color": Color("7fe8d6"), "prio": 2})
+	for gs in st.get("gutstones", []):
+		if not bool(gs.get("done", false)):
+			targets.append({"pos": gs["pos"], "label": "胆石", "color": Color("90f5d8"), "prio": 2})
+			break
+	var best_mine_d := INF
+	var best_mine_pos := Vector2.ZERO
+	for pil in st.get("pillars", []):
+		if bool(pil.get("alive", false)) and bool(pil.get("is_mine", false)) and not bool(pil.get("is_rich_mine", false)):
+			var d := (pil["pos"] as Vector2).distance_squared_to(motion.player)
+			if d < best_mine_d:
+				best_mine_d = d
+				best_mine_pos = pil["pos"]
+	if best_mine_d < INF:
+		targets.append({"pos": best_mine_pos, "label": "矿脉", "color": Color("e9bb70"), "prio": 3})
 
-
-func _draw_killer_hud(ui: CanvasItem, paint, vp: Vector2) -> void:
-	var per_column := maxi(1, floori((vp.y - 152.0) / 31.0))
-	for i in range(run.killer_moves.size()):
-		var km: Dictionary = run.killer_moves[i]
-		var cd := float(run.km_cooldowns.get(str(km["id"]), 0.0))
-		var cost := WEAPON_KM.killer_move_cost(run.cult, km)
-		var can_cast: bool = run.can_activate_killer_move(km)
-		var ready: bool = cd <= 0.0 and can_cast and sim.can_spend_essence(cost)
-		var status := "待催蛊" if not can_cast else ("%.1fs" % cd if cd > 0.01 else ("%d元" % ceili(cost) if ready else "缺元"))
-		var row := Rect2(14 + floori(i / float(per_column)) * 166, 104 + (i % per_column) * 31, 162, 28)
-		ui.draw_rect(row, Color(th.c("bg_card"), 0.94))
-		paint.draw_file(ui, str(km.get("icon", "")), row.position + Vector2(14, 14), Vector2.ONE * 20)
-		var name := str(km["name"])
-		if i < 4:
-			name = "%d %s" % [i + 1, name]
-		th.txt(ui, "ui_bold", row.position + Vector2(28, 18), name.left(8), 12, th.c("ink_primary"))
-		th.txt_center(ui, "ui", Rect2(row.end.x - 42, row.position.y, 40, row.size.y), status, 12, th.c("accent") if ready else th.c("ink_muted"))
-		hits.append({"id": "hud_km:%d" % i, "rect": row, "enabled": ready})
+	targets.sort_custom(func(a: Dictionary, b_item: Dictionary) -> bool:
+		return int(a["prio"]) < int(b_item["prio"])
+	)
+	var inner_view := Rect2(Vector2.ZERO, vp).grow(-36.0)
+	var safe := Rect2(42.0, 104.0, maxf(120.0, vp.x - 84.0), maxf(120.0, vp.y - 200.0))
+	var center := vp * 0.5
+	var shown := 0
+	for t in targets:
+		if shown >= 4:
+			break
+		var sp := depth_cam.project(t["pos"], 0.0)
+		if inner_view.has_point(sp):
+			continue
+		var dir := (sp - center)
+		if dir.length_squared() < 1.0:
+			continue
+		var sx := ((safe.end.x - center.x) / dir.x) if dir.x > 0.0 else (((safe.position.x - center.x) / dir.x) if dir.x < 0.0 else INF)
+		var sy := ((safe.end.y - center.y) / dir.y) if dir.y > 0.0 else (((safe.position.y - center.y) / dir.y) if dir.y < 0.0 else INF)
+		var k := minf(sx, sy)
+		var tip := center + dir * k
+		var ndir := dir.normalized()
+		var side := ndir.orthogonal()
+		var col: Color = t["color"]
+		var tri := PackedVector2Array([tip + ndir * 6.0, tip - ndir * 8.0 + side * 6.5, tip - ndir * 8.0 - side * 6.5])
+		ui.draw_colored_polygon(tri, col)
+		var tag_pos := tip - ndir * 24.0
+		tag_pos.x = clampf(tag_pos.x, safe.position.x + 28.0, safe.end.x - 28.0)
+		tag_pos.y = clampf(tag_pos.y, safe.position.y + 12.0, safe.end.y - 12.0)
+		var tag := Rect2(tag_pos - Vector2(28.0, 10.0), Vector2(56.0, 20.0))
+		ui.draw_rect(tag, Color(0.05, 0.09, 0.09, 0.86))
+		ui.draw_rect(tag, Color(col, 0.78), false, 1.2)
+		th.txt_center(ui, "ui_bold", tag, str(t["label"]), 11, col)
+		shown += 1
 
 
 func _draw_battle_pause(ui: CanvasItem, vp: Vector2) -> void:

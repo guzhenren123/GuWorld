@@ -1,0 +1,608 @@
+extends RefCounted
+
+const CULT = preload("res://rules/brotato/cultivation_v2.gd")
+const SOUL = preload("res://rules/brotato/soul_system.gd")
+const EXTREME = preload("res://rules/brotato/extreme_system.gd")
+const ARENA = preload("res://rules/brotato/arena_sim.gd")
+const SKILLS = preload("res://rules/brotato/weapon_and_km.gd")
+
+enum Layout { MINIMAL, DIAMONDS, READABLE }
+const DEFAULT_LAYOUT := Layout.MINIMAL
+const LABELS := ["A 墨玉极简", "B 玉菱蛊盘", "C 暗金蛊鉴"]
+const HEALTH := Color("e36960")
+const ESSENCE := Color("6dcbb0")
+const STAMINA := Color("e1ad59")
+const GOLD := Color("f3d7a1")
+const TEXT := Color("f4eee0")
+const MUTED := Color("c2c4bd")
+const INK := Color("111a1d")
+const GU_SLOTS := 4
+const HOTKEY_SLOTS := 4
+const MINE_ICON := "res://art/mod/ui/primeval_mine.png"
+
+var _sim_id := 0
+var _last_tick := 0.0
+var _last_hp := 0.0
+var _hp_trail := 0.0
+
+
+func draw(ui: CanvasItem, paint, game, vp: Vector2) -> void:
+	var layout: int = game.hud_layout
+	var accent: Color = game.th.c("accent").lerp(GOLD, 0.46)
+	var rim := Color(accent, 0.74)
+	_draw_top(ui, paint, game, vp, layout, rim)
+	_draw_vitals(ui, paint, game, vp, layout, rim)
+	_draw_guigu_skills(ui, paint, game, vp, layout, rim)
+
+
+func _draw_top(ui: CanvasItem, paint, game, vp: Vector2, layout: int, rim: Color) -> void:
+	var sim = game.sim
+	var th = game.th
+	var center := vp.x * 0.5
+	var top := Rect2(center - 176, 12, 352, 36)
+	_plate(ui, top, 10.0, rim)
+	th.txt_center(ui, "ui_bold", Rect2(top.position, Vector2(112, 36)),
+		"第 %d/%d 波" % [game.run.wave, game.run.max_waves], 14, TEXT)
+	th.txt_center(ui, "bold", Rect2(center - 56, 10, 112, 37), "%.1f" % float(sim.time_left),
+		27, HEALTH.lightened(0.2) if float(sim.time_left) <= 5.0 else TEXT)
+	th.txt_center(ui, "ui_bold", Rect2(top.end.x - 111, 12, 105, 36),
+		"元石 %d" % int(game.run.gold), 14, GOLD)
+	for offset in [-61.0, 61.0]:
+		ui.draw_line(Vector2(center + offset + 4, 23), Vector2(center + offset - 4, 37), Color(rim, 0.5), 1.0, true)
+
+	var guigu: bool = bool(game.guigu_mode)
+	var overcast: bool = bool(game.run.cult.get("overcast_enabled", false))
+	var oc_rim := Color("e86b52") if overcast else rim
+	var aim := "心念御蛊 [M]" if guigu else "自发御蛊 [M]"
+	var hold := "解封" if bool(sim.hold_gu_fire) else "敛息"
+	var more := "收起" if bool(game.hud_controls_open) else "更多"
+	var notice_y := 82.0
+	if layout == Layout.READABLE:
+		_button(ui, game, "hud_overcast", Rect2(vp.x - 404, 17, 78, 26), "越阶 [X]", oc_rim, overcast)
+		_button(ui, game, "hud_aim", Rect2(vp.x - 320, 17, 104, 26), aim, rim, guigu)
+		_button(ui, game, "hud_hold_gu", Rect2(vp.x - 210, 17, 66, 26), hold, rim, bool(sim.hold_gu_fire))
+		_button(ui, game, "open_settings", Rect2(vp.x - 138, 17, 92, 26), "设置 [F10]", rim)
+		_button(ui, game, "hud_more", Rect2(vp.x - 40, 17, 28, 26), "×" if bool(game.hud_controls_open) else "⋯", rim, bool(game.hud_controls_open))
+		notice_y = 57.0
+	else:
+		_button(ui, game, "hud_overcast", Rect2(center - 180, 51, 78, 24), "越阶 [X]", oc_rim, overcast)
+		_button(ui, game, "hud_aim", Rect2(center - 96, 51, 100, 24), aim, rim, guigu)
+		_button(ui, game, "hud_hold_gu", Rect2(center + 10, 51, 64, 24), hold, rim, bool(sim.hold_gu_fire))
+		_button(ui, game, "hud_more", Rect2(center + 80, 51, 82, 24), more, rim, bool(game.hud_controls_open))
+
+	for enemy: Dictionary in sim.enemies:
+		if not bool(enemy.get("is_boss", false)):
+			continue
+		var track := Rect2(center - 198, notice_y + 19, 396, 7)
+		var ratio := float(enemy.hp) / maxf(1.0, float(enemy.max_hp))
+		var color := HEALTH.lightened(0.24) if bool(enemy.get("boss_enraged", false)) else HEALTH
+		th.txt_center(ui, "ui_bold", Rect2(center - 105, notice_y - 2, 210, 20),
+			str(enemy.name), 14, TEXT)
+		_blade(ui, track, ratio, color, rim)
+		notice_y += 31
+		break
+	if float(sim.banner_timer) > 0.0 and not str(sim.banner_text).is_empty():
+		var banner := Rect2(center - 260, notice_y, 520, 25)
+		_plate(ui, banner, 9.0, Color(rim, 0.5))
+		th.txt_center(ui, "ui", banner, str(sim.banner_text), 13, TEXT)
+		notice_y += 29
+	if bool(game.hud_controls_open):
+		_draw_more(ui, paint, game, center, notice_y, rim)
+
+
+func _draw_more(ui: CanvasItem, paint, game, center: float, y: float, rim: Color) -> void:
+	var auto: bool = bool(game.run.cult.get("auto_stone", true))
+	var auto_label := "自动补元 %d%%" % roundi(CULT.stone_absorb_ratio(game.run.cult, false) * 100.0) if auto else "自动补元关"
+	var x := center - 225.0
+	_button(ui, game, "hud_auto_stone", Rect2(x, y, 116, 26), auto_label, rim, auto)
+	_button(ui, game, "hud_control_gu", Rect2(x + 122, y, 100, 26), "辅蛊 [E]", rim, false, _control_ready(game))
+	_button(ui, game, "open_help", Rect2(x + 228, y, 100, 26), "教程 [F1]", rim)
+	_button(ui, game, "open_settings", Rect2(x + 334, y, 116, 26), "设置 [F10]", rim)
+	for i in range(game.run.killer_moves.size()):
+		var km: Dictionary = game.run.killer_moves[i]
+		var state := _skill_state(game, km)
+		var rect := Rect2(x + 151.0 * (i % 3), y + 32.0 + 28.0 * floori(i / 3.0), 147, 25)
+		_button(ui, game, "hud_km:%d" % i, rect, "", rim, false, bool(state["ready"]))
+		paint.draw_file(ui, str(km.get("icon", "")), rect.position + Vector2(17, 12), Vector2.ONE * 18)
+		game.th.txt_center(ui, "ui", Rect2(rect.position + Vector2(28, 0), Vector2(82, 25)),
+			str(km.name).left(7), 11, TEXT if bool(state["ready"]) else MUTED)
+		game.th.txt_center(ui, "ui_bold", Rect2(rect.end.x - 37, rect.position.y, 32, 25), str(state["text"]), 10, GOLD)
+
+
+func _draw_vitals(ui: CanvasItem, paint, game, vp: Vector2, layout: int, rim: Color) -> void:
+	var run = game.run
+	var sim = game.sim
+	var readable := layout == Layout.READABLE
+	var injured := SOUL.is_injured(run.soul)
+	var divine_ratio := clampf(float(sim.divine_charge) / 100.0, 0.0, 1.0)
+	var divine_full := divine_ratio >= 0.999
+
+	# 左下主大菱形（头像 + 元海潮涌充能环）
+	var portrait := Vector2(68, vp.y - 62) if readable else Vector2(54, vp.y - 66)
+	var portrait_size := Vector2.ONE * (46.0 if readable else 40.0)
+	if injured:
+		_jewel(ui, portrait, portrait_size + Vector2.ONE * 5, Color(HEALTH, 0.20), Color(HEALTH, 0.46))
+	elif divine_full and bool(game.show_fx):
+		var glow := 0.22 + 0.14 * sin(float(sim.elapsed) * 7.0)
+		_jewel(ui, portrait, portrait_size + Vector2.ONE * 5, Color(GOLD, glow), Color(GOLD, 0.78))
+	var portrait_rim := Color(HEALTH, 0.92) if injured else (GOLD.lightened(0.15) if divine_full else rim)
+	_jewel(ui, portrait, portrait_size, Color(INK, 0.92), portrait_rim)
+	game.heroes.face(ui, run.char_def, game.heroes.current(run.char_def),
+		portrait - Vector2(0, 3), Vector2.ONE * (44.0 if readable else 38.0))
+	if divine_ratio > 0.01:
+		var ring_col := GOLD.lightened(0.18) if divine_full else Color(ESSENCE, 0.85)
+		_trace_progress(ui, _diamond(portrait, portrait_size - Vector2.ONE * 2.0), divine_ratio, ring_col, 2.2)
+	if injured:
+		game.th.txt_center(ui, "ui_bold", Rect2(portrait.x - 36, portrait.y - portrait_size.y - 18, 72, 15),
+			"魂伤", 11, HEALTH.lightened(0.28))
+
+	# 左上副小菱形（碎元石补元，键帽 T）
+	var stone := Vector2(121, vp.y - 98) if readable else Vector2(101, vp.y - 102)
+	var stone_size := Vector2.ONE * (25.0 if readable else 26.0)
+	var stone_cd := float(run.cult.get("stone_cooldown", 0.0))
+	var can_stone: bool = bool(sim.can_stone_absorb())
+	_diamond_button(ui, game, "hud_stone", stone, stone_size, rim if can_stone else Color(rim, 0.50), can_stone)
+	paint.draw_file(ui, MINE_ICON, stone - Vector2(0, 2), Vector2.ONE * 26.0,
+		Color(1, 1, 1, 0.52) if can_stone else Color(0.65, 0.68, 0.67, 0.34))
+	_cooldown_mask(ui, stone, stone_size - Vector2.ONE * 2.0, stone_cd / ARENA.STONE_ABSORB_COOLDOWN)
+	var gold_count := str(int(run.gold))
+	var status := "%.1fs" % stone_cd if stone_cd > 0.05 else "%d石" % CULT.stone_absorb_cost(run.cult)
+	game.th.txt_center(ui, "bold", Rect2(stone.x - 28, stone.y - 9, 56, 18), gold_count, 13, TEXT)
+	if not readable or stone_cd > 0.05:
+		game.th.txt_center(ui, "ui", Rect2(stone.x - 29, stone.y + 20, 58, 14), status, 9, MUTED)
+	_keycap(ui, game.th, stone + Vector2(-stone_size.x * 0.72, -stone_size.y * 0.72),
+		"T" if readable else "T石", rim, can_stone)
+
+	# 刀锋三连条（生命 / 真元海 / 体力）
+	var capacity := maxf(1.0, float(run.cult.get("zuida_zhenyuan", 440.0)))
+	var essence := float(run.cult.get("zhenyuan", 0.0))
+	var max_hp := maxi(1, int(sim.cached_stats["max_hp"]))
+	var health := float(sim.hp)
+	var pressure := float(run.cult.get("yali", 0.0)) if EXTREME.is_active_extreme(run.cult) else -1.0
+	var purified := CULT.get_purified_essence(run.cult)
+	var stamina := float(sim.stamina)
+	var bar_x := 148.0 if readable else 124.0
+	var bar_y := vp.y - (108.0 if readable else 96.0)
+	var bar_width := 256.0 if readable else 212.0
+	var bar_height := 22.0 if readable else 18.0
+	var row_gap := bar_height + 5.0
+	var hp_tint := Color("d5edf3") if EXTREME.get_physique_key(run.cult) == "beiming_bingpo" else HEALTH
+	var health_bar := Rect2(bar_x, bar_y, bar_width, bar_height)
+	var essence_bar := Rect2(bar_x, bar_y + row_gap, bar_width, bar_height)
+	var stamina_bar := Rect2(bar_x, bar_y + row_gap * 2, bar_width, bar_height)
+	var hp_back := _health_trail(sim) / float(max_hp)
+	_vital(ui, game.th, health_bar, "气血", "%.0f/%d" % [health, max_hp] if readable else "",
+		health / float(max_hp), hp_tint, rim, hp_back)
+	var essence_label := "真元海"
+	var dry_brawl: bool = bool(sim.is_essence_dry_for_attack())
+	if bool(sim.is_stone_vulnerable()):
+		essence_label += " · 纳元调息"
+	elif dry_brawl:
+		essence_label += " · 干涸(气力搏杀)"
+	elif float(run.cult.get("depleted_timer", 0.0)) > 0.0:
+		essence_label += " · 枯竭"
+	elif purified > 0.0:
+		essence_label += " · 精%.0f" % purified
+	_vital(ui, game.th, essence_bar, essence_label, "%.0f/%.0f" % [essence, capacity] if readable else "",
+		essence / capacity, ESSENCE, rim)
+	if pressure >= 0.0:
+		_blade(ui, Rect2(bar_x + 8, essence_bar.end.y - 2, bar_width - 16, 2), pressure / 100.0,
+			HEALTH if pressure >= 70.0 else Color("c9a3e3"), Color.TRANSPARENT)
+	var dash_cd := float(sim.dash_cd)
+	var dash_label := "气力不济" if not bool(sim.has_dash_stamina()) else ("气力 · 腾挪%.1fs" % dash_cd if dash_cd > 0.05 else "气力")
+	_vital(ui, game.th, stamina_bar, dash_label, str(floori(stamina)) if readable else "",
+		stamina / ARENA.STAMINA_MAX, STAMINA, rim)
+	_blade(ui, Rect2(bar_x + 5, stamina_bar.end.y + 6, bar_width - 10, 1.5),
+		float(run.xp) / maxf(1.0, float(run.xp_next)), Color(GOLD, 0.8), Color.TRANSPARENT)
+	var momentum := roundi(float(sim.gu_momentum))
+	var divine_pct := roundi(divine_ratio * 100.0)
+	var footer := "等级 %d  %s  蛊意 %d%%  元潮 %d%%" % [int(run.level), str(sim.mind_label()), momentum, divine_pct]
+	if int(sim.combo_count) >= 3:
+		footer += "  %d连击" % int(sim.combo_count)
+	game.th.txt(ui, "ui", Vector2(bar_x + 6, stamina_bar.end.y + 21), footer, 10, GOLD)
+
+
+func _health_trail(sim) -> float:
+	var health := float(sim.hp)
+	var now := float(sim.elapsed)
+	if _sim_id != sim.get_instance_id() or now < _last_tick:
+		_sim_id = sim.get_instance_id()
+		_hp_trail = health
+	elif health < _last_hp:
+		_hp_trail = maxf(_hp_trail, _last_hp)
+	elif now - float(sim.last_hurt_at) > 0.16:
+		_hp_trail = move_toward(_hp_trail, health, clampf(now - _last_tick, 0.0, 0.1) * 45.0)
+	_last_tick = now
+	_last_hp = health
+	return maxf(health, _hp_trail)
+
+
+func _vital(ui: CanvasItem, th, rect: Rect2, label: String, amount: String, fraction: float,
+		color: Color, rim: Color, trail := 0.0) -> void:
+	_plate(ui, rect, rect.size.y * 0.45, Color(rim, 0.50))
+	var rail := Rect2(rect.position.x + 7, rect.end.y - 6, rect.size.x - 14, 4)
+	_blade(ui, rail, fraction, color, Color.TRANSPARENT, trail)
+	th.txt(ui, "ui_bold", rect.position + Vector2(12, rect.size.y - 7), label, 11, color.lightened(0.24))
+	if not amount.is_empty():
+		var width: float = th.font("bold").get_string_size(amount, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		th.txt(ui, "bold", Vector2(rect.end.x - width - 12, rect.end.y - 7), amount, 14, TEXT)
+
+
+func _draw_guigu_skills(ui: CanvasItem, paint, game, vp: Vector2, layout: int, rim: Color) -> void:
+	var run = game.run
+	var sim = game.sim
+	var th = game.th
+	var diamonds := layout == Layout.DIAMONDS
+	var group_gap := 108.0 if diamonds else 102.0
+	var main_r := Vector2.ONE * (34.0 if diamonds else 33.0)
+	var sub_r := Vector2.ONE * (23.0 if diamonds else 22.0)
+	var base_y := vp.y - 59.0
+	var right_x := vp.x - 52.0
+	var sub_off := Vector2(-41.0, -34.0)
+
+	var g3 := Vector2(right_x, base_y)
+	var g2 := Vector2(right_x - group_gap, base_y)
+	var g1 := Vector2(right_x - group_gap * 2.0, base_y)
+
+	# 若解锁 >= 2 门杀招，在组 1（右 · 杀招主槽）上方紧凑排一行 1..4 快捷切换标签
+	var sel_km := clampi(int(sim.selected_km_idx), 0, maxi(0, run.killer_moves.size() - 1))
+	if run.killer_moves.size() >= 2:
+		var km_count := mini(HOTKEY_SLOTS, run.killer_moves.size())
+		var kw := 46.0
+		var gap := 4.0
+		var start_kx := g1.x - main_r.x
+		var ky := g1.y - 102.0
+		for i in range(km_count):
+			var km: Dictionary = run.killer_moves[i]
+			var st := _skill_state(game, km)
+			var kr := Rect2(start_kx + float(i) * (kw + gap), ky, kw, 22.0)
+			var k_ready := bool(st["ready"])
+			var k_sel := i == sel_km
+			_button(ui, game, "hud_km:%d" % i, kr, "", GOLD.lightened(0.18) if k_sel else (GOLD if k_ready else Color(rim, 0.50)), k_sel or k_ready, true)
+			paint.draw_file(ui, str(km.get("icon", "")), kr.position + Vector2(13, 11), Vector2.ONE * 16,
+				Color.WHITE if k_ready else Color(0.7, 0.74, 0.72, 0.75))
+			th.txt_center(ui, "bold", Rect2(kr.position + Vector2(21, 0), Vector2(22, 22)), str(i + 1), 11,
+				GOLD.lightened(0.18) if k_sel else (GOLD if k_ready else MUTED))
+
+	# —— 组 1（攻 · 杀招）：左上「左」攻击蛊武技，右下「右」杀招（优先正式杀招，冷却中回退散手杀招） ——
+	var atk_slots: Array[int] = run.find_role_slots("attack")
+	var atk_slot: int = atk_slots[0] if not atk_slots.is_empty() else -1
+	var atk_overcast := false
+	for s in atk_slots:
+		if bool(run.is_weapon_overcast(s)):
+			atk_overcast = true
+			break
+	var atk_icon := ""
+	var atk_col := rim
+	var atk_fill := 1.0
+	var atk_cd := 0.0
+	if atk_slot >= 0:
+		var aw: Dictionary = run.weapons[atk_slot]
+		var adef: Dictionary = game.defs.weapons_by_id.get(str(aw["id"]), {})
+		atk_icon = str(adef.get("icon", ""))
+		atk_col = run.path_color(str(aw.get("path", ""))).lerp(TEXT, 0.18)
+		atk_cd = float(sim.weapon_cds[atk_slot]) if atk_slot < sim.weapon_cds.size() else 0.0
+		var atk_max := float(sim.weapon_cd_max[atk_slot]) if atk_slot < sim.weapon_cd_max.size() else 0.01
+		atk_fill = 1.0 - atk_cd / maxf(0.01, atk_max)
+
+	var momentum := clampf(float(sim.gu_momentum) / 100.0, 0.0, 1.0)
+	var mom_hot := momentum >= 0.60
+	var g1_sub := g1 + sub_off
+	_jewel(ui, g1_sub, sub_r, Color(INK, 0.90), Color("e86b52") if atk_overcast else (GOLD if mom_hot else Color(atk_col, 0.78)))
+	if not atk_icon.is_empty():
+		paint.draw_file(ui, atk_icon, g1_sub - Vector2(0, 1), Vector2.ONE * 27.0,
+			Color.WHITE if atk_cd <= 0.05 else Color(0.72, 0.77, 0.76, 0.72))
+	_trace_progress(ui, _diamond(g1_sub, sub_r - Vector2.ONE * 2.0), atk_fill, GOLD if mom_hot else atk_col, 1.8)
+	_role_tag(ui, th, g1_sub, sub_r, ("攻×%d" % atk_slots.size()) if atk_slots.size() >= 2 else "攻", atk_col)
+	_keycap(ui, th, g1_sub + Vector2(-sub_r.x * 0.76, -sub_r.y * 0.70), "左", rim, true)
+
+	var r_cd := float(sim.right_skill_cd)
+	var r_max := maxf(0.01, float(sim.right_skill_cd_max))
+	var fallback_ready := atk_slot >= 0 and r_cd <= 0.01
+	var active_km: Dictionary = run.killer_moves[sel_km] if not run.killer_moves.is_empty() else {}
+	if not active_km.is_empty():
+		var km_st := _skill_state(game, active_km)
+		var channeling: bool = bool(sim.is_channeling_km())
+		var km_ready := bool(km_st["ready"])
+		var r_ready := km_ready or fallback_ready
+		var r_rim := GOLD.lightened(0.24) if channeling else (GOLD.lightened(0.18) if (km_ready and mom_hot) else (GOLD if km_ready else (rim if fallback_ready else Color(rim, 0.45))))
+		_diamond_button(ui, game, "hud_right_skill", g1, main_r, r_rim, r_ready and not channeling, channeling or (km_ready and mom_hot))
+		paint.draw_file(ui, str(active_km.get("icon", "")), g1 - Vector2(0, 4), Vector2.ONE * 33.0,
+			Color(1.08, 0.99, 0.86, 1.0) if (km_ready or channeling) else Color(0.70, 0.74, 0.73, 0.74))
+		if channeling:
+			var prog: float = float(sim.km_channel_progress())
+			_trace_progress(ui, _diamond(g1, main_r - Vector2.ONE * 2.0), prog, GOLD.lightened(0.22), 2.5)
+			var rem: float = float(sim.km_channel_remaining())
+			th.txt_center(ui, "ui_bold", Rect2(g1.x - 24, g1.y + 7, 48, 14), "凝%.1fs" % rem, 9, GOLD.lightened(0.22))
+		else:
+			if km_ready and mom_hot and bool(game.show_fx):
+				_trace_progress(ui, _diamond(g1, main_r - Vector2.ONE * 3.0),
+					fposmod(float(sim.elapsed) * 1.4, 1.0), Color(GOLD, 0.78), 2.0)
+			_cooldown_mask(ui, g1, main_r - Vector2.ONE * 2.0, float(km_st["cooldown"]))
+			var r_txt := ("意%d%%" % roundi(momentum * 100.0) if momentum >= 0.1 else str(km_st["text"])) if km_ready else ("%.1fs" % r_cd if r_cd > 0.05 else str(km_st["text"]))
+			th.txt_center(ui, "ui_bold", Rect2(g1.x - 26, g1.y + 9, 52, 15), r_txt, 10, GOLD if (km_ready and mom_hot) else TEXT)
+		_name_tag(ui, th, g1, main_r, str(active_km.get("name", "杀招")).left(5), rim)
+		_keycap(ui, th, g1 + Vector2(-main_r.x * 0.88, main_r.y * 0.68), "右", r_rim, r_ready or channeling)
+	else:
+		var r_ready := fallback_ready
+		var r_rim := GOLD.lightened(0.15) if (r_ready and mom_hot) else (rim if r_ready else Color(rim, 0.45))
+		_diamond_button(ui, game, "hud_right_skill", g1, main_r, r_rim, r_ready, r_ready and mom_hot)
+		if not atk_icon.is_empty():
+			var tint := Color(1.08, 0.98, 0.80, 1.0) if r_ready else Color(0.68, 0.72, 0.70, 0.68)
+			paint.draw_file(ui, atk_icon, g1 - Vector2(0, 4), Vector2.ONE * 34.0, tint)
+		if r_ready and mom_hot and bool(game.show_fx):
+			_trace_progress(ui, _diamond(g1, main_r - Vector2.ONE * 3.0),
+				fposmod(float(sim.elapsed) * 1.4, 1.0), Color(GOLD, 0.72), 2.0)
+		_cooldown_mask(ui, g1, main_r - Vector2.ONE * 2.0, r_cd / r_max)
+		var r_txt := "%.1fs" % r_cd if r_cd > 0.05 else ("意%d%%" % roundi(momentum * 100.0) if momentum >= 0.1 else "散手")
+		th.txt_center(ui, "ui_bold", Rect2(g1.x - 24, g1.y + 9, 48, 15), r_txt, 10, GOLD if (r_ready and mom_hot) else TEXT)
+		_name_tag(ui, th, g1, main_r, "散手杀招", rim)
+		_keycap(ui, th, g1 + Vector2(-main_r.x * 0.88, main_r.y * 0.68), "右", r_rim, r_ready)
+
+	# —— 组 2（防 · 移）：左上「Q」防御蛊/真元护体，右下「空」移动蛊/腾挪 ——
+	var def_slot: int = run.find_role_slot("defense")
+	var def_icon := ""
+	var def_cd := float(sim.base_guard_cd)
+	var def_max := 5.0
+	var def_col := rim
+	if def_slot >= 0:
+		var dw: Dictionary = run.weapons[def_slot]
+		var ddef: Dictionary = game.defs.weapons_by_id.get(str(dw["id"]), {})
+		def_icon = str(ddef.get("icon", ""))
+		def_col = run.path_color(str(dw.get("path", ""))).lerp(TEXT, 0.18)
+		def_cd = float(sim.weapon_cds[def_slot]) if def_slot < sim.weapon_cds.size() else 0.0
+		def_max = maxf(0.01, float(sim.weapon_cd_max[def_slot]) if def_slot < sim.weapon_cd_max.size() else 5.0)
+	var def_ready := def_cd <= 0.05
+	var def_overcast: bool = def_slot >= 0 and bool(run.is_weapon_overcast(def_slot))
+	var g2_sub := g2 + sub_off
+	_diamond_button(ui, game, "hud_defense_gu", g2_sub, sub_r, Color("e86b52") if def_overcast else (def_col if def_ready else Color(rim, 0.45)), def_ready, false)
+	if not def_icon.is_empty():
+		paint.draw_file(ui, def_icon, g2_sub - Vector2(0, 1), Vector2.ONE * 26.0,
+			Color.WHITE if def_ready else Color(0.68, 0.72, 0.72, 0.65))
+	else:
+		th.txt_center(ui, "ui_bold", Rect2(g2_sub.x - 18, g2_sub.y - 8, 36, 16), "护体", 10,
+			ESSENCE.lightened(0.2) if def_ready else MUTED)
+	_cooldown_mask(ui, g2_sub, sub_r - Vector2.ONE * 2.0, def_cd / def_max)
+	if def_cd > 0.05:
+		th.txt_center(ui, "bold", Rect2(g2_sub.x - 18, g2_sub.y - 7, 36, 14), "%.1f" % def_cd, 10, TEXT)
+	_role_tag(ui, th, g2_sub, sub_r, "防", def_col)
+	_keycap(ui, th, g2_sub + Vector2(-sub_r.x * 0.76, -sub_r.y * 0.70), "Q", rim, def_ready)
+
+	var mov_slot: int = run.find_role_slot("movement")
+	var mov_icon := ""
+	var mov_col := STAMINA
+	if mov_slot >= 0:
+		var mw: Dictionary = run.weapons[mov_slot]
+		var mdef: Dictionary = game.defs.weapons_by_id.get(str(mw["id"]), {})
+		mov_icon = str(mdef.get("icon", ""))
+		mov_col = run.path_color(str(mw.get("path", ""))).lerp(TEXT, 0.18)
+	var d_cd := float(sim.dash_cd)
+	var d_ready: bool = d_cd <= 0.05 and bool(sim.has_dash_stamina())
+	var mov_overcast: bool = mov_slot >= 0 and bool(run.is_weapon_overcast(mov_slot))
+	_diamond_button(ui, game, "hud_dash", g2, main_r, Color("e86b52") if mov_overcast else (mov_col if d_ready else Color(rim, 0.43)), d_ready, false)
+	if not mov_icon.is_empty():
+		paint.draw_file(ui, mov_icon, g2 - Vector2(0, 4), Vector2.ONE * 33.0,
+			Color.WHITE if d_ready else Color(0.65, 0.69, 0.69, 0.62))
+	else:
+		th.txt_center(ui, "ui_bold", Rect2(g2.x - 22, g2.y - 10, 44, 18), "腾挪", 12,
+			GOLD if d_ready else MUTED)
+	_cooldown_mask(ui, g2, main_r - Vector2.ONE * 2.0, d_cd / maxf(0.01, float(sim.dash_cd_max)))
+	var d_txt := "%.1fs" % d_cd if d_cd > 0.05 else ("缺气" if not bool(sim.has_dash_stamina()) else "就绪")
+	th.txt_center(ui, "ui_bold", Rect2(g2.x - 24, g2.y + 9, 48, 15), d_txt, 10, TEXT if d_ready else MUTED)
+	_name_tag(ui, th, g2, main_r, "腾挪", rim)
+	_keycap(ui, th, g2 + Vector2(-main_r.x * 0.88, main_r.y * 0.68), "空", rim, d_ready)
+
+	# —— 组 3（辅 · 元潮）：左上「E」辅助/控制蛊，右下「R」元海潮涌爆发 ——
+	var ctl_slot: int = run.find_role_slot("control")
+	var ctl_icon := ""
+	var ctl_cd := 0.0
+	var ctl_max := 1.0
+	var ctl_col := rim
+	var ctl_ready := false
+	if ctl_slot >= 0:
+		var cw: Dictionary = run.weapons[ctl_slot]
+		var cdef: Dictionary = game.defs.weapons_by_id.get(str(cw["id"]), {})
+		ctl_icon = str(cdef.get("icon", ""))
+		ctl_col = run.path_color(str(cw.get("path", ""))).lerp(TEXT, 0.18)
+		ctl_cd = float(sim.weapon_cds[ctl_slot]) if ctl_slot < sim.weapon_cds.size() else 0.0
+		ctl_max = maxf(0.01, float(sim.weapon_cd_max[ctl_slot]) if ctl_slot < sim.weapon_cd_max.size() else 1.0)
+		ctl_ready = _control_ready(game)
+	var g3_sub := g3 + sub_off
+	var ctl_overcast: bool = ctl_slot >= 0 and bool(run.is_weapon_overcast(ctl_slot))
+	_diamond_button(ui, game, "hud_control_gu", g3_sub, sub_r, Color("e86b52") if ctl_overcast else (ctl_col if ctl_ready else Color(rim, 0.43)), ctl_ready, false)
+	if not ctl_icon.is_empty():
+		paint.draw_file(ui, ctl_icon, g3_sub - Vector2(0, 1), Vector2.ONE * 26.0,
+			Color.WHITE if ctl_ready else Color(0.68, 0.72, 0.72, 0.62))
+	else:
+		th.txt_center(ui, "ui", Rect2(g3_sub.x - 20, g3_sub.y - 7, 40, 14), "无辅蛊", 9, MUTED)
+	if ctl_slot >= 0:
+		_cooldown_mask(ui, g3_sub, sub_r - Vector2.ONE * 2.0, ctl_cd / ctl_max)
+		if ctl_cd > 0.05:
+			th.txt_center(ui, "bold", Rect2(g3_sub.x - 18, g3_sub.y - 7, 36, 14), "%.1f" % ctl_cd, 10, TEXT)
+	_role_tag(ui, th, g3_sub, sub_r, "辅", ctl_col)
+	_keycap(ui, th, g3_sub + Vector2(-sub_r.x * 0.76, -sub_r.y * 0.70), "E", rim, ctl_ready)
+
+	var div_ratio := clampf(float(sim.divine_charge) / 100.0, 0.0, 1.0)
+	var div_ready := div_ratio >= 0.999
+	var div_rim := GOLD.lightened(0.20) if div_ready else Color(rim, 0.48)
+	_diamond_button(ui, game, "hud_divine", g3, main_r, div_rim, div_ready, div_ready)
+	game.heroes.face(ui, run.char_def, game.heroes.current(run.char_def),
+		g3 - Vector2(0, 4), Vector2.ONE * 30.0)
+	_trace_progress(ui, _diamond(g3, main_r - Vector2.ONE * 2.0), div_ratio,
+		GOLD.lightened(0.18) if div_ready else ESSENCE, 2.2)
+	th.txt_center(ui, "ui_bold", Rect2(g3.x - 24, g3.y + 7, 48, 14),
+		"潮涌满" if div_ready else "%d%%" % roundi(div_ratio * 100.0), 9, GOLD if div_ready else TEXT)
+	_name_tag(ui, th, g3, main_r, "元海潮涌", rim)
+	if div_ready and bool(game.show_fx):
+		_trace_progress(ui, _diamond(g3, main_r - Vector2.ONE * 3.0),
+			fposmod(float(sim.elapsed) * 1.35 + 0.3, 1.0), Color(GOLD, 0.78), 2.0)
+	_keycap(ui, th, g3 + Vector2(-main_r.x * 0.88, main_r.y * 0.68), "R", div_rim, div_ready)
+
+
+func draw_world_status(ui: CanvasItem, _paint, game, _vp: Vector2) -> void:
+	var sim = game.sim
+	if sim == null or not bool(game.depth_cam.valid):
+		return
+	var p_scr: Vector2 = game.depth_cam.project(game.motion.player, 18.0)
+	var th = game.th
+	if bool(sim.is_stone_vulnerable()):
+		var pulse := 0.55 + 0.3 * sin(float(sim.elapsed) * 14.0)
+		ui.draw_arc(p_scr + Vector2(0, 12), 28.0, 0.0, TAU, 32, Color(ESSENCE, pulse), 1.6, true)
+		th.txt_center(ui, "ui_bold", Rect2(p_scr.x - 54, p_scr.y - 38, 108, 16), "纳元调息（易伤）", 10, Color("ff9e64"))
+	if not bool(sim.is_channeling_km()):
+		return
+	var prog: float = float(sim.km_channel_progress())
+	var bar_r := Rect2(p_scr.x - 54.0, p_scr.y - 62.0, 108.0, 15.0)
+	_plate(ui, bar_r, 5.0, GOLD, Color(INK, 0.90))
+	var fill_r := Rect2(bar_r.position + Vector2(3, 10), Vector2((bar_r.size.x - 6.0) * prog, 3.0))
+	ui.draw_rect(fill_r, GOLD.lightened(0.20), true)
+	var title := "凝聚·%s" % str(sim.km_channel_name()).left(4)
+	th.txt_center(ui, "ui_bold", Rect2(bar_r.position.x + 2, bar_r.position.y - 1, bar_r.size.x - 4, 12), title, 9, GOLD)
+	if bool(sim.km_channel_has_guard_or_poise()):
+		ui.draw_circle(bar_r.position + Vector2(bar_r.size.x + 7, 7), 4.0, ESSENCE.lightened(0.2))
+
+
+func _role_tag(ui: CanvasItem, th, c: Vector2, r: Vector2, text: String, color: Color) -> void:
+	var pos := c + Vector2(r.x * 0.54, -r.y * 0.62)
+	var w := 16.0 if text.length() <= 1 else 28.0
+	var badge := Rect2(pos - Vector2(w * 0.5, 7), Vector2(w, 14))
+	_plate(ui, badge, 4.0, Color(color, 0.55), Color(INK, 0.90))
+	th.txt_center(ui, "ui_bold", badge, text, 9, color)
+
+
+func _name_tag(ui: CanvasItem, th, c: Vector2, r: Vector2, text: String, rim: Color) -> void:
+	var box := Rect2(c.x - 30.0, c.y + r.y + 1.0, 60.0, 15.0)
+	_plate(ui, box, 5.0, Color(rim, 0.42), Color(INK, 0.94))
+	th.txt_center(ui, "ui", box, text, 9, TEXT)
+
+
+func _keycap(ui: CanvasItem, th, center: Vector2, label: String, rim: Color, active: bool) -> void:
+	var r := Vector2(10.0, 10.0) if label.length() <= 1 else Vector2(13.0, 10.0)
+	_jewel(ui, center, r, INK, rim if active else Color(rim, 0.45))
+	th.txt_center(ui, "bold", Rect2(center - Vector2(12, 8), Vector2(24, 16)), label, 9, GOLD if active else MUTED)
+
+
+func _skill_state(game, km: Dictionary) -> Dictionary:
+	if km.is_empty():
+		return {"ready": false, "text": "", "cooldown": 0.0}
+	var left: float = float(game.run.km_cooldowns.get(str(km.id), 0.0))
+	var cost := SKILLS.killer_move_cost(game.run.cult, km)
+	var enabled: bool = game.run.can_activate_killer_move(km)
+	var ready: bool = left <= 0.0 and enabled and bool(game.sim.can_spend_essence(cost))
+	var status := "%.1fs" % left if left > 0.0 else ("待催蛊" if not enabled else ("%d元" % ceili(cost) if ready else "缺元"))
+	return {"ready": ready, "text": status, "cooldown": left / maxf(0.01, float(km.get("cooldown", 1.0)))}
+
+
+func _control_ready(game) -> bool:
+	var run = game.run
+	var sim = game.sim
+	for i in run.weapons.size():
+		var id := str(run.weapons[i]["id"])
+		var def: Dictionary = game.defs.weapons_by_id.get(id, {})
+		if def.get("kind") != "control" or not run.can_activate_weapon(i):
+			continue
+		if i < sim.weapon_cds.size() and float(sim.weapon_cds[i]) > 0.0:
+			continue
+		var stats: Dictionary = run.effective_weapon_stats(i, sim.cached_stats)
+		if bool(sim.can_spend_essence(run.weapon_essence_cost(i, stats))):
+			return true
+	return false
+
+
+func _button(ui: CanvasItem, game, id: String, rect: Rect2, label: String, rim: Color,
+		active := false, enabled := true) -> void:
+	var poly := _chamfer(rect, 7.0)
+	var focus := _highlighted(ui, id, poly, rect, enabled)
+	var ink := INK.lerp(rim, 0.06)
+	_plate(ui, rect, 7.0, Color(rim.lightened(0.22), 1.0) if focus else Color(rim, 0.54),
+		Color(ink.lightened(0.17), 0.91) if focus or active else Color(ink, 0.76))
+	if not label.is_empty():
+		game.th.txt_center(ui, "ui_bold", rect, label, 11, GOLD if active else (TEXT if enabled else MUTED))
+	game.hits.append({"id": id, "rect": rect, "shape": poly, "enabled": enabled})
+
+
+func _diamond_button(ui: CanvasItem, game, id: String, center: Vector2, radius: Vector2,
+		rim: Color, enabled: bool, active := false) -> void:
+	var rect := Rect2(center - radius, radius * 2.0)
+	var poly := _diamond(center, radius)
+	var focus := _highlighted(ui, id, poly, rect, enabled)
+	var ink := INK.lerp(rim, 0.07)
+	var fill := Color(ink.lightened(0.11), 0.93) if focus or active else Color(ink, 0.88)
+	_jewel(ui, center, radius, fill, GOLD.lightened(0.16) if focus else rim)
+	game.hits.append({"id": id, "rect": rect, "shape": poly, "enabled": enabled})
+
+
+func _highlighted(ui: CanvasItem, id: String, shape: PackedVector2Array, rect: Rect2, enabled: bool) -> bool:
+	if not enabled:
+		return false
+	if "pointer" in ui and Geometry2D.is_point_in_polygon(ui.pointer, shape):
+		return true
+	if "focus" in ui and ui.focus >= 0 and ui.focus < ui.buttons.size():
+		var current: Dictionary = ui.buttons[ui.focus]
+		return current.action == id and current.rect == rect
+	return false
+
+
+func _diamond(c: Vector2, r: Vector2) -> PackedVector2Array:
+	return PackedVector2Array([c - Vector2(0, r.y), c + Vector2(r.x, 0),
+		c + Vector2(0, r.y), c - Vector2(r.x, 0)])
+
+
+func _jewel(ui: CanvasItem, c: Vector2, r: Vector2, fill: Color, rim: Color) -> void:
+	var poly := _diamond(c, r)
+	ui.draw_colored_polygon(_diamond(c + Vector2(0, 2), r), Color(0.01, 0.015, 0.02, 0.48))
+	ui.draw_colored_polygon(poly, fill)
+	_outline(ui, poly, rim)
+	if r.x >= 22.0:
+		_outline(ui, _diamond(c, r - Vector2.ONE * 3), Color(rim, 0.32))
+
+
+func _cooldown_mask(ui: CanvasItem, c: Vector2, r: Vector2, fraction: float) -> void:
+	var f := clampf(fraction * 1.98, 0.0, 1.98)
+	if f < 0.02:
+		return
+	var top := c - Vector2(0, r.y)
+	var right := c + Vector2(r.x, 0)
+	var left := c - Vector2(r.x, 0)
+	var bottom := c + Vector2(0, r.y)
+	var mask := PackedVector2Array([top, top.lerp(right, f), top.lerp(left, f)]) if f <= 1.0 else \
+		PackedVector2Array([top, right, right.lerp(bottom, f - 1.0), left.lerp(bottom, f - 1.0), left])
+	ui.draw_colored_polygon(mask, Color(0.03, 0.05, 0.06, 0.68))
+
+
+func _trace_progress(ui: CanvasItem, poly: PackedVector2Array, amount: float, color: Color, width := 1.4) -> void:
+	var steps := clampf(amount, 0.0, 1.0) * float(poly.size())
+	for i in range(ceili(steps)):
+		var end := poly[i].lerp(poly[(i + 1) % poly.size()], minf(steps - i, 1.0))
+		ui.draw_line(poly[i], end, color, width, true)
+
+
+func _chamfer(r: Rect2, cut: float) -> PackedVector2Array:
+	var c := minf(cut, minf(r.size.x, r.size.y) * 0.45)
+	return PackedVector2Array([r.position + Vector2(c, 0), Vector2(r.end.x - c, r.position.y),
+		Vector2(r.end.x, r.position.y + c), r.end - Vector2(0, c),
+		r.end - Vector2(c, 0), Vector2(r.position.x + c, r.end.y),
+		Vector2(r.position.x, r.end.y - c), r.position + Vector2(0, c)])
+
+
+func _plate(ui: CanvasItem, r: Rect2, cut: float, rim: Color, fill := Color(INK, 0.86)) -> void:
+	var points := _chamfer(r, cut)
+	ui.draw_colored_polygon(points, fill)
+	_outline(ui, points, rim)
+
+
+func _outline(ui: CanvasItem, points: PackedVector2Array, color: Color) -> void:
+	if color.a <= 0.0:
+		return
+	var closed := points.duplicate()
+	closed.append(points[0])
+	ui.draw_polyline(closed, color, 1.0, true)
+
+
+func _blade(ui: CanvasItem, r: Rect2, fraction: float, color: Color, rim: Color, trail := 0.0) -> void:
+	_plate(ui, r, r.size.y, rim, Color(0.035, 0.062, 0.068, 0.83))
+	for fill in [Vector2(trail, 0.36), Vector2(fraction, color.a)]:
+		var w := r.size.x * clampf(fill.x, 0.0, 1.0)
+		if w >= 1.0:
+			var filled := Rect2(r.position, Vector2(w, r.size.y))
+			ui.draw_colored_polygon(_chamfer(filled, r.size.y), Color(color, fill.y))

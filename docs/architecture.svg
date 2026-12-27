@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 892" width="1240" height="892" role="img" aria-labelledby="title desc">
+  <title id="title">GuWorld 运行时架构</title>
+  <desc id="desc">单一主场景驱动阶段控制器。控制器加载游戏数据、选择界面、持有一局的 RunState 与一波的 ArenaSim。战斗共享本局状态。保存时分别捕获本局与战场，再按阶段合并写入本机。</desc>
+  <defs>
+    <style>
+      text{font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;fill:#19352f}
+      .title{font-size:32px;font-weight:700}.sub{font-size:17px;fill:#506962}
+      .name{font-size:22px;font-weight:700}.body{font-size:18px;fill:#35534b}
+      .code{font-family:Consolas,"SFMono-Regular",monospace;font-size:18px;fill:#245d54}
+      .light{fill:#fbfdf5}.gold{fill:#ffe3ad}.label{font-size:16px;fill:#40635a;text-anchor:middle}
+      .sheet{fill:#fffefa;stroke:#b2c7bc;stroke-width:1.5}.jade{fill:#e3f2eb;stroke:#589687;stroke-width:1.6}
+      .paper{fill:#fff4df;stroke:#ca9c53;stroke-width:1.5}
+      .edge,.flow{fill:none;stroke:#2e7160;stroke-width:2;stroke-linejoin:round;marker-end:url(#arrow)}
+      .flow{stroke:#a86c22;stroke-dasharray:6 4;marker-end:url(#data)}
+      .ink{fill:#855414}.rule{stroke:#cedbd0;stroke-width:1.3}
+    </style>
+    <marker id="arrow" viewBox="0 0 9 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L9 5 0 10 2 5Z" fill="#2e7160"/></marker>
+    <marker id="data" viewBox="0 0 9 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L9 5 0 10 2 5Z" fill="#a86c22"/></marker>
+  </defs>
+  <path fill="#f5f8f2" d="M0 0H1240V892H0Z"/>
+  <g transform="translate(44 26)">
+    <path d="M0 18L18 0 36 18 18 36Z" fill="#206b59"/><path d="M10 18L18 10 26 18 18 26Z" fill="#f9d49a"/>
+    <text x="53" y="29" class="title">GuWorld 运行时架构</text>
+    <text x="53" y="59" class="sub">0.2.2　/　Godot 4.8　/　单场景 · 20 波生存</text>
+    <path class="edge" d="M736 20H787"/><text x="800" y="26" class="sub">调用或持有</text>
+    <path class="flow" d="M949 20H1000"/><text x="1014" y="26" class="sub">存档数据流</text>
+  </g>
+  <path class="rule" d="M44 105H1196"/>
+  <g transform="translate(44 132)">
+    <rect class="sheet" width="324" height="113" rx="10"/>
+    <text x="20" y="33" class="name">内容表</text>
+    <text x="20" y="63" class="code">content/mod/*.json</text>
+    <text x="20" y="92" class="body">角色、蛊虫、地图、配方与教程</text>
+  </g>
+  <g transform="translate(428 132)">
+    <rect class="jade" width="384" height="113" rx="10"/>
+    <text x="22" y="33" class="name">主场景　Main</text>
+    <text x="22" y="63" class="code">app/main.tscn → main.gd</text>
+    <text x="22" y="92" class="body">输入分发 · 60 Hz 物理帧 · 画面刷新</text>
+  </g>
+  <g transform="translate(872 132)">
+    <rect class="sheet" width="324" height="113" rx="10"/>
+    <text x="20" y="33" class="name">显示与声音</text>
+    <text x="20" y="63" class="code">DisplaySettings · BgmPlayer</text>
+    <text x="20" y="92" class="body">窗口、画质、音乐与命中音效</text>
+  </g>
+  <g transform="translate(44 304)">
+    <rect class="sheet" width="324" height="125" rx="10"/>
+    <text x="20" y="34" class="name">定义与索引</text>
+    <text x="20" y="66" class="code">ModCatalog · ModCatalogExt</text>
+    <text x="20" y="99" class="body">装配内容，按 ID 查静态定义</text>
+  </g>
+  <g transform="translate(428 304)">
+    <rect fill="#184c41" width="384" height="125" rx="10"/>
+    <text x="22" y="34" class="name light">阶段与交互　BrotatoUI</text>
+    <text x="22" y="66" class="code gold">dispatch · tick · open_save</text>
+    <text x="22" y="99" class="body light">切换阶段、协调一局与单波、触发存档</text>
+  </g>
+  <g transform="translate(872 304)">
+    <rect class="sheet" width="324" height="125" rx="10"/>
+    <text x="20" y="34" class="name">画面与交互</text>
+    <text x="20" y="66" class="code">BattleHUD · CompendiumUI</text>
+    <text x="20" y="99" class="body">战场投影、战斗面板、宝鉴与炉台</text>
+  </g>
+  <path class="edge" d="M206 304V247"/>
+  <path class="edge" d="M812 188H870"/>
+  <path class="edge" d="M620 245V302"/>
+  <text class="sub" x="635" y="280">按键、动作与帧</text>
+  <path class="edge" d="M428 366H370"/>
+  <path class="edge" d="M812 366H870"/>
+  <path class="edge" d="M527 429V473H280V512"/>
+  <path class="edge" d="M713 429V473H960V512"/>
+  <text class="label" x="400" y="462">创建或恢复本局</text>
+  <text class="label" x="842" y="462">进入或恢复当前波</text>
+  <g transform="translate(44 514)">
+    <rect class="jade" width="472" height="152" rx="10"/>
+    <text x="22" y="38" class="name">一整局　RunState</text>
+    <text x="22" y="70" class="code">start_wave_prep · finish_wave</text>
+    <text x="22" y="103" class="body">装备、本命、经济、成长、货架与随机数</text>
+    <text x="22" y="130" class="body">商店规则 · 空窍与魂魄 · 道痕 · 炼蛊</text>
+  </g>
+  <g transform="translate(724 514)">
+    <rect class="jade" width="472" height="152" rx="10"/>
+    <text x="22" y="38" class="name">一波战斗　ArenaSim</text>
+    <text x="22" y="70" class="code">step · rewind_with_cicada</text>
+    <text x="22" y="103" class="body">位置、生命、敌人、弹道、场地与回溯点</text>
+    <text x="22" y="130" class="body">刷怪 · 蛊与杀招 · 命中 · 拾取 · 波末</text>
+  </g>
+  <path class="edge" d="M724 592H518"/>
+  <text x="620" y="577" class="code" text-anchor="middle">sim.run</text>
+  <text x="620" y="618" class="label">共享同一局数据</text>
+  <path class="flow" d="M280 666V733"/>
+  <path class="flow" d="M960 666V733"/>
+  <text class="sub ink" x="295" y="706">各阶段</text>
+  <text class="sub ink" x="975" y="706">只在战斗中</text>
+  <g transform="translate(44 735)">
+    <rect class="paper" width="324" height="118" rx="10"/>
+    <text x="20" y="33" class="name ink">本局快照</text>
+    <text x="20" y="64" class="code ink">RunSerializer</text>
+    <text x="20" y="94" class="body">保留槽序、升级候选与锁货</text>
+  </g>
+  <g transform="translate(428 735)">
+    <rect class="paper" width="384" height="118" rx="10"/>
+    <text x="22" y="33" class="name ink">按阶段合并　BrotatoUI → Save</text>
+    <text x="22" y="64" class="code ink">user://brotato.v1</text>
+    <text x="22" y="94" class="body">写入阶段与形貌，开炉时附加炼蛊进度</text>
+  </g>
+  <g transform="translate(872 735)">
+    <rect class="paper" width="324" height="118" rx="10"/>
+    <text x="20" y="33" class="name ink">战场快照</text>
+    <text x="20" y="64" class="code ink">ArenaSnapshot</text>
+    <text x="20" y="94" class="body">记录现场，恢复时重连目标</text>
+  </g>
+  <path class="flow" d="M368 794H426"/>
+  <path class="flow" d="M872 794H814"/>
+</svg>

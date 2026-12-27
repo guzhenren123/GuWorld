@@ -9,7 +9,8 @@ static func write_data(data: Dictionary, path: String) -> bool:
 	var bytes := var_to_bytes(data)
 	if bytes.is_empty() or bytes.size() > MAX_BYTES:
 		return false
-	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
+	var tmp_path := path + ".tmp"
+	var file := FileAccess.open(tmp_path, FileAccess.WRITE)
 	if file == null:
 		return false
 	file.store_32(bytes.size())
@@ -17,7 +18,11 @@ static func write_data(data: Dictionary, path: String) -> bool:
 	file.flush()
 	var ok := file.get_error() == OK and file.get_length() == bytes.size() + 4
 	file.close()
-	return ok and DirAccess.rename_absolute(path + ".tmp", path) == OK
+	if not ok or DirAccess.rename_absolute(tmp_path, path) != OK:
+		if FileAccess.file_exists(tmp_path):
+			DirAccess.remove_absolute(tmp_path)
+		return false
+	return true
 
 static func read_data(path: String) -> Variant:
 	var file := FileAccess.open(path, FileAccess.READ)

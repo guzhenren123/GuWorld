@@ -4,12 +4,12 @@ render_mode unshaded;
 // Parameterized inverse projection matching app/depth_camera.gd exactly.
 uniform vec2 viewport_size = vec2(1280.0, 800.0);
 uniform vec2 origin = vec2(640.0, 400.0);
-uniform vec2 focus = vec2(740.0, 470.0);
+uniform vec2 focus = vec2(1110.0, 705.0);
 uniform vec4 projection = vec4(1.24, 0.736, 0.00049, 0.0); // zoom, slope, perspective, unused
-uniform vec2 arena_size = vec2(1480.0, 940.0);
+uniform vec2 arena_size = vec2(2220.0, 1410.0);
 uniform vec2 tex_size = vec2(1360.0, 960.0);
 uniform vec3 env_tint = vec3(0.88, 0.91, 0.91);
-uniform vec3 light_world = vec3(740.0, 470.0, 36.0);
+uniform vec3 light_world = vec3(1110.0, 705.0, 36.0);
 uniform vec3 light_color = vec3(0.36, 1.00, 1.48);
 uniform float light_energy = 0.0;
 uniform vec2 mine_pos_0 = vec2(-9999.0, -9999.0);
@@ -31,7 +31,7 @@ void fragment() {
 
 		if (world.x >= 0.0 && world.y >= 0.0 && world.x <= arena_size.x && world.y <= arena_size.y) {
 			// Centered-cover mapping preserves aspect ratio without stretching.
-			// For 1360x960 on 1480x940, trims ~48 source pixels top and bottom.
+			// For 1360x960 on 2220x1410, trims ~48 source pixels top and bottom.
 			vec2 uv = world / max(vec2(1.0), arena_size);
 			float arena_aspect = arena_size.x / max(1.0, arena_size.y);
 			float tex_aspect = tex_size.x / max(1.0, tex_size.y);

@@ -13,7 +13,11 @@ var brotato := BrotatoUI.new()
 var combat_audio := CombatAudio.new()
 var bgm_player := BgmPlayer.new()
 var display := DisplaySettings.new()
-var seed_value := 42
+var seed_value: int:
+	get:
+		return brotato.setup_seed
+	set(value):
+		brotato.setup_seed = value
 var paused := false:
 	set(value):
 		paused = value
@@ -111,6 +115,7 @@ func _load_graphics() -> void:
 	var config := ConfigFile.new()
 	if config.load(GRAPHICS_PATH) == OK:
 		brotato.detail = clampi(int(config.get_value("graphics", "detail", 1)), 0, 2)
+		brotato.hud_layout = clampi(int(config.get_value("graphics", "hud_layout", BrotatoUI.BATTLE_HUD.DEFAULT_LAYOUT)), 0, BrotatoUI.BATTLE_HUD.LABELS.size() - 1)
 		brotato.show_fx = bool(config.get_value("graphics", "effects", true))
 		brotato.depth_25d = bool(config.get_value("graphics", "depth_25d", true))
 		combat_audio.enabled = bool(config.get_value("audio", "combat", true))
@@ -121,6 +126,7 @@ func _load_graphics() -> void:
 func _save_graphics() -> void:
 	var config := ConfigFile.new()
 	config.set_value("graphics", "detail", brotato.detail)
+	config.set_value("graphics", "hud_layout", brotato.hud_layout)
 	config.set_value("graphics", "effects", brotato.show_fx)
 	config.set_value("graphics", "depth_25d", brotato.depth_25d)
 	config.set_value("audio", "combat", combat_audio.enabled)
@@ -154,7 +160,9 @@ func _save() -> void:
 
 func _load() -> void:
 	if brotato.load_run(save_path):
-		seed_value = int(brotato.run.rng.seed) & 0x7fffffff
+		buttons.clear()
+		focus = -1
+		mouse_blocked = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 		paused = brotato.phase_tag() == "wave"
 		help_open = false
 		notice("已读取第 %d 波进度" % brotato.run.wave)
@@ -195,6 +203,10 @@ func _act(action: String) -> void:
 			brotato.detail = clampi(int(arg), 0, BrotatoUI.BATTLE_ART.DETAIL_NAMES.size() - 1)
 			notice("战斗画质 · " + BrotatoUI.BATTLE_ART.DETAIL_NAMES[brotato.detail])
 			_save_graphics()
+		"set_hud_layout":
+			brotato.hud_layout = clampi(int(arg), 0, BrotatoUI.BATTLE_HUD.LABELS.size() - 1)
+			notice("战斗 HUD · " + BrotatoUI.BATTLE_HUD.LABELS[brotato.hud_layout])
+			_save_graphics()
 		"toggle_audio":
 			combat_audio.enabled = not combat_audio.enabled
 			notice("蛊虫音效 · " + ("开" if combat_audio.enabled else "关"))
@@ -224,8 +236,6 @@ func _act(action: String) -> void:
 		"bt_abort":
 			paused = false
 			brotato.on_action("back_title")
-		_:
-			brotato.dispatch(self, action)
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
@@ -236,14 +246,16 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
 		if event.pressed and _battle_active():
-			brotato.pending_dash = true
+			if brotato.depth_cam.valid and not brotato.depth_cam.is_screen_in_viewport(event.position):
+				return
+			brotato.pending_right_skill = event.position
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if not event.pressed:
 			mouse_blocked = false
 			return
 		for entry in buttons:
-			if entry.rect.has_point(event.position):
+			if BrotatoUI.ui_hit_contains(entry, event.position):
 				mouse_blocked = true
 				if bool(entry.get("enabled", true)):
 					_act(entry.action)
@@ -256,7 +268,7 @@ func _input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
 	var k: int = event.keycode
-	if k == KEY_SHIFT and _battle_active():
+	if (k == KEY_SHIFT or k == KEY_SPACE) and _battle_active():
 		brotato.pending_dash = true
 		return
 	if k == KEY_F11 or ((k == KEY_ENTER or k == KEY_KP_ENTER) and event.alt_pressed):
@@ -276,6 +288,9 @@ func _input(event: InputEvent) -> void:
 		return
 	if k == KEY_F4:
 		_act("graphics")
+		return
+	if k == KEY_F6:
+		_act("set_hud_layout:%d" % ((brotato.hud_layout + 1) % BrotatoUI.BATTLE_HUD.LABELS.size()))
 		return
 	if k == KEY_F7:
 		_act("toggle_25d")

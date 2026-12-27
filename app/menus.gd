@@ -53,7 +53,7 @@ static func _mcs_title(ui) -> void:
 
 	# Subtle summary line floating in mist
 	th.txt(ui, "bold", Vector2(ox + 266, oy + 124), "蛊 界 生 存  ·  纯 MOD 独 立 版", 15, accent)
-	th.txt(ui, "body", Vector2(ox + 266, oy + 150), "三位原著蛊师 · 40 系主战蛊 · 89 种道具蛊 · 24 门杀招 · 七大秘境战场", 12, ink_mute)
+	th.txt(ui, "body", Vector2(ox + 266, oy + 150), "三位原著蛊师 · 四脉蛊槽（攻伐·防御·移动·辅助）· 25 门凡人杀招 · 七大秘境战场", 12, ink_mute)
 
 	# Staggered Non-Boxy Organic Action Slips (Cinnabar primary + Carved Wood/Jade slips)
 	var hits_tmp: Array = []
@@ -128,7 +128,7 @@ static func _painted_title(ui) -> void:
 	ui.centered(ox + 434, oy + 127, 36, "蛊", 16, INK)
 	ui.centered(ox + 434, oy + 152, 36, "界", 16, INK)
 
-	ui.txt(ox + 74, oy + 232, "3 位原著蛊师 · 30 主战蛊 · 69 道具蛊 · 14 独立杀招 · 7 大原著战场", 16, MINT)
+	ui.txt(ox + 74, oy + 232, "三位原著蛊师 · 四脉蛊槽 · 心念御蛊 · 凡人杀招 · 七大原著战场", 16, MINT)
 
 	# Primary entry card: Start New Run (only Brotato mode)
 	var start_box := Rect2(ox + 64, oy + 286, 540, 128)
@@ -139,7 +139,7 @@ static func _painted_title(ui) -> void:
 	ui.art.diamond(ui, Vector2(ox + 106, oy + 350), 22, GOLD)
 	ui.centered(ox + 88, oy + 341, 36, "1", 16, GOLD)
 	ui.txt(ox + 148, oy + 304, "开始新局 · 蛊界 20 波", 32, INK)
-	ui.txt(ox + 148, oy + 356, "选蛊师、起始主战蛊与战场 · 六槽齐发 · 合炼升阶", 16, MUTED)
+	ui.txt(ox + 148, oy + 356, "选蛊师、起手攻伐蛊与秘境 · 四脉齐备 · 心念御蛊", 16, MUTED)
 	ui.right(ox + 476, oy + 314, 108, "Enter →", 16, GOLD)
 
 	# Secondary entry card: Continue Save
@@ -208,15 +208,15 @@ static func help(ui) -> void:
 	ui.txt(ox + 177, oy + 91, "操作与玩法说明", 32, INK, -1, HORIZONTAL_ALIGNMENT_LEFT, ui.title_face)
 	ui.button(ox + 969, oy + 92, 133, 41, "F1   返回", "help")
 	var left := [
-		["走位与 6 槽自动攻击", "WASD 流畅走位，最多 6 只主战蛊环绕自动瞄准发射。", "按 M 切换手动鼠标瞄准，或按住鼠标左键临时定向齐射。"],
-		["独立杀招（不占槽位）", "商铺集齐同流派 1 主战蛊 + 2 辅助蛊自动解锁杀招。", "战斗中按 Space 或 1～4 释放，可在波间「杀招」页查配方。"],
-		["空窍真元与碎石补元", "连续催蛊会放慢回元，按 Q 敛息，暂停自动催蛊与杀招。", "按 R 消耗元石回元。转数越高，碎石费用越高、回复比例越低。"],
+		["四脉蛊槽与心念御蛊", "攻伐·防御·移动·辅助各占 1 槽；左键持续催蛊蓄蛊意。", "按 M 切换「心念御蛊 ↔ 自发御蛊」，X 开关越阶强催（耗元×2.2 慎防反噬）。"],
+		["杀招凝聚、反噬与一心多用", "正式杀招带凝聚读条，受击被打断将触发反噬（护体/一心四用稳招）。", "魂魄阶位与流派境界提升一心多用（一至四用）并加速凝聚；1~4 切换定向施放。"],
+		["元海干涸搏杀与纳元调息", "真元干涸时左键消耗气力肉搏击退并微幅回元；R 满元潮爆发回转杀招 35% CD。", "按 T 急吸元石补元，短时进入「纳元调息」减速易伤期，须留意走位。"],
 		["大事件与首领", "7 大原著战场在特定波次触发波中大事件（灵泉/落雷等）。", "撑过第 20 波并迎战各战场原著首领即通关。"]]
 	var right := [
 		["拾取元石与升级", "击杀掉落元石，靠近自动吸附同时获得元石与经验。", "波末未拾元石自动收入囊中，升级可在波间选择强化。"],
-		["商铺与二合一升阶", "波间 4 槽商铺全为纯 Mod 蛊虫池，支持锁定与刷新。", "点击底部 6 槽蛊虫可同阶二合一升阶（1→4 阶）或出售。"],
+		["商铺替换与二合一升转", "波间 4 槽商铺全为纯 Mod 蛊虫池，支持锁定与刷新。", "同名同阶二合一升转；同职能非本命蛊可按回收价自动抵扣替换。"],
 		["一至五转修行与炼蛊", "波间「修行」页冲壁破转、悟道心法与每波 3 选 1 参悟。", "「炼蛊」页支持白玉蛊、月芒蛊、隐鳞蛊、舍利蛊等合炼。"],
-		["画面设置与存读档", "随时按 F10 调整分辨率/全屏/帧率，按 F11 一键切全屏。", "每波自动保存。F5 存盘，F9 读档，H 看人物，V 特效。"]]
+		["画面设置与存读档", "随时按 F10 调整分辨率/全屏/帧率，按 F11/F6 切全屏与蛊鉴布局。", "每波自动保存。F5 存盘，F9 读档，H 看人物，V 特效。"]]
 	for i in 4:
 		for col in 2:
 			var rows: Array = [left, right][col][i]
