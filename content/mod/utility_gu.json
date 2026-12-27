@@ -1,0 +1,20 @@
+{
+  "item_ri_back_armor_gu":{"kind":"defense","minimum_tier":1,"rear_only":true,"cost":22,"cooldown":6.0,"power":0.37,"duration":1.6,"description":"二转防御蛊，受背后攻击时耗元减伤。一转高资质蛊师可借天元宝莲勉力催动。"},
+  "item_ri_earth_stone_armor":{"kind":"defense","cost":32,"cooldown":9.0,"power":0.34,"duration":3.0,"effect":"repel","description":"受击时消耗真元，结成磐石护身并震退近敌。"},
+  "item_ri_fish_scale_gu":{"kind":"defense","cost":14,"cooldown":5.0,"power":0.22,"duration":0.8,"description":"受击时消耗真元展开鳞甲，短时间减伤。"},
+  "item_ri_flame_armor_gu":{"kind":"defense","cost":26,"cooldown":7.0,"power":0.23,"duration":1.0,"effect":"burn","description":"受击时消耗真元减伤，并点燃附近敌人。"},
+  "item_ri_flying_bone_shield_gu":{"kind":"defense","cost":20,"cooldown":6.0,"power":0.29,"duration":1.0,"effect":"repel","description":"受击时催动飞骨盾，短时减伤并逼退接近的敌人。"},
+  "item_ri_iron_skin_gu":{"kind":"defense","cost":27,"cooldown":7.0,"power":0.38,"duration":1.6,"description":"受击时催动铁皮，降低本次及短时间内的后续伤害。"},
+  "item_ri_jade_skin_gu":{"kind":"defense","cost":13,"cooldown":4.5,"power":0.25,"duration":0.7,"description":"受击时耗元弹出玉光，短时间护体。可与白豕蛊合炼。"},
+  "item_ri_rib_shield_gu":{"kind":"defense","cost":24,"cooldown":7.0,"power":0.36,"duration":1.2,"description":"受击时以肋骨结盾，短时间减伤。"},
+  "item_ri_rule_boundary_gu":{"kind":"defense","cost":34,"cooldown":10.0,"power":0.34,"duration":2.5,"effect":"repel","description":"受击时展开界壁，短时减伤并震退周围敌人。"},
+  "item_ri_soul_armor_gu":{"kind":"defense","cost":30,"cooldown":10.0,"power":0.45,"duration":0.65,"effect":"repel","description":"受击时以真元凝结魂甲，强力减伤并反震近敌。"},
+  "item_ri_water_armor":{"kind":"defense","cost":29,"cooldown":8.0,"power":0.32,"duration":2.0,"description":"受击时凝结水甲，短时间减伤。可作为怒涛回澜的组件。"},
+  "item_ri_white_jade_gu":{"kind":"defense","cost":34,"cooldown":8.0,"power":0.40,"duration":2.5,"description":"受击时催动白玉护体，短时间内强化减伤。"},
+  "item_ri_wood_armor_gu":{"kind":"defense","cost":20,"cooldown":7.0,"power":0.29,"duration":2.2,"description":"受击时耗元催成木甲，持续保护自身。"},
+  "weapon_ri_thunder_shield":{"kind":"defense","cost":30,"cooldown":8.0,"power":0.34,"duration":1.2,"effect":"repel","description":"受击时耗元张开雷盾，减伤并以雷震推开近敌。"},
+  "item_ri_arm_bone_wings_gu":{"kind":"movement","cost":17,"cooldown":5.0,"power":0.21,"duration":0.045,"description":"冲刺时振动骨翼，延长冲刺并提高冲刺速度。"},
+  "item_ri_hidden_scale_gu":{"kind":"movement","cost":33,"cooldown":9.0,"power":0.10,"duration":0.06,"effect":"veil","description":"冲刺时消耗真元隐匿，并在起点留下一道幻影。"},
+  "item_ri_hidden_stone_gu":{"kind":"movement","cost":17,"cooldown":6.0,"power":0.08,"duration":0.05,"effect":"veil","description":"冲刺时短暂隐去身形，留下幻影牵制追兵。"},
+  "item_ri_lightning_wing_gu":{"kind":"movement","cost":26,"cooldown":6.0,"power":0.42,"duration":0.04,"effect":"clear","description":"冲刺时催动雷翼加速，雷光清除身边的敌弹。"}
+}

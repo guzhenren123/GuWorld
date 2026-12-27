@@ -1,0 +1,37 @@
+[
+  {
+    "id":"moonlight", "name":"月光蛊", "rank":1, "role":"blade",
+    "cost":100, "power":32, "range":360, "cooldown":24, "pierce":0,
+    "food":"petals", "daily":4, "origin":"学堂领取",
+    "source":"卷一第22、23、39节", "note":"直线月刃。初阶每发消耗整窍一成，伤害、射程和冷却为改编。"
+  },
+  {
+    "id":"little_light", "name":"小光蛊", "rank":1, "role":"support",
+    "target":"moonlight", "group":"moon_boost", "limit":1,
+    "cost":25, "power":32, "pierce":1,
+    "food":"petals", "daily":1, "origin":"学堂支援或营地购买",
+    "source":"卷一第70、98、106节", "note":"辅助月光蛊，同组只参与一只。加耗、威力、贯穿和口粮为改编。"
+  },
+  {
+    "id":"moon_radiance", "name":"月芒蛊", "rank":2, "role":"blade",
+    "cost":145, "power":100, "range":445, "cooldown":22, "pierce":2,
+    "food":"petals", "daily":6, "origin":"营地合炼",
+    "source":"卷一第98、106节", "note":"月光蛊与两只小光蛊合炼。二转才可催动，消耗、贯穿、威力与口粮为改编。"
+  },
+  {
+    "id":"liquor", "name":"酒虫", "rank":1, "role":"purify",
+    "power":90, "cost":100, "food":"wine", "daily":1, "origin":"酒肆线索或营地购买",
+    "source":"卷一第39、43节", "note":"营地花时间将普通真元提纯一小阶。一坛酒可供四日，转化率为改编。"
+  },
+  {
+    "id":"white_boar", "name":"白豕蛊", "rank":1, "role":"body",
+    "power":2, "food":"meat", "daily":1, "origin":"猎场或营地购买",
+    "source":"卷一第64节", "note":"每日食猪肉，成功喂养永久增加拳力。增量、上限与肉量为改编。"
+  },
+  {
+    "id":"jade_skin", "name":"玉皮蛊", "rank":1, "role":"guard",
+    "cost":80, "power":180, "cooldown":360,
+    "food":"jade", "daily":1, "origin":"换防或营地购买",
+    "source":"卷一第98、106节（白玉蛊方）", "note":"短时减免四分之三来伤。持续时间、冷却、消耗与玉屑口粮为改编。"
+  }
+]

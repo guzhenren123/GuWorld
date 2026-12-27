@@ -1,0 +1,86 @@
+{
+  "character_ri_fang_yuan_proto": {
+    "tag": "春秋蝉",
+    "tone": "64e2c9",
+    "play": [
+      "本命春秋蝉，逆转死劫",
+      "每波至多一次，全局两次"
+    ],
+    "forms": [
+      {
+        "key": "fang_yuan/academy",
+        "label": "青茅少年",
+        "chapter": "卷一 · 第 87 节",
+        "notes": [
+          "蓝带束额，铜扣系腰。",
+          "出学堂，初着一转武服。"
+        ]
+      },
+      {
+        "key": "fang_yuan/past",
+        "label": "前世魔修",
+        "chapter": "卷一 · 第 1 节",
+        "notes": [
+          "碧袍残破，披发临风。",
+          "群敌环伺，神色仍从容。"
+        ]
+      }
+    ]
+  },
+  "character_ri_bai_ning_bing": {
+    "tag": "北冥冰魄体",
+    "tone": "9ddfff",
+    "play": [
+      "十绝体，先天冰道道痕 +60",
+      "十成元海，破转清空压力"
+    ],
+    "forms": [
+      {
+        "key": "bai_ning_bing/bai_clan",
+        "label": "白家少年",
+        "chapter": "卷一 · 第 140 节",
+        "notes": [
+          "白衣白发，蓝眸凌厉。",
+          "青茅山上，以冰刃迎敌。"
+        ]
+      },
+      {
+        "key": "bai_ning_bing/yin",
+        "label": "阴蛊转身",
+        "chapter": "卷一 · 第 199 节",
+        "notes": [
+          "阴蛊重塑女身，银发蓝眸。",
+          "彼时资质暂降至九成。"
+        ]
+      }
+    ]
+  },
+  "character_ri_hei_lou_lan": {
+    "tag": "大力真武体",
+    "tone": "ffc370",
+    "play": [
+      "十绝体，先天力道道痕 +60",
+      "十成元海，破转清空压力"
+    ],
+    "forms": [
+      {
+        "key": "hei_lou_lan/unsealed",
+        "label": "暗渡解封",
+        "chapter": "卷三 · 第 244 节",
+        "notes": [
+          "暗渡封印破，显露真容。",
+          "剑眉入鬓，黑瞳逼人。"
+        ]
+      },
+      {
+        "key": "hei_lou_lan/bear",
+        "label": "暴熊伪装",
+        "chapter": "卷三 · 第 94 节",
+        "notes": [
+          "须髯浓密，身躯如熊。",
+          "以北原黑家族长之貌示人。"
+        ]
+      }
+    ]
+  }
+}

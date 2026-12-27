@@ -1,0 +1,80 @@
+[
+  {
+    "id": "character_ri_fang_yuan_proto",
+    "name": "古月方源",
+    "stats": {
+      "stat_max_hp": -1.0,
+      "stat_percent_damage": -5.0,
+      "stat_luck": 10.0,
+      "pickup_range": 20.0
+    },
+    "starting_weapons": [
+      "weapon_ri_moon_blade",
+      "weapon_ri_white_boar_gu",
+      "weapon_ri_ice_blade",
+      "weapon_ri_blood_moon",
+      "weapon_ri_thunder_shield"
+    ],
+    "icon": "res://art/mod/icons/c_character_ri_fang_yuan_proto.png",
+    "description": "effect_pickup_range\n初入修行按战场开窍或随机取得甲、乙、丙、丁等资质，也可在开窍大典自选十绝体。依一至五转积蓄真元破境，实战催蛊累积流派熟练与道痕。自带「春秋蝉」：致死时回到本波开场，本波所得随之回退，消耗元海上限 20% 的真元，本局气运 -10，可叠加。每波最多一次，每局最多两次。",
+    "awakening_mode": "random",
+    "physique": "",
+    "physique_name": "开窍资质随战场或随机决定，可自选十绝体",
+    "mechanisms": [
+      "cicada",
+      "refinement",
+      "food"
+    ],
+    "bio": "初入修行可自选十绝体，自带本命春秋蝉。致死时逆流回到本波开场，每次回溯折损本局 10 点气运。"
+  },
+  {
+    "id": "character_ri_bai_ning_bing",
+    "name": "白凝冰",
+    "stats": {
+      "stat_elemental_damage": 2.0,
+      "stat_speed": 5.0,
+      "stat_max_hp": 0.0
+    },
+    "starting_weapons": [
+      "weapon_ri_ice_blade",
+      "weapon_ri_spiral_water_arrow",
+      "weapon_ri_moon_blade"
+    ],
+    "icon": "res://art/mod/icons/c_character_ri_bai_ning_bing.png",
+    "description": "天生十绝体「北冥冰魄体」：以十成满盈（1000 真元）开窍，冰道道痕 +60、熟练度 +60。真元 ≥ 60% 时扩散极寒冰环，压力 ≥ 50 触发北冥冰潮。满压持续 4 秒将爆窍，可在商店镇压或为爆窍预备永固蛊加固。",
+    "awakening_mode": "fixed_extreme",
+    "physique": "beiming_bingpo",
+    "physique_name": "北冥冰魄体（十绝体 · 冰道）",
+    "tizhi_path": "ice",
+    "mechanisms": [
+      "refinement",
+      "food"
+    ],
+    "bio": "先天十成北冥冰魄满海，开局获冰道 60 心印与 60 熟练度，真元≥60%每4秒触发寒冰环；需留心空窍压力与潮涌。"
+  },
+  {
+    "id": "character_ri_hei_lou_lan",
+    "name": "黑楼兰",
+    "stats": {
+      "stat_melee_damage": 2.0,
+      "stat_armor": 1.0,
+      "stat_speed": -5.0
+    },
+    "starting_weapons": [
+      "weapon_ri_white_boar_gu",
+      "weapon_ri_giant_spirit_body_gu",
+      "weapon_ri_earth_blade_gu"
+    ],
+    "icon": "res://art/mod/icons/c_character_ri_hei_lou_lan.png",
+    "description": "天生十绝体「大力真武体」：以十成满盈（1000 真元）开窍，力道道痕 +60、熟练度 +60、最大生命 +6。受击减伤 15%，攻击叠 10 层真武劲释放冲击波。压力 ≥ 50 触发 4 秒霸体狂攻。满压持续 4 秒将爆窍。",
+    "awakening_mode": "fixed_extreme",
+    "physique": "dali_zhenwu",
+    "physique_name": "大力真武体（十绝体 · 力道）",
+    "tizhi_path": "strength",
+    "mechanisms": [
+      "refinement",
+      "food"
+    ],
+    "bio": "先天大力真武十绝体，最大生命+6，受击减免15%，十连击发真武冲击波；空窍压力≥50触发4秒霸体真武狂潮。"
+  }
+]

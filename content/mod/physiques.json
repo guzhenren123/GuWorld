@@ -1,0 +1,167 @@
+{
+  "bodies": [
+    {
+      "key": "beiming_bingpo",
+      "legacy_id": 1,
+      "path": "ice",
+      "secondary_path": "",
+      "name": "北冥冰魄体",
+      "starting_marks": {
+        "ice": 60
+      },
+      "starting_proficiency": {
+        "ice": 60.0
+      },
+      "stat_bonuses": {},
+      "pressure_rate_mult": 1.0,
+      "artificial": false,
+      "desc": "冰道绝体：真元≥60%每4秒扩散极寒冰环减速并伤敌；压力≥50触发「北冥冰潮」扩域冻结。"
+    },
+    {
+      "key": "dali_zhenwu",
+      "legacy_id": 3,
+      "path": "strength",
+      "secondary_path": "",
+      "name": "大力真武体",
+      "starting_marks": {
+        "strength": 60
+      },
+      "starting_proficiency": {
+        "strength": 60.0
+      },
+      "stat_bonuses": {
+        "stat_max_hp": 6
+      },
+      "pressure_rate_mult": 1.0,
+      "artificial": false,
+      "desc": "力道绝体：最大生命+6，受击减免15%，攻击叠10层「真武劲」爆发冲击波；压力≥50触发4秒霸体狂攻。"
+    },
+    {
+      "key": "yanhuang_leize",
+      "legacy_id": 0,
+      "path": "flame",
+      "secondary_path": "lightning",
+      "name": "炎煌雷泽体",
+      "starting_marks": {
+        "flame": 45,
+        "lightning": 25
+      },
+      "starting_proficiency": {
+        "flame": 60.0,
+        "lightning": 35.0
+      },
+      "stat_bonuses": {},
+      "pressure_rate_mult": 1.0,
+      "artificial": false,
+      "adaptation": true,
+      "desc": "炎雷双道绝体（炎/雷互斥减免50%，游戏改编）：周期降下炎雷交轰并减免25%弹幕伤害；压力≥50连降三道炎雷柱。"
+    },
+    {
+      "key": "xiaoyao_zhixin",
+      "legacy_id": 0,
+      "path": "wisdom",
+      "secondary_path": "",
+      "name": "逍遥智心体",
+      "starting_marks": {
+        "wisdom": 60
+      },
+      "starting_proficiency": {
+        "wisdom": 60.0
+      },
+      "stat_bonuses": {
+        "stat_crit_chance": 6
+      },
+      "pressure_rate_mult": 1.0,
+      "artificial": false,
+      "desc": "智道绝体：暴击+6%，杀招与流派冷却流速+15%，商店免费刷新+1且参悟7折；压力≥50标记3名高血敌增伤回元。"
+    },
+    {
+      "key": "wanjin_miaohua",
+      "legacy_id": 0,
+      "path": "water",
+      "secondary_path": "metal",
+      "name": "万金妙华体",
+      "starting_marks": {
+        "water": 40,
+        "metal": 20
+      },
+      "starting_proficiency": {
+        "water": 50.0,
+        "metal": 30.0
+      },
+      "stat_bonuses": {
+        "stat_harvesting": 10
+      },
+      "pressure_rate_mult": 1.0,
+      "artificial": false,
+      "adaptation": true,
+      "desc": "水金共修（游戏改编），全局化解20%跨道冲突；战斗积财(15命中或8杀+2元石)，商店生息，妙华金潮+18%全伤。"
+    },
+    {
+      "key": "tairi_yangmang",
+      "legacy_id": 0,
+      "path": "light",
+      "secondary_path": "space",
+      "name": "太日阳莽体",
+      "starting_marks": {
+        "light": 45,
+        "space": 25
+      },
+      "starting_proficiency": {
+        "light": 60.0,
+        "space": 35.0
+      },
+      "stat_bonuses": {
+        "stat_range": 45
+      },
+      "pressure_rate_mult": 1.0,
+      "artificial": false,
+      "adaptation": true,
+      "desc": "光宇双道（游戏改编）：+45射程，日环清弹减速，远击(>200)附20%光伤；压力≥50太日耀界大范围清弹。"
+    },
+    {
+      "key": "guyue_yinhuang",
+      "legacy_id": 0,
+      "path": "dark",
+      "secondary_path": "time",
+      "name": "古月阴荒体",
+      "starting_marks": {
+        "dark": 45,
+        "time": 25
+      },
+      "starting_proficiency": {
+        "dark": 60.0,
+        "time": 35.0
+      },
+      "stat_bonuses": {
+        "stat_crit_chance": 8
+      },
+      "pressure_rate_mult": 1.0,
+      "artificial": false,
+      "adaptation": true,
+      "desc": "暗宙双道（游戏改编）：+8%暴击，阴时波减速，残血(<45%)追击附暗伤并回8真元；压力≥50古月阴蚀对<35%血敌双倍真伤斩杀。"
+    },
+    {
+      "key": "chunmeng_qiuzhen",
+      "legacy_id": 0,
+      "path": "dream",
+      "secondary_path": "",
+      "name": "纯梦求真体",
+      "starting_marks": {
+        "dream": 60
+      },
+      "starting_proficiency": {
+        "dream": 60.0
+      },
+      "stat_bonuses": {},
+      "pressure_rate_mult": 1.2,
+      "artificial": true,
+      "desc": "砚石老人所造人造十绝体（彩蛋独立位）：梦域清弹重缓，潮涌增梦道心印+3，空窍压力增速×1.20。"
+    }
+  ],
+  "reserved": [
+    "森海轮回（原著有名，玩法待实装）",
+    "原生十绝·未详位（九）",
+    "原生十绝·未详位（十）"
+  ]
+}

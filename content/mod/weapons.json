@@ -1,0 +1,4331 @@
+[
+  {
+    "id": "weapon_ri_blade_wing",
+    "name": "刀翅蛊",
+    "path": "blade",
+    "kind": "ranged",
+    "essence_weight": 1.0,
+    "description": "前两击直线拔刀贯刺，第三击蓄势宽幅斜劈重斩。",
+    "icon": "res://art/mod/icons/w_weapon_ri_blade_wing.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_blade_wing_1",
+        "tier": 0,
+        "value": 15,
+        "damage": 10,
+        "cooldown": 44,
+        "range": 260,
+        "knockback": 0.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.75,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_melee_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_blade_wing_2",
+        "tier": 1,
+        "value": 30,
+        "damage": 15,
+        "cooldown": 40,
+        "range": 275,
+        "knockback": 0.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.75,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_melee_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_blade_wing_3",
+        "tier": 2,
+        "value": 60,
+        "damage": 21,
+        "cooldown": 36,
+        "range": 290,
+        "knockback": 0.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.75,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_melee_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_blade_wing_4",
+        "tier": 3,
+        "value": 120,
+        "damage": 28,
+        "cooldown": 32,
+        "range": 305,
+        "knockback": 0.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.75,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_melee_damage",
+            1.0
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_blood_moon",
+    "name": "血月蛊",
+    "path": "blood",
+    "kind": "ranged",
+    "essence_weight": 1.0,
+    "description": "发射血色月牙；命中后每0.25秒造成一次流血伤害，共4次。达到25血道痕时共5次。同一敌人最多同时承受3层流血，超过上限时刷新剩余次数最少的一层。",
+    "icon": "res://art/mod/icons/w_weapon_ri_blood_moon.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_blood_moon_proto",
+        "tier": 0,
+        "value": 15,
+        "damage": 8,
+        "cooldown": 52,
+        "range": 600,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 2,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.0,
+        "projectile_speed": 1500,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_blood_moon_proto_2",
+        "tier": 1,
+        "value": 30,
+        "damage": 13,
+        "cooldown": 48,
+        "range": 600,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 2,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.0,
+        "projectile_speed": 1500,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_blood_moon_proto_3",
+        "tier": 2,
+        "value": 60,
+        "damage": 18,
+        "cooldown": 46,
+        "range": 600,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 2,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.0,
+        "projectile_speed": 1500,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_blood_moon_proto_4",
+        "tier": 3,
+        "value": 120,
+        "damage": 24,
+        "cooldown": 44,
+        "range": 600,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 2,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.0,
+        "projectile_speed": 1500,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_bone_spear",
+    "name": "骨枪蛊",
+    "path": "bone",
+    "kind": "ranged",
+    "essence_weight": 0.7,
+    "description": "白骨传承的二转攻伐蛊，骨枪高速自旋，钻穿直线上的敌群。",
+    "icon": "res://art/mod/icons/w_weapon_ri_bone_spear.png",
+    "can_loot": false,
+    "shop_tag": "milk_spring",
+    "tiers": [
+      {
+        "id": "weapon_ri_bone_spear_1",
+        "tier": 0,
+        "value": 16,
+        "damage": 8,
+        "cooldown": 48,
+        "range": 340,
+        "knockback": 2.0,
+        "crit_chance": 0.05,
+        "crit_damage": 2.0,
+        "piercing": 1,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1350,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_ranged_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_bone_spear_2",
+        "tier": 1,
+        "value": 32,
+        "damage": 13,
+        "cooldown": 48,
+        "range": 360,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 2.0,
+        "piercing": 3,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1550,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_ranged_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_bone_spear_t3",
+        "tier": 2,
+        "value": 61,
+        "damage": 21,
+        "cooldown": 44,
+        "range": 360,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 2.0,
+        "piercing": 3,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1550,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_ranged_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_bone_spear_t4",
+        "tier": 3,
+        "value": 116,
+        "damage": 32,
+        "cooldown": 40,
+        "range": 360,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 2.0,
+        "piercing": 3,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1550,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_ranged_damage",
+            1.0
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_cloud_drift",
+    "name": "飞云蛊",
+    "path": "cloud",
+    "kind": "ranged",
+    "essence_weight": 1.0,
+    "description": "放出随风前移的S形流云带持续卷扫并减速20%。",
+    "icon": "res://art/mod/icons/w_weapon_ri_cloud_drift.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_cloud_drift_1",
+        "tier": 0,
+        "value": 15,
+        "damage": 7,
+        "cooldown": 54,
+        "range": 320,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_dodge",
+            0.4
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_cloud_drift_2",
+        "tier": 1,
+        "value": 30,
+        "damage": 10,
+        "cooldown": 50,
+        "range": 335,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_dodge",
+            0.4
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_cloud_drift_3",
+        "tier": 2,
+        "value": 60,
+        "damage": 14,
+        "cooldown": 46,
+        "range": 350,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_dodge",
+            0.4
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_cloud_drift_4",
+        "tier": 3,
+        "value": 120,
+        "damage": 19,
+        "cooldown": 42,
+        "range": 365,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_dodge",
+            0.4
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_dark_edge",
+    "name": "暗刃蛊",
+    "path": "dark",
+    "kind": "ranged",
+    "essence_weight": 0.7,
+    "description": "在目标处交叉拉出双道斜斩，对35%生命以下敌人处决增伤40%。",
+    "icon": "res://art/mod/icons/w_weapon_ri_dark_edge.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_dark_edge_1",
+        "tier": 0,
+        "value": 15,
+        "damage": 8,
+        "cooldown": 44,
+        "range": 275,
+        "knockback": 0.0,
+        "crit_chance": 0.12,
+        "crit_damage": 2.0,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_melee_damage",
+            0.8
+          ],
+          [
+            "stat_crit_chance",
+            0.25
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_dark_edge_2",
+        "tier": 1,
+        "value": 30,
+        "damage": 12,
+        "cooldown": 40,
+        "range": 290,
+        "knockback": 0.0,
+        "crit_chance": 0.15,
+        "crit_damage": 2.0,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_melee_damage",
+            0.8
+          ],
+          [
+            "stat_crit_chance",
+            0.25
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_dark_edge_3",
+        "tier": 2,
+        "value": 60,
+        "damage": 17,
+        "cooldown": 36,
+        "range": 305,
+        "knockback": 0.0,
+        "crit_chance": 0.18,
+        "crit_damage": 2.0,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_melee_damage",
+            0.8
+          ],
+          [
+            "stat_crit_chance",
+            0.25
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_dark_edge_4",
+        "tier": 3,
+        "value": 120,
+        "damage": 23,
+        "cooldown": 32,
+        "range": 320,
+        "knockback": 0.0,
+        "crit_chance": 0.22,
+        "crit_damage": 2.0,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_melee_damage",
+            0.8
+          ],
+          [
+            "stat_crit_chance",
+            0.25
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_dream_butterfly",
+    "name": "梦蝶蛊",
+    "path": "dream",
+    "kind": "ranged",
+    "essence_weight": 0.85,
+    "description": "放出灵蝶沿8字轨迹穿插直击并留粉带，附入梦与20%减速。",
+    "icon": "res://art/mod/icons/w_weapon_ri_dream_butterfly.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_dream_butterfly_1",
+        "tier": 0,
+        "value": 15,
+        "damage": 8,
+        "cooldown": 46,
+        "range": 360,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_dream_butterfly_2",
+        "tier": 1,
+        "value": 30,
+        "damage": 12,
+        "cooldown": 42,
+        "range": 375,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_dream_butterfly_3",
+        "tier": 2,
+        "value": 60,
+        "damage": 17,
+        "cooldown": 38,
+        "range": 390,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_dream_butterfly_4",
+        "tier": 3,
+        "value": 120,
+        "damage": 24,
+        "cooldown": 34,
+        "range": 405,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_earth_blade_gu",
+    "name": "土刃蛊",
+    "path": "earth",
+    "kind": "melee",
+    "essence_weight": 1.35,
+    "description": "自动向最近的敌人预警 0.35 秒，随后横扫前方半圆。每第三次横扫触发合刃，基础伤害提高至 1.5 倍。\n来源：《我的蛊界冒险物语》",
+    "icon": "res://art/mod/icons/w_weapon_ri_earth_blade_gu.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_earth_blade_gu_1",
+        "tier": 0,
+        "value": 18,
+        "damage": 10,
+        "cooldown": 45,
+        "range": 150,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": []
+      },
+      {
+        "id": "weapon_ri_earth_blade_gu_2",
+        "tier": 1,
+        "value": 36,
+        "damage": 15,
+        "cooldown": 43,
+        "range": 155,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": []
+      },
+      {
+        "id": "weapon_ri_earth_blade_gu_3",
+        "tier": 2,
+        "value": 66,
+        "damage": 22,
+        "cooldown": 40,
+        "range": 162,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": []
+      },
+      {
+        "id": "weapon_ri_earth_blade_gu_4",
+        "tier": 3,
+        "value": 128,
+        "damage": 30,
+        "cooldown": 37,
+        "range": 170,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": []
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_earth_dragon",
+    "name": "土龙蛊",
+    "path": "earth",
+    "kind": "ranged",
+    "essence_weight": 1.35,
+    "description": "召唤地龙贯通敌群并减速，终点引爆破土震波（50%伤害）。",
+    "icon": "res://art/mod/icons/w_weapon_ri_earth_dragon.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_earth_dragon_1",
+        "tier": 0,
+        "value": 18,
+        "damage": 18,
+        "cooldown": 78,
+        "range": 260,
+        "knockback": 16.0,
+        "crit_chance": 0.12,
+        "crit_damage": 1.75,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 650,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_earth_dragon_2",
+        "tier": 1,
+        "value": 36,
+        "damage": 28,
+        "cooldown": 72,
+        "range": 280,
+        "knockback": 16.0,
+        "crit_chance": 0.13,
+        "crit_damage": 1.75,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 650,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_earth_dragon_3",
+        "tier": 2,
+        "value": 72,
+        "damage": 40,
+        "cooldown": 66,
+        "range": 300,
+        "knockback": 17.0,
+        "crit_chance": 0.14,
+        "crit_damage": 1.75,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 650,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_earth_dragon_4",
+        "tier": 3,
+        "value": 135,
+        "damage": 56,
+        "cooldown": 60,
+        "range": 320,
+        "knockback": 18.0,
+        "crit_chance": 0.15,
+        "crit_damage": 1.75,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 650,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_enslavement_wolf",
+    "name": "驭狼蛊",
+    "path": "enslavement",
+    "kind": "ranged",
+    "essence_weight": 1.1,
+    "description": "驱使苍狼扑咬，脱战回位。",
+    "icon": "res://art/mod/icons/w_weapon_ri_enslavement_wolf.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_enslavement_wolf_1",
+        "tier": 0,
+        "value": 15,
+        "damage": 8,
+        "cooldown": 55,
+        "range": 370,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_engineering",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_enslavement_wolf_2",
+        "tier": 1,
+        "value": 30,
+        "damage": 12,
+        "cooldown": 51,
+        "range": 385,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_engineering",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_enslavement_wolf_3",
+        "tier": 2,
+        "value": 60,
+        "damage": 17,
+        "cooldown": 47,
+        "range": 400,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_engineering",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_enslavement_wolf_4",
+        "tier": 3,
+        "value": 120,
+        "damage": 23,
+        "cooldown": 44,
+        "range": 415,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_engineering",
+            1.0
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_fire_snake",
+    "name": "火蛇蛊",
+    "path": "flame",
+    "kind": "ranged",
+    "essence_weight": 1.22,
+    "description": "自动发射火蛇，造成元素伤害并点燃敌人。燃烧每次伤害为命中伤害的25%（至少1），持续4次；燃油蛊与火爪蛊可强化。两把火蛇蛊、燃油蛊与四只火爪蛊可组成火海双蛟杀。",
+    "icon": "res://art/mod/icons/w_weapon_ri_fire_snake.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_fire_snake_proto",
+        "tier": 0,
+        "value": 15,
+        "damage": 10,
+        "cooldown": 65,
+        "range": 420,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.0,
+        "projectile_speed": 1500,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_fire_snake_proto_2",
+        "tier": 1,
+        "value": 30,
+        "damage": 14,
+        "cooldown": 59,
+        "range": 420,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.0,
+        "projectile_speed": 1500,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_fire_snake_proto_3",
+        "tier": 2,
+        "value": 60,
+        "damage": 20,
+        "cooldown": 52,
+        "range": 420,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.0,
+        "projectile_speed": 1500,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_fire_snake_proto_4",
+        "tier": 3,
+        "value": 120,
+        "damage": 28,
+        "cooldown": 45,
+        "range": 420,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.0,
+        "projectile_speed": 1500,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_flying_leaf_gu",
+    "name": "飞叶蛊",
+    "path": "wood",
+    "kind": "ranged",
+    "essence_weight": 0.7,
+    "description": "自动向敌人扇射三片穿透飞叶。飞叶抵达终点旋转 1.5 秒后回收，往返时都能切伤敌人。\n来源：《我的蛊界冒险物语》",
+    "icon": "res://art/mod/icons/w_weapon_ri_flying_leaf_gu.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_flying_leaf_gu_1",
+        "tier": 0,
+        "value": 18,
+        "damage": 6,
+        "cooldown": 47,
+        "range": 360,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": []
+      },
+      {
+        "id": "weapon_ri_flying_leaf_gu_2",
+        "tier": 1,
+        "value": 34,
+        "damage": 8,
+        "cooldown": 45,
+        "range": 368,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": []
+      },
+      {
+        "id": "weapon_ri_flying_leaf_gu_3",
+        "tier": 2,
+        "value": 65,
+        "damage": 10,
+        "cooldown": 43,
+        "range": 380,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": []
+      },
+      {
+        "id": "weapon_ri_flying_leaf_gu_4",
+        "tier": 3,
+        "value": 125,
+        "damage": 13,
+        "cooldown": 41,
+        "range": 392,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": []
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_formation_pin",
+    "name": "阵钉蛊",
+    "path": "formation",
+    "kind": "ranged",
+    "essence_weight": 0.7,
+    "description": "落钉连线，敌人穿线受伤。",
+    "icon": "res://art/mod/icons/w_weapon_ri_formation_pin.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_formation_pin_1",
+        "tier": 0,
+        "value": 15,
+        "damage": 9,
+        "cooldown": 54,
+        "range": 330,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_engineering",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_formation_pin_2",
+        "tier": 1,
+        "value": 30,
+        "damage": 14,
+        "cooldown": 50,
+        "range": 345,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_engineering",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_formation_pin_3",
+        "tier": 2,
+        "value": 60,
+        "damage": 20,
+        "cooldown": 46,
+        "range": 360,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_engineering",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_formation_pin_4",
+        "tier": 3,
+        "value": 120,
+        "damage": 28,
+        "cooldown": 42,
+        "range": 375,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_engineering",
+            1.0
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_giant_spirit_body_gu",
+    "name": "巨灵身蛊",
+    "path": "strength",
+    "kind": "melee",
+    "essence_weight": 1.35,
+    "description": "近战挥击。与巨灵心蛊、巨灵意蛊同时持有时自动解锁巨灵变。",
+    "icon": "res://art/mod/icons/w_weapon_ri_giant_spirit_body_gu.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_giant_spirit_body_gu",
+        "tier": 0,
+        "value": 16,
+        "damage": 11,
+        "cooldown": 36,
+        "range": 155,
+        "knockback": 12.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_melee_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_giant_spirit_body_gu_2",
+        "tier": 1,
+        "value": 32,
+        "damage": 17,
+        "cooldown": 33,
+        "range": 155,
+        "knockback": 12.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_melee_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_giant_spirit_body_gu_3",
+        "tier": 2,
+        "value": 64,
+        "damage": 25,
+        "cooldown": 30,
+        "range": 155,
+        "knockback": 12.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_melee_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_giant_spirit_body_gu_4",
+        "tier": 3,
+        "value": 128,
+        "damage": 36,
+        "cooldown": 27,
+        "range": 155,
+        "knockback": 12.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_melee_damage",
+            1.0
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_human_valor",
+    "name": "战意蛊",
+    "path": "human",
+    "kind": "ranged",
+    "essence_weight": 1.0,
+    "description": "盾手向前推击敌人。",
+    "icon": "res://art/mod/icons/w_weapon_ri_human_valor.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_human_valor_1",
+        "tier": 0,
+        "value": 15,
+        "damage": 10,
+        "cooldown": 52,
+        "range": 235,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_max_hp",
+            0.22
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_human_valor_2",
+        "tier": 1,
+        "value": 30,
+        "damage": 15,
+        "cooldown": 48,
+        "range": 250,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_max_hp",
+            0.22
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_human_valor_3",
+        "tier": 2,
+        "value": 60,
+        "damage": 20,
+        "cooldown": 44,
+        "range": 265,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_max_hp",
+            0.22
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_human_valor_4",
+        "tier": 3,
+        "value": 120,
+        "damage": 28,
+        "cooldown": 40,
+        "range": 280,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_max_hp",
+            0.22
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_ice_blade",
+    "name": "冰刃蛊",
+    "path": "ice",
+    "kind": "ranged",
+    "essence_weight": 0.75,
+    "description": "唤出冰刃贴身旋扫，对近处敌人与可破坏物造成元素伤害，并减速受击敌人。与狂风蛊、旋踵蛊两件辅助道具同时持有，自动解锁独立杀招冰刃风暴。",
+    "icon": "res://art/mod/icons/w_weapon_ri_ice_blade.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_ice_blade_proto",
+        "tier": 0,
+        "value": 15,
+        "damage": 7,
+        "cooldown": 52,
+        "range": 140,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.0,
+        "projectile_speed": 1500,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_ice_blade_proto_2",
+        "tier": 1,
+        "value": 30,
+        "damage": 10,
+        "cooldown": 48,
+        "range": 150,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.0,
+        "projectile_speed": 1500,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_ice_blade_proto_3",
+        "tier": 2,
+        "value": 60,
+        "damage": 15,
+        "cooldown": 44,
+        "range": 160,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.0,
+        "projectile_speed": 1500,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_ice_blade_proto_4",
+        "tier": 3,
+        "value": 120,
+        "damage": 21,
+        "cooldown": 40,
+        "range": 170,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.0,
+        "projectile_speed": 1500,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_light_prism",
+    "name": "光虹蛊",
+    "path": "light",
+    "kind": "ranged",
+    "essence_weight": 0.85,
+    "description": "射出锐角折射光束，默认连续贯穿3段。",
+    "icon": "res://art/mod/icons/w_weapon_ri_light_prism.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_light_prism_1",
+        "tier": 0,
+        "value": 15,
+        "damage": 8,
+        "cooldown": 48,
+        "range": 420,
+        "knockback": 0.0,
+        "crit_chance": 0.03,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_light_prism_2",
+        "tier": 1,
+        "value": 30,
+        "damage": 12,
+        "cooldown": 44,
+        "range": 440,
+        "knockback": 0.0,
+        "crit_chance": 0.03,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_light_prism_3",
+        "tier": 2,
+        "value": 60,
+        "damage": 16,
+        "cooldown": 40,
+        "range": 460,
+        "knockback": 0.0,
+        "crit_chance": 0.03,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_light_prism_4",
+        "tier": 3,
+        "value": 120,
+        "damage": 22,
+        "cooldown": 36,
+        "range": 480,
+        "knockback": 0.0,
+        "crit_chance": 0.03,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_luck_koi",
+    "name": "锦运蛊",
+    "path": "luck",
+    "kind": "ranged",
+    "essence_weight": 1.0,
+    "description": "标记后0.45秒落鲤，连续三次直击强化。",
+    "icon": "res://art/mod/icons/w_weapon_ri_luck_koi.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_luck_koi_1",
+        "tier": 0,
+        "value": 15,
+        "damage": 13,
+        "cooldown": 48,
+        "range": 410,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_luck",
+            0.18
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_luck_koi_2",
+        "tier": 1,
+        "value": 30,
+        "damage": 19,
+        "cooldown": 44,
+        "range": 425,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_luck",
+            0.18
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_luck_koi_3",
+        "tier": 2,
+        "value": 60,
+        "damage": 26,
+        "cooldown": 40,
+        "range": 440,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_luck",
+            0.18
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_luck_koi_4",
+        "tier": 3,
+        "value": 120,
+        "damage": 36,
+        "cooldown": 36,
+        "range": 455,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_luck",
+            0.18
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_moon_blade",
+    "name": "月光蛊",
+    "path": "moon",
+    "kind": "ranged",
+    "essence_weight": 1.0,
+    "description": "古月一族传承攻伐蛊，自动发射青蓝月刃斩击敌群；受剑道道痕增幅，与月道 100 痕同辉可齐射四道月华。",
+    "icon": "res://art/mod/icons/w_weapon_ri_moon_blade.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_moon_blade_proto",
+        "tier": 0,
+        "value": 15,
+        "damage": 9,
+        "cooldown": 45,
+        "range": 400,
+        "knockback": 5.0,
+        "crit_chance": 0.05,
+        "crit_damage": 2.0,
+        "piercing": 99,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.0,
+        "projectile_speed": 2000,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_moon_blade_proto_2",
+        "tier": 1,
+        "value": 30,
+        "damage": 15,
+        "cooldown": 42,
+        "range": 400,
+        "knockback": 5.0,
+        "crit_chance": 0.05,
+        "crit_damage": 2.0,
+        "piercing": 99,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.0,
+        "projectile_speed": 2000,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_moon_blade_proto_3",
+        "tier": 2,
+        "value": 60,
+        "damage": 22,
+        "cooldown": 39,
+        "range": 400,
+        "knockback": 5.0,
+        "crit_chance": 0.05,
+        "crit_damage": 2.0,
+        "piercing": 99,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.0,
+        "projectile_speed": 2000,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_moon_blade_proto_4",
+        "tier": 3,
+        "value": 120,
+        "damage": 32,
+        "cooldown": 36,
+        "range": 400,
+        "knockback": 5.0,
+        "crit_chance": 0.05,
+        "crit_damage": 2.0,
+        "piercing": 99,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.0,
+        "projectile_speed": 2000,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_moon_radiance",
+    "name": "月芒蛊",
+    "path": "moon",
+    "kind": "ranged",
+    "essence_weight": 1.0,
+    "description": "由一转月光蛊与两只小光蛊合炼而成。发射明亮锋锐的月刃，强化单击威力和贯穿力，维持月光蛊的射程。",
+    "icon": "res://art/mod/icons/w_weapon_ri_moon_radiance.png",
+    "can_loot": false,
+    "shop_tag": "canon_fusion",
+    "tiers": [
+      {
+        "id": "weapon_ri_moon_radiance_t1",
+        "tier": 0,
+        "value": 17,
+        "damage": 12,
+        "cooldown": 51,
+        "range": 400,
+        "knockback": 5.0,
+        "crit_chance": 0.05,
+        "crit_damage": 2.0,
+        "piercing": 120,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.0,
+        "projectile_speed": 2200,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_moon_radiance",
+        "tier": 1,
+        "value": 30,
+        "damage": 17,
+        "cooldown": 48,
+        "range": 400,
+        "knockback": 5.0,
+        "crit_chance": 0.05,
+        "crit_damage": 2.0,
+        "piercing": 120,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.0,
+        "projectile_speed": 2200,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_moon_radiance_t3",
+        "tier": 2,
+        "value": 57,
+        "damage": 24,
+        "cooldown": 44,
+        "range": 400,
+        "knockback": 5.0,
+        "crit_chance": 0.05,
+        "crit_damage": 2.0,
+        "piercing": 120,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.0,
+        "projectile_speed": 2200,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_moon_radiance_t4",
+        "tier": 3,
+        "value": 108,
+        "damage": 34,
+        "cooldown": 40,
+        "range": 400,
+        "knockback": 5.0,
+        "crit_chance": 0.05,
+        "crit_damage": 2.0,
+        "piercing": 120,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.0,
+        "projectile_speed": 2200,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_myriad_self",
+    "name": "万我（杀招·原创装备化）",
+    "path": "strength",
+    "kind": "melee",
+    "essence_weight": 1.25,
+    "description": "按阶位约每0.35–0.40秒召出一道力道虚影。每只留场2.4秒，可重复攻击，最多同时存在8只。单次命中造成武器伤害的38%。",
+    "icon": "res://art/mod/icons/w_weapon_ri_myriad_self.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_myriad_self_t1",
+        "tier": 0,
+        "value": 155,
+        "damage": 24,
+        "cooldown": 24,
+        "range": 480,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_melee_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_myriad_self_t2",
+        "tier": 1,
+        "value": 280,
+        "damage": 33,
+        "cooldown": 23,
+        "range": 480,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_melee_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_myriad_self_t3",
+        "tier": 2,
+        "value": 480,
+        "damage": 44,
+        "cooldown": 22,
+        "range": 480,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_melee_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_myriad_self_proto_4",
+        "tier": 3,
+        "value": 720,
+        "damage": 54,
+        "cooldown": 21,
+        "range": 480,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_melee_damage",
+            1.0
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_phantom_lance",
+    "name": "虚枪蛊",
+    "path": "phantom",
+    "kind": "ranged",
+    "essence_weight": 0.85,
+    "description": "本体与远端镜像对向射出双枪，交集处爆发无视护甲共振。",
+    "icon": "res://art/mod/icons/w_weapon_ri_phantom_lance.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_phantom_lance_1",
+        "tier": 0,
+        "value": 15,
+        "damage": 9,
+        "cooldown": 50,
+        "range": 400,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_ranged_damage",
+            0.85
+          ],
+          [
+            "stat_max_hp",
+            0.14
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_phantom_lance_2",
+        "tier": 1,
+        "value": 30,
+        "damage": 13,
+        "cooldown": 46,
+        "range": 415,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_ranged_damage",
+            0.85
+          ],
+          [
+            "stat_max_hp",
+            0.14
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_phantom_lance_3",
+        "tier": 2,
+        "value": 60,
+        "damage": 18,
+        "cooldown": 42,
+        "range": 430,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_ranged_damage",
+            0.85
+          ],
+          [
+            "stat_max_hp",
+            0.14
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_phantom_lance_4",
+        "tier": 3,
+        "value": 120,
+        "damage": 25,
+        "cooldown": 38,
+        "range": 445,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_ranged_damage",
+            0.85
+          ],
+          [
+            "stat_max_hp",
+            0.14
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_poison",
+    "name": "毒蛊",
+    "path": "poison",
+    "kind": "ranged",
+    "essence_weight": 1.0,
+    "description": "自动向附近敌人施毒，持续8秒，每0.5秒造成元素伤害；重复命中最多叠加3层并刷新持续时间，3层时造成额外毒伤。毒素可向附近敌人传递，传递毒伤较弱。",
+    "icon": "res://art/mod/icons/w_weapon_ri_poison.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_poison_1",
+        "tier": 0,
+        "value": 15,
+        "damage": 11,
+        "cooldown": 65,
+        "range": 300,
+        "knockback": 0.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_poison_2",
+        "tier": 1,
+        "value": 30,
+        "damage": 17,
+        "cooldown": 60,
+        "range": 300,
+        "knockback": 0.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_poison_3",
+        "tier": 2,
+        "value": 60,
+        "damage": 24,
+        "cooldown": 55,
+        "range": 300,
+        "knockback": 0.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_poison_4",
+        "tier": 3,
+        "value": 120,
+        "damage": 34,
+        "cooldown": 50,
+        "range": 300,
+        "knockback": 0.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_refinement_furnace",
+    "name": "炉火蛊",
+    "path": "refinement",
+    "kind": "ranged",
+    "essence_weight": 1.0,
+    "description": "沿走位留火2秒，站定吐焰，每0.4秒灼烧。",
+    "icon": "res://art/mod/icons/w_weapon_ri_refinement_furnace.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_refinement_furnace_1",
+        "tier": 0,
+        "value": 15,
+        "damage": 8,
+        "cooldown": 56,
+        "range": 300,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_refinement_furnace_2",
+        "tier": 1,
+        "value": 30,
+        "damage": 12,
+        "cooldown": 52,
+        "range": 315,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_refinement_furnace_3",
+        "tier": 2,
+        "value": 60,
+        "damage": 16,
+        "cooldown": 48,
+        "range": 330,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_refinement_furnace_4",
+        "tier": 3,
+        "value": 120,
+        "damage": 22,
+        "cooldown": 44,
+        "range": 345,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_rule_edict",
+    "name": "律令蛊",
+    "path": "rule",
+    "kind": "ranged",
+    "essence_weight": 1.0,
+    "description": "发射穿透玄金律令符印，命中施加3秒【律印】（减速12%）。每第2次发射额外齐射副律令（I～III阶+1，IV阶+2）。界壁蛊与二蛊齐备时自动发动万律界域。",
+    "icon": "res://art/mod/icons/w_weapon_ri_rule_edict.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_rule_edict_1",
+        "tier": 0,
+        "value": 15,
+        "damage": 8,
+        "cooldown": 46,
+        "range": 380,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 1,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.0,
+        "projectile_speed": 900,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_rule_edict_2",
+        "tier": 1,
+        "value": 30,
+        "damage": 13,
+        "cooldown": 44,
+        "range": 400,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 1,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.0,
+        "projectile_speed": 900,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_rule_edict_3",
+        "tier": 2,
+        "value": 60,
+        "damage": 18,
+        "cooldown": 42,
+        "range": 420,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 2,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.0,
+        "projectile_speed": 900,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_rule_edict_4",
+        "tier": 3,
+        "value": 120,
+        "damage": 26,
+        "cooldown": 40,
+        "range": 440,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 2,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.0,
+        "projectile_speed": 900,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_soul_howl",
+    "name": "魂啸蛊",
+    "path": "soul",
+    "kind": "ranged",
+    "essence_weight": 1.0,
+    "description": "发射穿透魂啸，命中施加摄魂3秒；摄魂目标受到额外魂道伤害。魂甲蛊与胆识蛊齐备时发动荡魂百鬼啸。",
+    "icon": "res://art/mod/icons/w_weapon_ri_soul_howl.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_soul_howl_1",
+        "tier": 0,
+        "value": 15,
+        "damage": 11,
+        "cooldown": 54,
+        "range": 360,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.0,
+        "projectile_speed": 1500,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_soul_howl_2",
+        "tier": 1,
+        "value": 30,
+        "damage": 16,
+        "cooldown": 50,
+        "range": 360,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.0,
+        "projectile_speed": 1500,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_soul_howl_3",
+        "tier": 2,
+        "value": 60,
+        "damage": 23,
+        "cooldown": 46,
+        "range": 360,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.0,
+        "projectile_speed": 1500,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_soul_howl_4",
+        "tier": 3,
+        "value": 120,
+        "damage": 31,
+        "cooldown": 42,
+        "range": 360,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.0,
+        "projectile_speed": 1500,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_sound_bell",
+    "name": "编钟蛊",
+    "path": "sound",
+    "kind": "ranged",
+    "essence_weight": 1.12,
+    "description": "分三拍向前推出逐级扩宽的空心声楔并轻推敌人。",
+    "icon": "res://art/mod/icons/w_weapon_ri_sound_bell.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_sound_bell_1",
+        "tier": 0,
+        "value": 15,
+        "damage": 8,
+        "cooldown": 50,
+        "range": 310,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_sound_bell_2",
+        "tier": 1,
+        "value": 30,
+        "damage": 12,
+        "cooldown": 46,
+        "range": 325,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_sound_bell_3",
+        "tier": 2,
+        "value": 60,
+        "damage": 17,
+        "cooldown": 42,
+        "range": 340,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_sound_bell_4",
+        "tier": 3,
+        "value": 120,
+        "damage": 23,
+        "cooldown": 38,
+        "range": 355,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_space_rift",
+    "name": "折空蛊",
+    "path": "space",
+    "kind": "ranged",
+    "essence_weight": 0.7,
+    "description": "近门入射，远门垂直落击，门间无伤。",
+    "icon": "res://art/mod/icons/w_weapon_ri_space_rift.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_space_rift_1",
+        "tier": 0,
+        "value": 15,
+        "damage": 12,
+        "cooldown": 50,
+        "range": 430,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_ranged_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_space_rift_2",
+        "tier": 1,
+        "value": 30,
+        "damage": 17,
+        "cooldown": 46,
+        "range": 445,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_ranged_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_space_rift_3",
+        "tier": 2,
+        "value": 60,
+        "damage": 23,
+        "cooldown": 42,
+        "range": 460,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_ranged_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_space_rift_4",
+        "tier": 3,
+        "value": 120,
+        "damage": 31,
+        "cooldown": 38,
+        "range": 475,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_ranged_damage",
+            1.0
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_spiral_water_arrow",
+    "name": "螺旋水箭蛊",
+    "path": "water",
+    "kind": "ranged",
+    "essence_weight": 0.7,
+    "description": "自动发射高速螺旋水箭，贯穿直线上多名敌人，命中附带 20% 缓速并可叠加。",
+    "icon": "res://art/mod/icons/w_weapon_ri_spiral_water_arrow.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_spiral_water_arrow_1",
+        "tier": 0,
+        "value": 15,
+        "damage": 11,
+        "cooldown": 52,
+        "range": 340,
+        "knockback": 4.0,
+        "crit_chance": 0.08,
+        "crit_damage": 1.75,
+        "piercing": 2,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1050,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_spiral_water_arrow_2",
+        "tier": 1,
+        "value": 30,
+        "damage": 17,
+        "cooldown": 48,
+        "range": 350,
+        "knockback": 4.0,
+        "crit_chance": 0.1,
+        "crit_damage": 1.75,
+        "piercing": 3,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_spiral_water_arrow_3",
+        "tier": 2,
+        "value": 60,
+        "damage": 24,
+        "cooldown": 44,
+        "range": 360,
+        "knockback": 5.0,
+        "crit_chance": 0.12,
+        "crit_damage": 2.0,
+        "piercing": 4,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1150,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_spiral_water_arrow_4",
+        "tier": 3,
+        "value": 120,
+        "damage": 33,
+        "cooldown": 40,
+        "range": 380,
+        "knockback": 5.0,
+        "crit_chance": 0.15,
+        "crit_damage": 2.0,
+        "piercing": 5,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1200,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_star_light",
+    "name": "星光蛊",
+    "path": "star",
+    "kind": "ranged",
+    "essence_weight": 0.85,
+    "description": "在敌群间降下3枚星锚并沿折线星轨贯穿扫斩。",
+    "icon": "res://art/mod/icons/w_weapon_ri_star_light.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_star_light_1",
+        "tier": 0,
+        "value": 15,
+        "damage": 8,
+        "cooldown": 46,
+        "range": 400,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_star_light_2",
+        "tier": 1,
+        "value": 30,
+        "damage": 12,
+        "cooldown": 42,
+        "range": 415,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_star_light_3",
+        "tier": 2,
+        "value": 60,
+        "damage": 16,
+        "cooldown": 38,
+        "range": 430,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_star_light_4",
+        "tier": 3,
+        "value": 120,
+        "damage": 22,
+        "cooldown": 34,
+        "range": 445,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_sword_gu",
+    "name": "剑蛊",
+    "path": "sword",
+    "kind": "ranged",
+    "essence_weight": 0.82,
+    "description": "自动御使飞剑穿梭索敌并回返斩击（按品质放出 1~4 柄飞剑）。集齐砺锋蛊、归鞘蛊自动施展杀招「万剑归宗」。",
+    "icon": "res://art/mod/icons/w_weapon_ri_sword_gu.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_sword_gu_1",
+        "tier": 0,
+        "value": 18,
+        "damage": 12,
+        "cooldown": 60,
+        "range": 360,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_ranged_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_sword_gu_2",
+        "tier": 1,
+        "value": 36,
+        "damage": 14,
+        "cooldown": 57,
+        "range": 360,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_ranged_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_sword_gu_3",
+        "tier": 2,
+        "value": 70,
+        "damage": 17,
+        "cooldown": 54,
+        "range": 360,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_ranged_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_sword_gu_4",
+        "tier": 3,
+        "value": 130,
+        "damage": 20,
+        "cooldown": 51,
+        "range": 360,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_ranged_damage",
+            1.0
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_theft_hook",
+    "name": "窃钩蛊",
+    "path": "theft",
+    "kind": "ranged",
+    "essence_weight": 0.85,
+    "description": "去程飞钩贯刺，回程追随自身拉割并叠加窃势攻速移速。",
+    "icon": "res://art/mod/icons/w_weapon_ri_theft_hook.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_theft_hook_1",
+        "tier": 0,
+        "value": 15,
+        "damage": 10,
+        "cooldown": 48,
+        "range": 380,
+        "knockback": 0.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_ranged_damage",
+            0.7
+          ],
+          [
+            "stat_harvesting",
+            0.25
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_theft_hook_2",
+        "tier": 1,
+        "value": 30,
+        "damage": 14,
+        "cooldown": 44,
+        "range": 395,
+        "knockback": 0.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_ranged_damage",
+            0.7
+          ],
+          [
+            "stat_harvesting",
+            0.25
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_theft_hook_3",
+        "tier": 2,
+        "value": 60,
+        "damage": 20,
+        "cooldown": 40,
+        "range": 410,
+        "knockback": 0.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_ranged_damage",
+            0.7
+          ],
+          [
+            "stat_harvesting",
+            0.25
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_theft_hook_4",
+        "tier": 3,
+        "value": 120,
+        "damage": 28,
+        "cooldown": 36,
+        "range": 425,
+        "knockback": 0.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_ranged_damage",
+            0.7
+          ],
+          [
+            "stat_harvesting",
+            0.25
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_three_claw_water_dragon",
+    "name": "三爪水龙蛊",
+    "path": "water",
+    "kind": "ranged",
+    "essence_weight": 1.35,
+    "description": "唤出三爪水龙大范围横扫近处敌群，击退并重创敌人，命中附带 20% 缓速并可叠加。",
+    "icon": "res://art/mod/icons/w_weapon_ri_three_claw_water_dragon.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_three_claw_water_dragon_1",
+        "tier": 0,
+        "value": 15,
+        "damage": 18,
+        "cooldown": 96,
+        "range": 210,
+        "knockback": 8.0,
+        "crit_chance": 0.08,
+        "crit_damage": 1.75,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 650,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_three_claw_water_dragon_2",
+        "tier": 1,
+        "value": 30,
+        "damage": 27,
+        "cooldown": 90,
+        "range": 220,
+        "knockback": 9.0,
+        "crit_chance": 0.1,
+        "crit_damage": 1.75,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 650,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_three_claw_water_dragon_3",
+        "tier": 2,
+        "value": 60,
+        "damage": 38,
+        "cooldown": 84,
+        "range": 230,
+        "knockback": 10.0,
+        "crit_chance": 0.12,
+        "crit_damage": 2.0,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 650,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_three_claw_water_dragon_4",
+        "tier": 3,
+        "value": 120,
+        "damage": 54,
+        "cooldown": 78,
+        "range": 240,
+        "knockback": 12.0,
+        "crit_chance": 0.15,
+        "crit_damage": 2.0,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 650,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_thunder_burst",
+    "name": "炸雷蛊",
+    "path": "lightning",
+    "kind": "ranged",
+    "essence_weight": 1.35,
+    "description": "发射雷球，命中时产生一次范围爆炸，伤害受元素伤害和原版爆炸伤害、范围属性影响。",
+    "icon": "res://art/mod/icons/w_weapon_ri_thunder_burst.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_thunder_burst_proto",
+        "tier": 0,
+        "value": 18,
+        "damage": 14,
+        "cooldown": 72,
+        "range": 300,
+        "knockback": 4.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.0,
+        "projectile_speed": 1300,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_thunder_burst_proto_2",
+        "tier": 1,
+        "value": 36,
+        "damage": 20,
+        "cooldown": 68,
+        "range": 315,
+        "knockback": 4.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.0,
+        "projectile_speed": 1300,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_thunder_burst_proto_3",
+        "tier": 2,
+        "value": 72,
+        "damage": 27,
+        "cooldown": 64,
+        "range": 330,
+        "knockback": 4.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.0,
+        "projectile_speed": 1300,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_thunder_burst_proto_4",
+        "tier": 3,
+        "value": 140,
+        "damage": 38,
+        "cooldown": 60,
+        "range": 345,
+        "knockback": 4.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.0,
+        "projectile_speed": 1300,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_thunder_shield",
+    "name": "雷盾蛊",
+    "path": "lightning",
+    "kind": "ranged",
+    "essence_weight": 1.0,
+    "description": "自动展开持续雷盾，按品质减伤25%／30%／35%／40%；受击时连锁反伤。",
+    "icon": "res://art/mod/icons/w_weapon_ri_thunder_shield.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_thunder_shield_proto",
+        "tier": 0,
+        "value": 21,
+        "damage": 10,
+        "cooldown": 360,
+        "range": 360,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.0,
+        "projectile_speed": 1500,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_thunder_shield_proto_2",
+        "tier": 1,
+        "value": 40,
+        "damage": 17,
+        "cooldown": 330,
+        "range": 360,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.0,
+        "projectile_speed": 1500,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_thunder_shield_proto_3",
+        "tier": 2,
+        "value": 77,
+        "damage": 25,
+        "cooldown": 300,
+        "range": 360,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.0,
+        "projectile_speed": 1500,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_thunder_shield_proto_4",
+        "tier": 3,
+        "value": 147,
+        "damage": 38,
+        "cooldown": 270,
+        "range": 360,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.0,
+        "projectile_speed": 1500,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_time_instant",
+    "name": "刹那蛊",
+    "path": "time",
+    "kind": "ranged",
+    "essence_weight": 0.7,
+    "description": "短斩后0.65秒在原位置重演。",
+    "icon": "res://art/mod/icons/w_weapon_ri_time_instant.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_time_instant_1",
+        "tier": 0,
+        "value": 15,
+        "damage": 8,
+        "cooldown": 46,
+        "range": 225,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_melee_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_time_instant_2",
+        "tier": 1,
+        "value": 30,
+        "damage": 12,
+        "cooldown": 42,
+        "range": 240,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_melee_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_time_instant_3",
+        "tier": 2,
+        "value": 60,
+        "damage": 16,
+        "cooldown": 38,
+        "range": 255,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_melee_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_time_instant_4",
+        "tier": 3,
+        "value": 120,
+        "damage": 22,
+        "cooldown": 34,
+        "range": 270,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_melee_damage",
+            1.0
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_transformation_tiger",
+    "name": "虎爪蛊",
+    "path": "transformation",
+    "kind": "ranged",
+    "essence_weight": 1.35,
+    "description": "左右爪扫后前咬，贴身咬击强化。",
+    "icon": "res://art/mod/icons/w_weapon_ri_transformation_tiger.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_transformation_tiger_1",
+        "tier": 0,
+        "value": 15,
+        "damage": 10,
+        "cooldown": 38,
+        "range": 170,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_melee_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_transformation_tiger_2",
+        "tier": 1,
+        "value": 30,
+        "damage": 14,
+        "cooldown": 34,
+        "range": 185,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_melee_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_transformation_tiger_3",
+        "tier": 2,
+        "value": 60,
+        "damage": 19,
+        "cooldown": 30,
+        "range": 200,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_melee_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_transformation_tiger_4",
+        "tier": 3,
+        "value": 120,
+        "damage": 24,
+        "cooldown": 26,
+        "range": 215,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_melee_damage",
+            1.0
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_water_surge",
+    "name": "水涌蛊",
+    "path": "water",
+    "kind": "ranged",
+    "essence_weight": 1.0,
+    "description": "催动水流向前溅射，波及至多 3 名近敌（造成 50% 溅射伤害），命中附带 20% 缓速并可叠加。",
+    "icon": "res://art/mod/icons/w_weapon_ri_water_surge.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_water_surge_1",
+        "tier": 0,
+        "value": 15,
+        "damage": 10,
+        "cooldown": 52,
+        "range": 280,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 850,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_water_surge_2",
+        "tier": 1,
+        "value": 30,
+        "damage": 16,
+        "cooldown": 48,
+        "range": 280,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 850,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_water_surge_3",
+        "tier": 2,
+        "value": 60,
+        "damage": 25,
+        "cooldown": 44,
+        "range": 280,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 850,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_water_surge_4",
+        "tier": 3,
+        "value": 120,
+        "damage": 35,
+        "cooldown": 40,
+        "range": 280,
+        "knockback": 3.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 850,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_white_boar_gu",
+    "name": "白豕蛊",
+    "path": "strength",
+    "kind": "melee",
+    "essence_weight": 1.0,
+    "description": "力道兽力蛊，近战重击并可唤出白豕兽影冲撞敌群；配全力以赴蛊必定唤出兽影。",
+    "icon": "res://art/mod/icons/w_weapon_ri_white_boar_gu.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_white_boar_gu_proto",
+        "tier": 0,
+        "value": 16,
+        "damage": 10,
+        "cooldown": 28,
+        "range": 150,
+        "knockback": 7.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_melee_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_white_boar_gu_proto_2",
+        "tier": 1,
+        "value": 32,
+        "damage": 14,
+        "cooldown": 27,
+        "range": 155,
+        "knockback": 8.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_melee_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_white_boar_gu_proto_3",
+        "tier": 2,
+        "value": 64,
+        "damage": 19,
+        "cooldown": 26,
+        "range": 160,
+        "knockback": 9.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_melee_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_white_boar_gu_proto_4",
+        "tier": 3,
+        "value": 128,
+        "damage": 24,
+        "cooldown": 25,
+        "range": 165,
+        "knockback": 10.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_melee_damage",
+            1.0
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_wind_sickle",
+    "name": "风镰蛊",
+    "path": "wind",
+    "kind": "ranged",
+    "essence_weight": 0.7,
+    "description": "掷出弧形风镰，在敌后滞留后追随自身折返收割。",
+    "icon": "res://art/mod/icons/w_weapon_ri_wind_sickle.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_wind_sickle_1",
+        "tier": 0,
+        "value": 15,
+        "damage": 8,
+        "cooldown": 48,
+        "range": 360,
+        "knockback": 0.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_ranged_damage",
+            0.7
+          ],
+          [
+            "stat_speed",
+            0.35
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_wind_sickle_2",
+        "tier": 1,
+        "value": 30,
+        "damage": 12,
+        "cooldown": 44,
+        "range": 380,
+        "knockback": 0.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_ranged_damage",
+            0.7
+          ],
+          [
+            "stat_speed",
+            0.35
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_wind_sickle_3",
+        "tier": 2,
+        "value": 60,
+        "damage": 16,
+        "cooldown": 40,
+        "range": 400,
+        "knockback": 0.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_ranged_damage",
+            0.7
+          ],
+          [
+            "stat_speed",
+            0.35
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_wind_sickle_4",
+        "tier": 3,
+        "value": 120,
+        "damage": 22,
+        "cooldown": 36,
+        "range": 420,
+        "knockback": 0.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_ranged_damage",
+            0.7
+          ],
+          [
+            "stat_speed",
+            0.35
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_wisdom_thought",
+    "name": "星念蛊",
+    "path": "wisdom",
+    "kind": "ranged",
+    "essence_weight": 0.7,
+    "description": "落念轻击，三念或1.8秒后收束。",
+    "icon": "res://art/mod/icons/w_weapon_ri_wisdom_thought.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_wisdom_thought_1",
+        "tier": 0,
+        "value": 15,
+        "damage": 8,
+        "cooldown": 37,
+        "range": 395,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_wisdom_thought_2",
+        "tier": 1,
+        "value": 30,
+        "damage": 12,
+        "cooldown": 33,
+        "range": 410,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_wisdom_thought_3",
+        "tier": 2,
+        "value": 60,
+        "damage": 16,
+        "cooldown": 29,
+        "range": 425,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_wisdom_thought_4",
+        "tier": 3,
+        "value": 120,
+        "damage": 22,
+        "cooldown": 25,
+        "range": 440,
+        "knockback": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 1.5,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_elemental_damage",
+            1.0
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon_ri_sword_split_light",
+    "name": "分光剑蛊",
+    "path": "sword",
+    "kind": "ranged",
+    "essence_weight": 1.0,
+    "description": "向前斩出三路窄剑光，中路较短，两翼外展并贯穿敌群。每次施放对同一目标最多造成一次伤害。",
+    "icon": "res://art/mod/icons/w_weapon_ri_sword_split_light.png",
+    "can_loot": true,
+    "shop_tag": "",
+    "tiers": [
+      {
+        "id": "weapon_ri_sword_split_light_1",
+        "tier": 0,
+        "value": 16,
+        "damage": 9,
+        "cooldown": 58,
+        "range": 220,
+        "knockback": 0.0,
+        "crit_chance": 0.08,
+        "crit_damage": 1.75,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_ranged_damage",
+            0.8
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_sword_split_light_2",
+        "tier": 1,
+        "value": 34,
+        "damage": 13,
+        "cooldown": 54,
+        "range": 235,
+        "knockback": 0.0,
+        "crit_chance": 0.08,
+        "crit_damage": 1.75,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_ranged_damage",
+            0.9
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_sword_split_light_3",
+        "tier": 2,
+        "value": 66,
+        "damage": 19,
+        "cooldown": 50,
+        "range": 250,
+        "knockback": 0.0,
+        "crit_chance": 0.08,
+        "crit_damage": 1.75,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_ranged_damage",
+            1.0
+          ]
+        ]
+      },
+      {
+        "id": "weapon_ri_sword_split_light_4",
+        "tier": 3,
+        "value": 124,
+        "damage": 27,
+        "cooldown": 46,
+        "range": 270,
+        "knockback": 0.0,
+        "crit_chance": 0.08,
+        "crit_damage": 1.75,
+        "piercing": 0,
+        "bounce": 0,
+        "nb_projectiles": 1,
+        "spread": 0.15,
+        "projectile_speed": 1100,
+        "lifesteal": 0.0,
+        "scaling": [
+          [
+            "stat_ranged_damage",
+            1.1
+          ]
+        ]
+      }
+    ]
+  }
+]

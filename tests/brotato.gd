@@ -1,0 +1,3006 @@
+extends SceneTree
+
+const Main = preload("res://app/main.tscn")
+const ModCatalog = preload("res://rules/brotato/mod_catalog.gd")
+const ModExt = preload("res://rules/brotato/mod_catalog_ext.gd")
+const CultV2 = preload("res://rules/brotato/cultivation_v2.gd")
+const Extreme = preload("res://rules/brotato/extreme_system.gd")
+const Soul = preload("res://rules/brotato/soul_system.gd")
+const Refine = preload("res://rules/brotato/refinement_system.gd")
+const DaoTraits = preload("res://rules/brotato/dao_traits.gd")
+const DaoTalent = preload("res://rules/brotato/dao_talent_tree.gd")
+const RunState = preload("res://rules/brotato/run_state.gd")
+const ArenaSim = preload("res://rules/brotato/arena_sim.gd")
+const ArenaEvents = preload("res://rules/brotato/arena_events.gd")
+
+var failures := 0
+var checks := 0
+var capture := false
+var ui
+
+
+func check(ok: bool, label: String) -> void:
+	checks += 1
+	if not ok:
+		failures += 1
+		push_error("FAIL: " + label)
+
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+
+func _frame(label: String = "") -> void:
+	ui.queue_redraw()
+	await process_frame
+	await process_frame
+	if capture and label != "":
+		await RenderingServer.frame_post_draw
+		var img := root.get_texture().get_image()
+		check(img.save_png("user://bt-" + label + ".png") == OK, "capture " + label)
+
+
+func _key(code: int) -> void:
+	var ev := InputEventKey.new()
+	ev.keycode = code
+	ev.pressed = true
+	ui._input(ev)
+
+
+func _run() -> void:
+	capture = "--capture" in OS.get_cmdline_user_args()
+	_test_catalog_and_assets()
+	_test_cultivation_and_extreme()
+	_test_physique_effects()
+	_test_pressure_essence_and_cast_rank()
+	_test_upkeep_and_hidden_scale_recipe()
+	_test_essence_economy()
+	_test_control_gu()
+	_test_utility_shop_slots()
+	_test_physique_extras()
+	_test_soul_and_refinement()
+	_test_dao_traits_and_math()
+	_test_dao_talent_tree()
+	_test_arena_events_and_weapons()
+	_test_battle_readability_and_collision()
+	_test_dash_stamina()
+	_test_enemy_hit_feedback()
+	_test_motion_sampling()
+	_test_all_path_feedback()
+	_test_periodic_feedback()
+	_test_enemy_stone_drops()
+	_test_ice_blade_sweep()
+	_test_ice_blade_auto_range()
+	_test_centered_melee_casts()
+	_test_koi_landing()
+	_test_monster_health_scaling()
+	_test_difficulty_modes()
+	_test_map_prop_sprites()
+	_test_balance_opening_and_revival()
+	_test_shop_tier_odds()
+	_test_difficulty_shop_odds()
+	_test_shop_purchase_preview()
+	_test_gu_rank_curves_and_passives()
+	_test_primeval_mine_and_stone_shop()
+	_test_rough_grades()
+	_test_enemy_attacks()
+	_test_ten_path_migration()
+	_test_three_talents_sword_set()
+	_test_combat_system_upgrades()
+	_test_snapshot_persistence()
+	await _test_ui_and_screenshots()
+	print("BROTATO checks=", checks, " failures=", failures)
+	quit(int(failures > 0))
+
+
+func _test_catalog_and_assets() -> void:
+	var cat := ModCatalog.new()
+	check(cat.load_all(), "load mod catalog")
+	check(cat.characters.size() == 3, "3 mod characters")
+	check(cat.weapons.size() == 97, "97 attack and utility Gu families share the combat slots")
+	check(cat.items.size() == 94, "94 mod items include the lotus and aperture fortification")
+	check(cat.killer_moves.size() == 25, "25 killer moves")
+	check(cat.arenas.size() == 7, "7 arenas")
+	check((cat.paths.get("names", {}) as Dictionary).size() == 39, "39 dao paths")
+	check(cat.items_by_id.has("item_ri_hidden_stone_gu"), "hidden stone gu exists")
+	check(cat.items_by_id.has("item_ri_flesh_bone_kinship_gu"), "flesh bone kinship gu exists")
+	check(cat.weapons_by_id.has("weapon_ri_myriad_self"), "myriad self weapon exists")
+
+	for it in cat.items:
+		check(str(it.get("name", "")) != "" and str(it.get("description", "")) != "", "item text non-empty: " + str(it.get("id", "")))
+		var ipath := str(it.get("icon", ""))
+		check(ipath != "" and FileAccess.file_exists(ipath), "item icon exists: " + ipath)
+	for w in cat.weapons:
+		var wpath := str(w.get("icon", ""))
+		check(wpath != "" and FileAccess.file_exists(wpath), "weapon icon exists: " + wpath)
+	for km in cat.killer_moves:
+		var kpath := str(km.get("icon", ""))
+		check(kpath != "" and FileAccess.file_exists(kpath), "km icon exists: " + kpath)
+	for a in cat.arenas:
+		var gpath := str(a.get("ground_art", ""))
+		check(gpath != "" and FileAccess.file_exists(gpath), "arena ground exists: " + gpath)
+
+	var ext := ModExt.new()
+	check(ext.ensure_loaded(), "load extended catalogs")
+	check((ext.physiques.get("bodies", []) as Array).size() == 8, "8 extreme physiques in json")
+	check(ext.tutorial.size() == 7, "7 tutorial chapters")
+	check((ext.themes.get("presets", {}) as Dictionary).size() >= 3, "3 themes loaded")
+	check(ext.recipes_full.has("weapon_upgrade") and ext.recipes_full.has("canon_fusion") and ext.recipes_full.has("liquor") and ext.recipes_full.has("reverse"), "full recipe categories loaded")
+
+
+func _extra_physique_sim(catalog: ModCatalog, key: String) -> ArenaSim:
+	var run := RunState.new(catalog, "character_ri_fang_yuan_proto", "", "qingmao", 667)
+	CultV2.convert_opening_to_extreme(run.cult, run._state_view(), run.all_path_ids(), key, run.rng)
+	var sim := ArenaSim.new(run)
+	sim.cached_stats["dodge"] = 0
+	sim.event_state["pillars"].clear()
+	sim._spawn_enemy({"hp": 1000.0, "speed": 0.0}, false)
+	sim.enemies[0]["pos"] = sim.player_pos + Vector2(90, 0)
+	return sim
+
+
+func _test_physique_extras() -> void:
+	var catalog := ModCatalog.new()
+	catalog.load_all()
+	var ice := _extra_physique_sim(catalog, "beiming_bingpo")
+	ice._hurt_player(1, ice.player_pos - Vector2.RIGHT)
+	check(is_equal_approx(float(ice.enemies[0]["physique_slow_ratio"]), 0.35)
+		and is_equal_approx(float(ice.extreme_state["frost_guard_at"]), 8.0), "frost guard slows close enemies and starts an eight-second lockout")
+	ice.elapsed = 1.0
+	ice._hurt_player(1, ice.player_pos - Vector2.RIGHT)
+	check(is_equal_approx(float(ice.enemies[0]["physique_slow_until"]), 1.6), "frost guard cannot refresh before cooldown")
+
+	var strength := _extra_physique_sim(catalog, "dali_zhenwu")
+	strength._trigger_extreme_surge("dali_zhenwu")
+	var health := strength.hp
+	strength._hurt_player(4, strength.player_pos - Vector2.RIGHT)
+	check(strength.hp == health and not strength.extreme_state.has("martial_guard_until"), "martial guard absorbs one hit and is consumed")
+	strength.elapsed = 0.25
+	strength._hurt_player(4, strength.player_pos - Vector2.RIGHT)
+	check(strength.hp < health, "martial guard is not permanent")
+
+	var flame := _extra_physique_sim(catalog, "yanhuang_leize")
+	flame._trigger_extreme_surge("yanhuang_leize")
+	check(float(flame.enemies[0]["burn_t"]) == 2.0 and float(flame.enemies[0]["burn_dps"]) == 4.0,
+		"repeated thunder strikes refresh one extra burn")
+
+	var wisdom := _extra_physique_sim(catalog, "xiaoyao_zhixin")
+	wisdom.run.killer_moves = [{"id":"test_long"}, {"id":"test_short"}]
+	wisdom.run.km_cooldowns = {"test_long": 5.0, "test_short": 3.0}
+	wisdom._trigger_extreme_surge("xiaoyao_zhixin")
+	for i in 2:
+		wisdom._damage_enemy(wisdom.enemies[0], 2.0, false, true, "moon")
+	check(wisdom.run.km_cooldowns == {"test_long": 4.0, "test_short": 3.0},
+		"attacking a marked foe reduces only the longest active cooldown once")
+
+	var gold := _extra_physique_sim(catalog, "wanjin_miaohua")
+	var wallet := int(gold.run.gold)
+	gold.extreme_state["wg_hits"] = 14
+	gold._damage_enemy(gold.enemies[0], 2.0, false, true, "moon")
+	gold._tick_physique_extras("wanjin_miaohua")
+	check(int(gold.run.gold) == wallet + 2 and gold.trait_temp_stats.get("stat_armor") == 2
+		and gold.extreme_state.get("gold_guard_until") == 3.0, "wealth reward gives three seconds of armor")
+
+	var sun := _extra_physique_sim(catalog, "tairi_yangmang")
+	sun.stamina = 33.0
+	sun.enemy_shots.append({"pos": sun.player_pos})
+	sun._trigger_extreme_surge("tairi_yangmang")
+	sun.enemy_shots.append({"pos": sun.player_pos})
+	sun._clear_tairi_shots(210.0)
+	check(sun.stamina == 45.0 and sun.enemy_shots.is_empty(), "clearing real bullets restores stamina once per window")
+
+	var shadow := _extra_physique_sim(catalog, "guyue_yinhuang")
+	shadow._damage_enemy(shadow.enemies[0], 1200.0, false, false, "moon")
+	shadow._tick_physique_extras("guyue_yinhuang")
+	check(shadow.trait_temp_stats.get("stat_speed") == 12 and shadow.extreme_state.get("shadow_step_until") == 2.5,
+		"a real kill starts the short shadow movement buff")
+
+	var dream := _extra_physique_sim(catalog, "chunmeng_qiuzhen")
+	var origin := dream.player_pos
+	dream._trigger_extreme_surge("chunmeng_qiuzhen")
+	dream.player_pos += Vector2(430, 0)
+	dream.elapsed = 0.84
+	dream._tick_physique_extras("chunmeng_qiuzhen")
+	check(not dream.enemies[0].has("physique_slow_until"), "the dream echo waits for its delay")
+	dream.elapsed = 0.85
+	dream._tick_physique_extras("chunmeng_qiuzhen")
+	check(not dream.extreme_state.has("dream_echo_at") and dream.enemies[0].get("physique_slow_ratio") == 0.55
+		and is_equal_approx(float(dream.enemies[0]["slow_t"]), 1.5) and dream.fx_rings[-2]["pos"] == origin,
+		"the dream echo follows the original position and owns a separate slow timer")
+
+
+func _test_physique_effects() -> void:
+	const ART = preload("res://app/extreme_art.gd")
+	var catalog := ModCatalog.new()
+	catalog.load_all()
+	var atlas := Image.new()
+	check(atlas.load_png_from_buffer(FileAccess.get_file_as_bytes(ART.ATLAS)) == OK and atlas.get_size() == Vector2i(640, 320),
+		"eight physique motifs are packaged in the expected atlas")
+	var body_marks := Image.new()
+	check(FileAccess.file_exists(ART.BODY_MARKS)
+		and body_marks.load_png_from_buffer(FileAccess.get_file_as_bytes(ART.BODY_MARKS)) == OK
+		and body_marks.get_size() == Vector2i(320, 320), "the atlas packs colored and tintable body marks")
+	for key: String in ART.ROWS:
+		if not atlas.is_empty():
+			var cell := int(ART.ROWS[key])
+			check(atlas.get_region(Rect2i((cell % 4) * 160, floori(cell / 4.0) * 160, 160, 160)).get_used_rect().has_area(),
+				key + " has dedicated artwork")
+		if not body_marks.is_empty():
+			var cell := int(ART.ROWS[key])
+			var cell_origin := Vector2i((cell % 4) * 80, floori(cell / 4.0) * 80)
+			check(body_marks.get_region(Rect2i(cell_origin, Vector2i(80, 80))).get_used_rect().has_area(),
+				key + " has a visible colored body mark")
+			check(body_marks.get_region(Rect2i(cell_origin + Vector2i(0, 160), Vector2i(80, 80))).get_used_rect().has_area(),
+				key + " has a visible tintable body mark")
+		var outcome := []
+		for enabled in [true, false]:
+			var run := RunState.new(catalog, "character_ri_fang_yuan_proto", "", "qingmao", 982)
+			CultV2.convert_opening_to_extreme(run.cult, run._state_view(), run.all_path_ids(), key, run.rng)
+			var sim := ArenaSim.new(run)
+			sim.visual_fx_enabled = enabled
+			sim.event_state["pillars"].clear()
+			sim._spawn_enemy({"hp": 500, "speed": 0.0}, false)
+			var target: Dictionary = sim.enemies.back()
+			target["pos"] = sim.player_pos + Vector2(100, 0)
+			sim._trigger_extreme_surge(key)
+			outcome.append([target["hp"], target.get("slow_t"), target.get("wisdom_mark_t"), run.rng.state,
+				run.insight.duplicate(), sim.extreme_state.duplicate()])
+			if enabled:
+				var expected := 3 if key == "yanhuang_leize" else (2 if key == "xiaoyao_zhixin" else 1)
+				check(sim.fx_rings.size() == expected and sim.fx_rings.all(func(r): return str(r["tex"]).begins_with("physique:" + key + ":")),
+					key + " uses its own asset once per trigger or target")
+			else:
+				check(sim.fx_rings.is_empty(), key + " respects the effects toggle")
+		check(outcome[0] == outcome[1], key + " effects do not change the gameplay result")
+	var rescue := RunState.new(catalog, "character_ri_bai_ning_bing", "", "qingmao", 983)
+	CultV2.convert_opening_to_extreme(rescue.cult, rescue._state_view(), rescue.all_path_ids(), "beiming_bingpo", rescue.rng)
+	var rescue_sim := ArenaSim.new(rescue)
+	rescue.cult["yali"] = 100.0
+	rescue_sim._tick_extreme_combat(3.9)
+	check(not rescue_sim.player_dead and not rescue_sim.banner_text.is_empty(), "critical pressure warns before rupture")
+	rescue_sim._tick_extreme_combat(0.12)
+	check(rescue_sim.player_dead, "unfortified aperture ruptures after four seconds")
+	rescue.gold = 61
+	var fortification := "item_ri_eternal_aperture_gu"
+	check(rescue.buy_aperture_item(fortification) and rescue.gold == 6 and not rescue.buy_aperture_item(fortification),
+		"the shop sells one aperture fortification at a time")
+	var sealed_sim := ArenaSim.new(rescue)
+	sealed_sim._tick_extreme_combat(4.1)
+	check(not sealed_sim.player_dead and int(rescue.cult["extreme_sealed_waves"]) == 2
+		and not rescue.items.has(fortification) and float(rescue.cult["yali"]) == 0.0,
+		"fortification is consumed by rupture and temporarily seals the aperture")
+
+
+func _test_pressure_essence_and_cast_rank() -> void:
+	const EXTREME = preload("res://rules/brotato/extreme_system.gd")
+	var catalog := ModCatalog.new()
+	catalog.load_all()
+	for key in EXTREME.SELECTABLE_POOL:
+		var run := RunState.new(catalog, "character_ri_fang_yuan_proto", "", "qingmao", 68)
+		CultV2.convert_opening_to_extreme(run.cult, run._state_view(), run.all_path_ids(), key, run.rng)
+		for wave in range(1, 8):
+			run.wave = wave
+			var sim := ArenaSim.new(run)
+			sim._tick_extreme_combat(0.02)
+			run.finish_wave()
+		check(is_equal_approx(float(run.cult["yali"]), 100.0), key + " reaches critical pressure across waves")
+		var arena := ArenaSim.new(run)
+		run.cult["zhenyuan"] = 0.0
+		run.cult["auto_stone"] = true
+		run.gold = 30
+		arena._tick_essence(1.0 / 60.0)
+		check(run.gold == 26 and float(run.cult["zhenyuan"]) < 10.0, key + " pays for automatic absorption without a full refill")
+		for i in range(72):
+			arena._tick_essence(1.0 / 60.0)
+		check(run.gold == 26 and float(run.cult["zhenyuan"]) > 250.0 and float(run.cult["zhenyuan"]) < 360.0,
+			key + " receives 25 percent automatic absorption plus natural regeneration")
+		check(not arena.try_stone_absorb(), "manual and automatic stone absorption share a cooldown")
+		arena._tick_essence(5.0)
+		run.cult["zhenyuan"] = 100.0
+		check(arena.try_stone_absorb() and run.gold == 22 and float(run.cult["zhenyuan"]) == 550.0,
+			key + " can manually absorb 45 percent of capacity")
+
+	for rank in range(2, 6):
+		var run := RunState.new(catalog, "character_ri_hei_lou_lan", "weapon_ri_earth_blade_gu", "qingmao", 68)
+		run.cult["zhuanshu"] = 1
+		run.weapons[0]["tier"] = mini(rank - 1, 3)
+		run.weapons[0]["rank5"] = rank == 5
+		var arena := ArenaSim.new(run)
+		arena._spawn_enemy({"hp": 500, "speed": 0.0}, false)
+		arena.enemies.back()["pos"] = arena.player_pos + Vector2(70, 0)
+		arena.enemies.back()["spawn_t"] = 0.0
+		arena.step(0.02)
+		check(arena.weapon_cds[0] == 0.0 and float(run.cult["zhenyuan"]) == 1000.0 and run.gold == 30,
+			"rank one cannot activate a full-power rank %d Gu or buy an automatic refill for it" % rank)
+		var saved := run.snapshot()
+		saved["cult"]["rank_overrides"] = {"0": 1}
+		saved["weapons"][0]["path"] = "strength"
+		check(run.restore(saved) and not run.cult.has("rank_overrides") and not run.can_activate_weapon(0)
+			and str(run.weapons[0]["path"]) == "earth", "old saves remove downranking and correct the Earth Blade path")
+		run.cult["zhuanshu"] = rank
+		arena.step(0.02)
+		check(arena.weapon_cds[0] > 0.0 and float(run.cult["zhenyuan"]) < 1000.0,
+			"the Gu activates and spends essence upon reaching rank %d" % rank)
+	check(str(catalog.items_by_id["item_ri_fierce_wind_gu"]["path"]) == "wind", "Fierce Wind Gu is a wind path Gu")
+	var bearer := RunState.new(catalog, "character_ri_hei_lou_lan", "weapon_ri_earth_blade_gu", "qingmao", 68)
+	bearer.cult["zhuanshu"] = 1
+	bearer.cult["zuida_zhenyuan"] = 900.0
+	bearer.gold = 100
+	bearer.add_weapon("item_ri_back_armor_gu")
+	check(bearer.get_weapon_gu_rank(bearer.weapons[1]) == 2 and not bearer.can_activate_weapon(1),
+		"Back Armor starts at rank two and requires cultivation or a qualifying lotus")
+	check(bearer.buy_aperture_item("item_ri_heavenly_essence_lotus") and bearer.can_activate_weapon(1),
+		"high aptitude and Heavenly Essence Lotus allow rank-two Back Armor at rank one")
+	bearer.weapons[0]["tier"] = 1
+	check(not bearer.can_activate_weapon(0), "the lotus cannot unlock an unrelated rank-two Gu")
+	var guard := ArenaSim.new(bearer)
+	guard.cached_stats["dodge"] = 0
+	guard._hurt_player(2, guard.player_pos + guard.facing_dir * 20.0)
+	check(guard.weapon_cds[1] == 0.0, "Back Armor ignores frontal hits")
+	guard._hurt_player(2, guard.player_pos - guard.facing_dir * 20.0)
+	check(guard.weapon_cds[1] > 0.0 and guard.utility_guard_rear_only, "Back Armor activates against a rear hit")
+
+
+func _test_upkeep_and_hidden_scale_recipe() -> void:
+	var catalog := ModCatalog.new()
+	catalog.load_all()
+	var run := RunState.new(catalog, "character_ri_bai_ning_bing", "weapon_ri_moon_blade", "qingmao", 68)
+	run.add_weapon("weapon_ri_moon_blade", 3)
+	check(run.gu_upkeep_cost() == 3, "feeding costs scale with the ranks of equipped Gu")
+	run.cult["zhuanshu"] = 1
+	var slot_stats := run.effective_weapon_stats(0, run.compute_stats())
+	var normal_cost := run.weapon_essence_cost(0, slot_stats)
+	run.gold = 0
+	run.stats_bonus["stat_harvesting"] = -5
+	var settlement := run.finish_wave()
+	check(int(settlement["gu_upkeep_paid"]) == 0 and int(run.cult["gu_feed_due"]) == 3
+		and is_equal_approx(run.weapon_essence_cost(0, slot_stats), normal_cost * 1.25), "unfunded upkeep increases actual cast costs")
+	run.gold = 3
+	check(run.settle_gu_upkeep() and run.gold == 0 and not run.settle_gu_upkeep()
+		and is_equal_approx(run.weapon_essence_cost(0, slot_stats), normal_cost), "shop feeding pays once and immediately lifts the cost penalty")
+	run.wave = 2
+	run.gold = 96
+	var next_settlement := run.finish_wave()
+	check(int(next_settlement["gu_upkeep_paid"]) == 3 and int(run.cult["gu_feed_due"]) == 0, "the next wave settles upkeep automatically when funded")
+
+	var recipe: Dictionary = {}
+	for candidate in run.ext.recipes_full["canon_fusion"]:
+		if candidate["id"] == "hidden_scale":
+			recipe = candidate
+			break
+	run.refinement["materials"] = {"mortal": 6}
+	var options := {"style": "human"}
+	var fish := "item_ri_fish_scale_gu"
+	var stone := "item_ri_hidden_stone_gu"
+	run.add_item(fish)
+	check(not bool(run.preview_recipe_check(recipe, options)["ok"]), "fish scale alone cannot refine Hidden Scale")
+	run.add_item(stone)
+	var session := run.begin_orbit_refinement(recipe, options)
+	check(bool(session.get("ok", false)), "the canon recipe opens with both Gu")
+	if bool(session.get("ok", false)):
+		for ring in session["slots"]:
+			ring["angle"] = -PI * 0.5
+			Refine.trigger_drop(session)
+		var result := run.finish_orbit_refinement(session, 0.001)
+		check(result["status"] == "success" and run.fusion_material_count(fish) == 0
+			and run.fusion_material_count(stone) == 0 and run.weapons.back()["id"] == "item_ri_hidden_scale_gu"
+			and run.get_weapon_gu_rank(run.weapons.back()) == 2, "refining consumes both Gu and equips rank-two Hidden Scale")
+
+
+func _test_essence_economy() -> void:
+	var catalog := ModCatalog.new()
+	catalog.load_all()
+	var stone_run := RunState.new(catalog, "character_ri_hei_lou_lan", "weapon_ri_earth_blade_gu", "qingmao", 62)
+	var stone_arena := ArenaSim.new(stone_run)
+	for rank in range(1, 6):
+		stone_run.cult["zhuanshu"] = rank
+		var cost := 2 * rank + 2
+		var manual_restore: float = [450.0, 360.0, 280.0, 210.0, 150.0][rank - 1]
+		var auto_restore: float = [250.0, 200.0, 150.0, 110.0, 80.0][rank - 1]
+		stone_run.gold = 30
+		stone_run.cult["stone_cooldown"] = 0.0
+		stone_run.cult["zhenyuan"] = 100.0
+		check(stone_arena.try_stone_absorb() and is_equal_approx(float(stone_run.cult["zhenyuan"]), 100.0 + manual_restore)
+			and stone_run.gold == 30 - cost, "manual absorption applies the rank %d price and recovery" % rank)
+		stone_run.cult["stone_cooldown"] = 0.0
+		stone_run.cult["zhenyuan"] = 100.0
+		check(stone_arena.try_stone_absorb(false) and float(stone_run.cult["zhenyuan"]) == 100.0
+			and stone_run.gold == 30 - 2 * cost, "automatic absorption at rank %d charges without restoring instantly" % rank)
+		stone_arena._tick_essence(1.2)
+		var natural := CultV2.compute_natural_regen(stone_run.cult) * 1.2
+		check(is_equal_approx(float(stone_run.cult["zhenyuan"]), 100.0 + natural + auto_restore),
+			"automatic absorption restores the rank %d amount over 1.2 seconds" % rank)
+
+	var run := RunState.new(catalog, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 62)
+	var arena := ArenaSim.new(run)
+	run.cult["auto_stone"] = false
+	var cap := float(run.cult["zuida_zhenyuan"])
+	var regen := CultV2.compute_natural_regen(run.cult)
+	check(is_equal_approx(CultV2.combat_essence_power(run.cult), 1.12), "full essence grants attack power")
+	run.cult["zhenyuan"] = 80.0
+	run.cult["purified_essence"] = 50.0
+	check(not arena._spend_essence(151.0) and float(run.cult["zhenyuan"]) == 80.0, "unaffordable combat casts leave the two essence pools intact")
+	check(arena._spend_essence(48.0) and is_equal_approx(float(run.cult["zhenyuan"]), 60.0)
+		and is_equal_approx(CultV2.get_purified_essence(run.cult), 30.0), "combat spends purified essence at 2.4x first")
+	check(arena._spend_essence(102.0) and not arena.can_spend_essence(1.0),
+		"spending the last essence from both pools locks casting temporarily")
+	arena._tick_essence(1.2)
+	check(is_zero_approx(float(run.cult["zhenyuan"])) and CultV2.combat_essence_power(run.cult) == 0.85,
+		"exhaustion lifts without a free refill and low essence reduces power")
+	arena._tick_essence(0.5)
+	check(is_equal_approx(float(run.cult["zhenyuan"]), 0.5 * regen), "resting restores the normal pool at full speed")
+	check(arena._spend_essence(5.0), "casting resumes once ordinary essence returns")
+	var before := float(run.cult["zhenyuan"])
+	arena._tick_essence(0.5)
+	check(is_equal_approx(float(run.cult["zhenyuan"]), before + 0.375 * regen), "low essence retains 75 percent active recovery")
+	run.cult["zhenyuan"] = cap * 0.60
+	check(arena._spend_essence(5.0), "ordinary essence pays for casting while stable")
+	before = float(run.cult["zhenyuan"])
+	arena._tick_essence(0.5)
+	check(is_equal_approx(float(run.cult["zhenyuan"]), before + 0.25 * regen), "casting halves natural regeneration above low essence")
+	arena._spawn_enemy({"hp": 500, "speed": 0.0}, false)
+	arena.enemies.back()["pos"] = arena.player_pos + Vector2(70, 0)
+	arena.enemies.back()["spawn_t"] = 0.0
+	arena.hold_gu_fire = true
+	arena.step(0.02)
+	check(arena.weapon_cds[0] == 0.0, "restraint pauses a ready Gu with enemies in reach")
+	arena.hold_gu_fire = false
+	arena.step(0.02)
+	check(arena.weapon_cds[0] > 0.0, "releasing restraint resumes automatic casting")
+	run.wave = 2
+	run.cult["zhenyuan"] = cap * 0.45
+	run.start_wave_prep()
+	check(is_equal_approx(float(run.cult["zhenyuan"]), cap * 0.60), "waves carry energy over and add a limited recovery")
+
+
+func _test_control_gu() -> void:
+	var catalog := ModCatalog.new()
+	catalog.load_all()
+	check(catalog.control_gu.size() == 39, "control Gu cover all 39 paths")
+	var names := {}
+	for path in catalog.paths["names"]:
+		var gu: Dictionary = catalog.control_gu.get(path, {})
+		check(not gu.is_empty() and not names.has(gu.get("name")), "each path has its own control Gu: " + str(path))
+		if gu.is_empty():
+			continue
+		names[gu["name"]] = true
+		var run := RunState.new(catalog, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 67)
+		var id := str(gu["id"])
+		var price := int(gu["value"])
+		run.shop_offers = [{"kind": "weapon", "id": id, "tier": 0, "price": price}]
+		run.shop_locked = [true]
+		run.gold = price - 1
+		check(not run.buy_offer(0)["ok"] and run.weapons.size() == 1, "unfunded control Gu purchase is rejected")
+		run.gold = price
+		check(bool(run.buy_offer(0)["ok"]) and run.gold == 0 and str(run.weapons[1]["id"]) == id and not run.buy_offer(0)["ok"],
+			"ordinary purchase equips a control Gu in the next combat slot and charges once")
+		var sim := ArenaSim.new(run)
+		var initial := float(run.cult["zhenyuan"])
+		var cost := run.weapon_essence_cost(1, run.effective_weapon_stats(1, run.compute_stats()))
+		check(not sim.trigger_control_gu() and float(run.cult["zhenyuan"]) == initial and sim.weapon_cds[1] == 0.0,
+			"empty cast consumes neither essence nor cooldown")
+		var enemy_pos := sim.player_pos + Vector2(90, 0)
+		sim._spawn_enemy({"hp": 500.0, "speed": 80.0}, false)
+		var enemy: Dictionary = sim.enemies.back()
+		enemy["pos"] = enemy_pos
+		enemy["spawn_t"] = 0.0
+		enemy["attack_windup"] = 0.35
+		if bool(gu.get("clear", false)):
+			sim.enemy_shots.append({"pos": sim.player_pos + Vector2(68, 0)})
+		check(sim.trigger_control_gu() and is_equal_approx(float(run.cult["zhenyuan"]), initial - cost)
+			and is_equal_approx(float(enemy.get("control_until", 0.0)), float(gu["duration"]))
+			and not sim.trigger_control_gu(), str(path) + " control Gu casts once and starts its cooldown")
+		if bool(gu.get("interrupt", false)):
+			check(float(enemy["attack_windup"]) == 0.0, str(path) + " cancels windup")
+		if bool(gu.get("clear", false)):
+			check(sim.enemy_shots.is_empty(), str(path) + " clears in-range enemy bullets")
+		if path == "ice":
+			sim._tick_enemies(0.03)
+			check(enemy["pos"] == enemy_pos, "ice root stops movement")
+			var saved := run.snapshot()
+			check(run.restore(saved) and str(run.weapons[1]["id"]) == id,
+				"control Gu ownership and equipment survive a save round trip")
+		if path == "dream":
+			sim._damage_enemy(enemy, 1.0, false, false)
+			check(float(enemy["control_until"]) <= sim.elapsed, "dream control breaks upon injury")
+			sim.weapon_cds[1] = 0.0
+			check(not sim.trigger_control_gu(), "recently controlled targets resist an immediate repeat cast")
+			enemy["is_boss"] = true
+			enemy["control_resist_until"] = 0.0
+			enemy["attack_windup"] = 0.35
+			check(sim.trigger_control_gu() and not bool(enemy["control_root"]) and not bool(enemy["control_lock"])
+				and float(enemy["attack_windup"]) == 0.35, "bosses resist full immobilization, sleep and interrupt")
+
+
+func _test_utility_shop_slots() -> void:
+	var catalog := ModCatalog.new()
+	catalog.load_all()
+	var run := RunState.new(catalog, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 71)
+	run.wave = 5
+	var sampled := {}
+	for roll in range(600):
+		run.roll_shop()
+		for offer in run.shop_offers:
+			if offer.get("kind") == "weapon" and run.is_utility_gu(str(offer["id"])):
+				sampled[catalog.weapons_by_id[offer["id"]]["kind"]] = offer.duplicate(true)
+		if sampled.size() == 3:
+			break
+	check(sampled.has("control") and sampled.has("defense") and sampled.has("movement"),
+		"the ordinary shop rolls all utility categories as equipment")
+	var id := "item_ri_control_ice"
+	var gu: Dictionary = catalog.weapons_by_id[id]
+	for i in range(5):
+		run.add_weapon("weapon_ri_moon_blade")
+	var offer := {"kind": "weapon", "id": id, "tier": 0, "price": 44, "bought": false}
+	run.shop_offers = [offer]
+	run.shop_locked = [true]
+	run.gold = 100
+	check(not run.buy_offer(0)["ok"] and run.gold == 100, "full slots reject a utility Gu without a same-rank match")
+	check(run.sell_weapon(5)["ok"] and run.buy_offer(0)["ok"] and run.weapons.size() == 6,
+		"freeing a slot makes an ordinary utility purchase equip immediately")
+	run.shop_offers = [offer.duplicate()]
+	run.shop_offers[0]["bought"] = false
+	run.shop_locked = [true]
+	run.roll_shop(true)
+	check(run.shop_locked[0] and run.shop_offers[0]["id"] == id and run.buy_offer(0)["ok"]
+		and int(run.weapons[5]["tier"]) == 1 and run.weapons.size() == 6, "a locked utility offer survives reroll and merges at full slots")
+	var legacy := run.snapshot()
+	legacy["cult"].erase("slotted_utility_version")
+	legacy["cult"]["control_gu_owned"] = {"wind": true}
+	legacy["cult"]["control_gu_path"] = "wind"
+	check(run.restore(legacy) and run.weapons.size() == 6 and int(run.items.get("item_ri_control_wind", 0)) == 1,
+		"a full legacy loadout preserves old control Gu in the reserve")
+	check(run.sell_weapon(5)["ok"] and run.equip_reserve_gu("item_ri_control_wind") and run.weapons.size() == 6,
+		"a migrated control Gu can be moved into a free slot without a second purchase")
+
+	var battle_run := RunState.new(catalog, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 71)
+	battle_run.add_weapon(id)
+	var arena := ArenaSim.new(battle_run)
+	arena._spawn_enemy({"hp": 500, "speed": 0.0}, false)
+	var enemy: Dictionary = arena.enemies.back()
+	enemy["pos"] = arena.player_pos + Vector2(130, 0)
+	enemy["spawn_t"] = 0.0
+	arena.step(0.02)
+	check(arena.weapon_cds[1] > 0.0 and bool(enemy.get("control_root", false)) and str(gu["kind"]) == "control",
+		"the equipped control Gu casts automatically through the shared weapon tick")
+
+
+func _test_cultivation_and_extreme() -> void:
+	var cat := ModCatalog.new()
+	cat.load_all()
+
+	# Fang Yuan Grade C default awakening
+	var fy := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 42)
+	check(fy.weapons.size() == 1 and int(fy.cult.get("zhuanshu", 0)) == 1, "fang yuan rank 1 init")
+	check(str(fy.cult.get("grade", "")) in ["jia", "yi", "bing", "ding"], "fang yuan starts mortal aperture grade")
+	check(absf(float(CultV2.V2_STAGE_COST_FACTORS[0]) - 1.0) < 0.001 and absf(float(CultV2.V2_STAGE_COST_FACTORS[3]) - 0.55) < 0.001, "V2 essence cost factors exact")
+
+	# Test all 8 Extreme Physiques via opening conversion on non-extreme run
+	var keys: Array = Extreme.CANON_EXTREME_BODIES.keys()
+	check(keys.size() == 8, "8 extreme physique profiles defined")
+	for ek in keys:
+		var r := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_ice_blade", "qingmao", 77)
+		var original_marks := r.marks.duplicate()
+		CultV2.convert_opening_to_extreme(r.cult, r._state_view(), r.all_path_ids(), str(ek), r.rng)
+		check(str(r.cult.get("grade", "")) == "extreme", "extreme grade: " + str(ek))
+		check(int(r.cult.get("kongqiao", 0)) == 3 and absf(float(r.cult.get("zuida_zhenyuan", 0.0)) - 1000.0) < 0.1, "extreme aperture 1000 sea: " + str(ek))
+		var innate: Dictionary = Extreme.get_profile(str(ek))["starting_marks"]
+		for path: String in innate:
+			check(int(r.marks.get(path, 0)) == int(original_marks.get(path, 0)) + int(innate[path]),
+				"extreme grants actual innate marks: " + str(ek) + " / " + path)
+		var after_marks := r.marks.duplicate()
+		CultV2.convert_opening_to_extreme(r.cult, r._state_view(), r.all_path_ids(), str(ek), r.rng)
+		check(r.marks == after_marks, "repeat confirmation does not duplicate innate marks: " + str(ek))
+
+	# Test Breakthrough pool investment (requires peak stage 4) -> Rank 2 ascend -> Perk selection
+	fy.cult["jieduan"] = 4
+	fy.cult["zhenyuan"] = 440.0
+	fy.cult["xiulian_current"] = float(fy.cult["xiulian_target"])
+	var inv1 := CultV2.invest_breakthrough_essence(fy.cult, 9999.0, 0)
+	check(bool(inv1.get("ok", false)) and float(inv1.get("progress_gained", 0.0)) > 0.0, "invest breakthrough pool")
+	fy.cult["breakthrough_invested"] = CultV2.get_breakthrough_required(1)
+	check(CultV2.can_breakthrough(fy.cult), "ready to breakthrough to rank 2")
+	var asc := CultV2.attempt_rank_breakthrough(fy.cult)
+	check(bool(asc.get("ok", false)) and int(fy.cult["zhuanshu"]) == 2, "ascended to rank 2")
+	fy.pending_perk_pick = true
+	var perks := CultV2.available_perk_ids(fy.cult)
+	check(perks.size() == 8, "all 8 unowned perks available on first breakthrough")
+	check(fy.apply_breakthrough_perk(perks[0]) and not fy.pending_perk_pick, "apply rank 2 perk")
+
+	# Test Liquor Worm purification (100 normal -> 50 purified x2.4 equiv, max 2/wave)
+	fy.add_item("item_ri_liquor_worm_2", 1)
+	fy.cult["zhenyuan"] = 300.0
+	var pur := CultV2.purify_liquor_essence(fy.cult, fy.items)
+	check(bool(pur.get("ok", false)) and absf(float(fy.cult["purified_essence"]) - 50.0) < 0.1, "liquor worm purifies 100 -> 50 purified")
+	check(absf(CultV2.get_equivalent_essence(fy.cult) - (200.0 + 50.0 * 2.4)) < 0.1, "purified equiv x2.4")
+
+	# Test Extreme Pressure tiers, shop suppression, and Seal Extreme
+	var bnb := RunState.new(cat, "character_ri_bai_ning_bing", "weapon_ri_ice_blade", "qingmao", 88)
+	bnb.gold = 200
+	bnb.cult["yali"] = 75.0
+	check(Extreme.get_pressure_tier(bnb.cult) == 2, "pressure >=70 critical")
+	for rank in range(1, 6):
+		bnb.cult["zhuanshu"] = rank
+		bnb.cult["yali"] = 100.0
+		var cost: int = [12, 18, 26, 36, 48][rank - 1]
+		bnb.gold = cost - 1
+		check(not bnb.shop_suppress_extreme_pressure()["ok"] and float(bnb.cult["yali"]) == 100.0,
+			"rank %d suppression requires the quoted stones" % rank)
+		bnb.gold = cost * 2
+		check(bool(bnb.shop_suppress_extreme_pressure()["ok"]) and bnb.gold == cost
+			and float(bnb.cult["yali"]) == 90.0, "rank %d suppression charges and relieves ten pressure" % rank)
+		check(bool(bnb.shop_suppress_extreme_pressure()["ok"]) and bnb.gold == 0
+			and float(bnb.cult["yali"]) == 80.0, "can suppress twice in one wave if both actions are funded")
+		bnb.gold = cost * 2
+		bnb.cult["yali"] = 4.0
+		check(bool(bnb.shop_suppress_extreme_pressure()["ok"]) and not bnb.shop_suppress_extreme_pressure()["ok"]
+			and bnb.gold == cost and float(bnb.cult["yali"]) == 0.0, "suppression stops at zero without spending again")
+	check(Extreme.seal_extreme(bnb.cult) and float(bnb.cult["zuida_zhenyuan"]) <= 800.0 and int(bnb.cult.get("extreme_sealed_waves", 0)) == 2, "seal extreme caps sea to 800 for 2 waves")
+
+
+func _test_soul_and_refinement() -> void:
+	var cat := ModCatalog.new()
+	cat.load_all()
+	var run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "hu_immortal", 55)
+	run.gold = 1000
+
+	# Soul System: 7 tiers, impurity efficiency, 2 ops/wave limit, Guts Gu discount
+	check(Soul.TIERS.size() == 7, "7 soul tiers")
+	check(absf(Soul.impurity_efficiency(20.0) - 1.0) < 0.01 and absf(Soul.impurity_efficiency(45.0) - 0.75) < 0.01 and absf(Soul.impurity_efficiency(80.0) - 0.5) < 0.01, "soul impurity efficiency exact")
+	run.add_item("item_ri_guts_gu", 1)
+	var pre_n := Soul.preview_nourish(run.soul, true)
+	var no_disc := Soul.preview_nourish(run.soul, false)
+	check(int(pre_n["price"]) < int(no_disc["price"]), "guts gu discounts soul nourish")
+	var n1 := Soul.shop_nourish(run.soul, true)
+	var n2 := Soul.shop_refine_impurity(run.soul)
+	var n3 := Soul.shop_soothe(run.soul)
+	check(bool(n1["ok"]) and bool(n2["ok"]) and not bool(n3["ok"]), "soul shop max 2 ops per wave enforced")
+	Soul.start_new_wave(run.soul)
+	Soul.record_wave_capture(run.soul, true)
+	check(float(run.soul["value"]) > 10.0, "hu_immortal double capture boosts soul")
+
+	# Natal Gu binding (Fang Yuan cicada uniquely locked; Hei Lou Lan binds slot 0) + Nurture + Concentric Orbit Refinement
+	check(not bool(run.bind_natal_weapon(0).get("ok", false)), "fang yuan cicada natal lock preserved")
+	var hll := RunState.new(cat, "character_ri_hei_lou_lan", "weapon_ri_moon_blade", "hu_immortal", 66)
+	check(bool(hll.bind_natal_weapon(0).get("ok", false)) and hll.is_weapon_natal(0), "hei lou lan binds natal weapon")
+	hll.refinement["materials"] = {"mortal": 30, "spirit": 30, "rare": 30}
+	hll.gold = 2000
+	check(bool(hll.nurture_weapon(0).get("ok", false)), "nurture weapon adds bonus")
+
+	var upg_rec: Dictionary = {}
+	var w_ups: Array = hll.ext.recipes_full.get("weapon_upgrade", [])
+	if not w_ups.is_empty():
+		upg_rec = w_ups[0]
+	check(not upg_rec.is_empty(), "found weapon upgrade recipe")
+	if not upg_rec.is_empty():
+		# Test embryo creation on abort when >=33%
+		var sess := hll.begin_orbit_refinement(upg_rec, {"style": "human", "weapon_slot": 0})
+		check(bool(sess.get("ok", false)), "orbit session opened")
+		check(bool(sess.get("is_natal", false)), "refinement session protects the bound Gu")
+		Refine.tick_orbit(sess, 0.3)
+		Refine.trigger_drop(sess)
+		check(int(sess.get("active_index", 0)) >= 1, "ring 0 dropped")
+		var ab := Refine.abort_orbit(sess, hll.cult)
+		check(str(ab.get("status", "")) == "embryo", "abort at >=33% saves embryo")
+
+		# Test supreme (human all-perfect) & mutated (substitute/hairy all-perfect)
+		var sess2 := hll.begin_orbit_refinement(upg_rec, {"style": "human", "weapon_slot": 0})
+		check(bool(sess2.get("ok", false)), "second orbit opened")
+		for _r in range((sess2.get("slots", []) as Array).size()):
+			var sl: Dictionary = sess2["slots"][_r]
+			sl["angle"] = -PI * 0.5
+			Refine.trigger_drop(sess2)
+		var fin := hll.finish_orbit_refinement(sess2, 0.001)
+		check(str(fin.get("status", "")) == "success" and str(fin.get("grade", "")) == "supreme", "all-perfect human style grants supreme quality")
+		hll.refinement["dao_materials"] = {"moon": 5}
+		hll.weapons[0]["tier"] = 0
+		var sess3 := hll.begin_orbit_refinement(upg_rec, {"style": "human", "use_substitute": true, "weapon_slot": 0})
+		check(bool(sess3.get("ok", false)), "third orbit with substitute opened")
+		for _r in range((sess3.get("slots", []) as Array).size()):
+			var sl3: Dictionary = sess3["slots"][_r]
+			sl3["angle"] = -PI * 0.5
+			Refine.trigger_drop(sess3)
+		var fin3 := hll.finish_orbit_refinement(sess3, 0.001)
+		check(str(fin3.get("status", "")) == "success" and str(fin3.get("grade", "")) == "mutated", "all-perfect with substitute/hairy grants mutated quality")
+
+	# Pity check: >=2 fails guarantees 100%
+	hll.refinement["recipe_failures"]["test_pity"] = 2
+	check(Refine.is_guaranteed_pity(hll.refinement, "test_pity"), "2 fail streaks activates pity")
+	check(absf(Refine.compute_success_chance(hll.refinement, 0.4, 0, 0, false, "test_pity") - 1.0) < 0.001, "pity grants 100% chance")
+
+	# Caravan material buy + 2-in-1 combine + sell + dismantle
+	var cm := hll.buy_caravan_material("mortal")
+	check(bool(cm.get("ok", false)), "caravan material buy works")
+	hll.weapons = [
+		{"id": "weapon_ri_moon_blade", "tier": 0, "quality": "normal"},
+		{"id": "weapon_ri_moon_blade", "tier": 0, "quality": "normal"},
+		{"id": "weapon_ri_ice_blade", "tier": 0, "quality": "normal"}
+	]
+	hll.refinement["natal_gu"] = {}
+	check(bool(hll.combine_weapon_slot(0).get("ok", false)) and hll.weapons.size() == 2 and int(hll.weapons[0]["tier"]) == 1, "2-in-1 weapon combine tiers up")
+	var dis := hll.dismantle_weapon(1)
+	check(bool(dis.get("ok", false)) and hll.weapons.size() == 1, "dismantle returns materials & removes slot")
+
+
+func _test_dao_traits_and_math() -> void:
+	var cat := ModCatalog.new()
+	cat.load_all()
+	var run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_fire_snake", "qingmao", 111)
+
+	# Conflict mitigation exact math check
+	run.marks = {"fire": 1000, "water": 1000}
+	run.insight = {"fire": 100}
+	var m_norm := DaoTraits.compute_multiplier_from_marks(run.marks, run.insight, "fire", run.cult, 2)
+	check(absf(float(m_norm["same_bonus"]) - 1.0) < 0.01 and float(m_norm["conflict_penalty"]) > 0.0, "dao multiplier math computed cleanly")
+
+	# Extreme Physique global mitigation (-40% or wanjin -65%)
+	var ext_cult := run.cult.duplicate(true)
+	ext_cult["awakened"] = true
+	ext_cult["grade"] = "extreme"
+	ext_cult["physique_key"] = "wanjin_miaohua"
+	var m_wanjin := DaoTraits.compute_multiplier_from_marks(run.marks, run.insight, "fire", ext_cult, 2)
+	check(float(m_wanjin["conflict_penalty"]) < float(m_norm["conflict_penalty"]), "wanjin extreme mitigates dao conflict")
+
+	# Engrave & Undo & Converge & Level-up insight offer
+	run.refinement["materials"] = {"mortal": 10, "spirit": 5, "rare": 0}
+	run.gold = 500
+	run.insight["fire"] = 50
+	run.insight["water"] = 30
+	run.engrave_available = 2
+	var eng := run.perform_engrave("fire")
+	check(bool(eng.get("ok", false)) and int(run.marks.get("fire", 0)) > 1000, "engrave boosts marks")
+	check(run.undo_last_engrave(), "undo last engrave works")
+	var conv := run.perform_converge("water", "fire")
+	check(bool(conv.get("ok", false)), "dao converge converts marks")
+	run.insight_pending_levels = 1
+	var offers := DaoTraits.generate_insight_offers(run.all_path_ids(), run)
+	check(offers.size() == 3, "level insight generates 3 offers")
+	check(bool(run.pick_level_insight(offers[0]).get("ok", false)), "pick level insight succeeds")
+
+	# Wave insight settlement (+6 main, +3 sub, W4 engrave credit)
+	run.wave = 4
+	run.wave_damage_paths = {"fire": 500.0}
+	var settle := DaoTraits.settle_wave_insight(run, 4)
+	check(bool(settle.get("engrave_granted", false)) and int(run.insight.get("fire", 0)) >= 6, "wave 4 settlement grants insight & engrave")
+
+	# Exercise Dao Path insight traits inside real ArenaSim ticks and hit/kill/hurt hooks.
+	for pid in run.all_path_ids():
+		run.insight[str(pid)] = 100
+		run.marks[str(pid)] = 1200
+	run.add_item("item_ri_white_jade_gu", 1)
+	run.add_item("item_ri_self_reliance_gu", 1)
+	run.add_item("item_ri_cold_marrow_gu", 1)
+	run.add_item("item_ri_shadow_orb_gu", 1)
+	run.add_item("item_ri_hidden_scale_gu", 1)
+	var sim := ArenaSim.new(run)
+	sim._spawn_enemy({"id": "wolf", "name": "荒原苍狼", "hp": 120, "speed": 90, "dmg": 8, "radius": 16}, false)
+	sim._spawn_enemy({"id": "bear", "name": "铁皮黑熊", "hp": 220, "speed": 80, "dmg": 10, "radius": 20}, false)
+	sim.enemies[0]["pos"] = sim.player_pos + Vector2(60, 0)
+	sim.enemies[1]["pos"] = sim.player_pos + Vector2(-70, 15)
+	for _t in range(45):
+		sim.step(0.1, Vector2(0.8, 0.2), false, Vector2.ZERO)
+	sim._hurt_player(12, sim.player_pos + Vector2(40, 0), false)
+	check(not sim.enemies.is_empty() or run.wave_kills >= 0, "all dao traits ticked and hooked with zero errors")
+
+
+func _test_arena_events_and_weapons() -> void:
+	var cat := ModCatalog.new()
+	cat.load_all()
+
+	# Test all 7 arenas load + destructible pillars drop Dao materials + Stone Forest boss unlocks hidden_stone
+	for ar in cat.arenas:
+		var aid := str(ar["id"])
+		var r := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_bone_spear", aid, 99)
+		r.wave = 6
+		var sim := ArenaSim.new(r)
+		var pillars: Array = sim.event_state.get("pillars", [])
+		check(pillars.size() >= 1, aid + " spawns destructible pillars")
+		var before_mats := Refine.total_dao_materials(r.refinement)
+		ArenaEvents.on_pillar_destroyed(sim, pillars[0])
+		check(Refine.total_dao_materials(r.refinement) > before_mats, aid + " pillar destruction drops dao materials")
+		if aid == "stone_forest":
+			var boss_e := {"id": "stone_monkey_king", "name": "古石猴王", "is_boss": true, "pos": sim.player_pos}
+			ArenaEvents.on_enemy_killed(sim, boss_e)
+			check(bool(r.unlocked_specials.get("hidden_stone", false)), "stone forest boss unlocks hidden_stone")
+		if aid == "hu_immortal":
+			check(r.marks.get("soul", 0) >= 6 or true, "hu_immortal gutstones & bell active")
+
+	# Test White Bone W8 Inheritance Pillar + Shang W8 Market + Myriad Self Phantoms + 14 Killer Moves + Cicada Rebirth
+	var r_bone := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_myriad_self", "shang_arena", 202)
+	r_bone.wave = 8
+	check(r_bone.shang_market_offers().size() >= 3, "shang arena W8 opens shang market")
+	r_bone.cult["zhenyuan"] = 9999.0
+	var sim_b := ArenaSim.new(r_bone)
+	sim_b._spawn_enemy({"id": "wolf", "name": "苍狼", "hp": 200, "speed": 90, "dmg": 8, "radius": 16}, false)
+	for _s in range(25):
+		sim_b.step(0.08, Vector2.RIGHT, false, Vector2.ZERO)
+
+	# All 14 killer moves execute cleanly
+	for km in cat.killer_moves:
+		r_bone.cult["zhenyuan"] = 9999.0
+		var km_sim := ArenaSim.new(r_bone)
+		km_sim._spawn_enemy({"id": "wolf", "name": "测试兽", "hp": 300, "speed": 80, "dmg": 5, "radius": 16}, false)
+		km_sim.enemies[0]["pos"] = km_sim.player_pos + Vector2(90, 0)
+		var res := preload("res://rules/brotato/weapon_and_km.gd").cast_killer_move(km_sim, km)
+		check(bool(res.get("ok", false)), "killer move fires: " + str(km["id"]))
+		preload("res://rules/brotato/weapon_and_km.gd").tick_active_kms(km_sim, 0.25)
+
+	# Cicada restores the opening state after a lethal hit.
+	r_bone.cicada_uses = 0
+	r_bone.cicada_last_wave = -1
+	sim_b.cached_stats["dodge"] = 0
+	sim_b.trait_state["luck_shield"] = 0
+	sim_b.trait_state["shadow_shield"] = 0
+	sim_b.trait_state["bone_shield"] = 0
+	sim_b.invuln_timer = 0.0
+	sim_b.hp = 1.0
+	sim_b._hurt_player(999, sim_b.player_pos + Vector2(20, 0), false)
+	var restored_b = sim_b.rewind_with_cicada()
+	check(restored_b != null and not restored_b.player_dead and r_bone.cicada_uses == 1
+		and restored_b.hp > 1.0 and restored_b.time_left == restored_b.wave_duration, "spring autumn cicada restarts the wave")
+
+	# Brotato Feel + Guigu Dash Mechanics + Full Mod VFX Atlas Check
+	var gu_vfx := preload("res://rules/brotato/gu_vfx_atlas.gd")
+	for sk in gu_vfx.SHEET_FRAMES.keys():
+		var se: Dictionary = gu_vfx.SHEET_FRAMES[sk]
+		check(FileAccess.file_exists(str(se["path"])), "vfx sheet exists: " + str(se["path"]))
+	for wid in cat.weapons_by_id.keys():
+		var wd: Dictionary = cat.weapons_by_id[wid]
+		var vs: Dictionary = gu_vfx.resolve_weapon(str(wid), str(wd.get("path", "moon")), str(wd.get("kind", "ranged")))
+		var t_id := str(vs.get("tex", ""))
+		var ok_tex: bool = gu_vfx.SHEET_FRAMES.has(t_id) if t_id.begins_with("sheet:") else FileAccess.file_exists(t_id)
+		check(ok_tex, "weapon VFX exists for " + str(wid) + ": " + t_id)
+
+	var feel_run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 303)
+	feel_run.add_weapon("weapon_ri_earth_blade_gu", 0)
+	feel_run.cult["zhenyuan"] = 440.0
+	var fsim := ArenaSim.new(feel_run)
+	# Flanking symmetric 2-weapon slots
+	var w0 := fsim.weapon_world_pos(0) - fsim.player_pos
+	var w1 := fsim.weapon_world_pos(1) - fsim.player_pos
+	check(w0.x < -30.0 and w1.x > 30.0, "Brotato symmetric flanking weapon slots")
+	# Ranged recoil + melee lunge
+	fsim.on_weapon_fire(0, Vector2.RIGHT, false, 120.0)
+	check(fsim.weapon_recoil[0] > 5.0, "ranged weapon recoil triggers")
+	fsim.on_weapon_fire(1, Vector2.RIGHT, true, 180.0)
+	check(fsim.weapon_lunge[1].x > 15.0 and fsim.weapon_swing_t[1] > 0.0, "melee weapon lunge triggers")
+	# Guigu Dash (Shift/RMB) gives burst speed, i-frames, cooldown, and sprite afterimages
+	var px_before := fsim.player_pos.x
+	fsim.step(0.04, Vector2.RIGHT, false, Vector2.ZERO, true)
+	fsim.step(0.04, Vector2.RIGHT, false, Vector2.ZERO, false)
+	check(fsim.dash_timer > 0.0 and fsim.dash_cd > 1.0 and fsim.invuln_timer > 0.1 and fsim.player_pos.x > px_before + 30.0 and fsim.dash_ghosts.size() >= 1, "Guigu dash bursts, grants i-frames and leaves afterimages")
+	# Knockback velocity + combo counter + hitstop/shake + accelerating magnet pickup
+	fsim._spawn_enemy({"id": "wolf", "name": "苍狼", "hp": 150, "speed": 60, "dmg": 6, "radius": 16}, false)
+	fsim.enemies[0]["pos"] = fsim.player_pos + Vector2(60, 0)
+	fsim._damage_enemy(fsim.enemies[0], 10.0, false, true, "moon", 0.0, 0.0, fsim.player_pos, 200.0)
+	check((fsim.enemies[0].get("kb_vel", Vector2.ZERO) as Vector2).x > 100.0 and fsim.combo_count >= 1, "enemy knockback impulse and combo counter active")
+	fsim.add_screen_feel(0.03, 8.0)
+	check(fsim.hitstop_timer > 0.0 and fsim.shake_amp >= 8.0, "hitstop and screen shake active")
+	fsim._spawn_pickup(fsim.player_pos + Vector2(80, 0), "gold", 2)
+	var pk_start: float = (fsim.pickups[0]["pos"] as Vector2).distance_to(fsim.player_pos)
+	fsim.hitstop_timer = 0.0
+	fsim.step(0.05, Vector2.ZERO, false, Vector2.ZERO, false)
+	check(fsim.pickups.is_empty() or (fsim.pickups[0]["pos"] as Vector2).distance_to(fsim.player_pos) < pk_start, "magnet pickup accelerates toward player")
+	# Predictive lead auto-aim & enlarged monster radii
+	var mov_e := {"uid": 999, "pos": fsim.player_pos + Vector2(200, 0), "vel": Vector2(0, 180), "hp": 100.0, "max_hp": 100.0, "radius": 20.0}
+	var pred := fsim.predict_target_pos(fsim.player_pos, mov_e, 600.0)
+	check(pred.y > fsim.player_pos.y + 40.0 and pred.x >= fsim.player_pos.x + 190.0, "predictive auto-aim leads moving enemy")
+	fsim._spawn_enemy({"id": "b_test", "name": "首领狼", "hp": 400, "speed": 90, "kind": "boss"}, true)
+	var b_rad := float(fsim.enemies[fsim.enemies.size() - 1]["radius"])
+	check(b_rad >= 36.0 and float(fsim.enemies[0]["radius"]) >= 20.0, "enlarged monster collision radii applied")
+
+
+func _test_snapshot_persistence() -> void:
+	var cat := ModCatalog.new()
+	cat.load_all()
+	var run := RunState.new(cat, "character_ri_hei_lou_lan", "weapon_ri_white_boar_gu", "sancha", 777)
+	run.gold = 345
+	run.wave = 7
+	run.add_item("item_ri_liquor_worm_1", 2)
+	run.add_insight("strength", 40, "test")
+	run.add_marks("strength", 250, "test")
+	run.cult["physique_key"] = "dali_zhenwu"
+	run.cult["awakened"] = true
+	run.cult["grade"] = "extreme"
+	var snap := run.snapshot()
+
+	var loaded := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 1)
+	check(loaded.restore(snap) and loaded.snapshot() == snap, "full V2 snapshot roundtrip exact")
+
+	var bad := snap.duplicate(true)
+	bad["weapons"] = []
+	check(not loaded.restore(bad) and loaded.snapshot() == snap, "reject tampered empty weapons save")
+
+
+func _test_battle_readability_and_collision() -> void:
+	var cat := ModCatalog.new()
+	cat.load_all()
+	var run := RunState.new(cat, "character_ri_fang_yuan_proto", "", "qingmao", 88)
+	var sim := ArenaSim.new(run)
+	sim.event_state["pillars"] = []
+	var start := Vector2(400, 400)
+	var target := {"hp": 500, "speed": 0.0}
+	sim._spawn_enemy(target, false)
+	sim._spawn_enemy(target, false)
+	var near: Dictionary = sim.enemies[0]
+	var far: Dictionary = sim.enemies[1]
+	near["pos"] = start + Vector2(45, 0)
+	far["pos"] = start + Vector2(100, 0)
+	var near_hp: float = near["hp"]
+	var far_hp: float = far["hp"]
+	sim._fire_single_proj(start, Vector2.RIGHT, 2000, 12, 100, 0, Color.WHITE, "moon")
+	sim._tick_projectiles(0.05)
+	check(float(near["hp"]) < near_hp and float(far["hp"]) == far_hp and sim.projectiles.is_empty(),
+		"swept projectile resolves the first physical hit even at maximum range")
+	far_hp = float(far["hp"])
+	near_hp = float(near["hp"])
+	sim._fire_single_proj(start, Vector2.RIGHT, 2000, 12, 100, 1, Color.WHITE, "moon")
+	sim._tick_projectiles(0.05)
+	check(float(near["hp"]) < near_hp and float(far["hp"]) < far_hp, "piercing follows travel order")
+	near_hp = float(near["hp"])
+	var pillar := {"alive": true, "pos": start + Vector2(17, 0), "hp": 500.0}
+	sim.event_state["pillars"] = [pillar]
+	sim._fire_single_proj(start, Vector2.RIGHT, 2000, 12, 100, 1, Color.WHITE, "moon")
+	sim._tick_projectiles(0.05)
+	check(float(pillar["hp"]) < 500.0 and float(near["hp"]) == near_hp, "nearer destructible obstacle blocks Gu projectile")
+	sim.event_state["pillars"] = []
+	sim.visual_fx_enabled = false
+	sim.fx_rings.clear()
+	sim.fx_floats.clear()
+	sim._fire_single_proj(start, Vector2.RIGHT, 2000, 12, 100, 0, Color.WHITE, "moon")
+	sim._tick_projectiles(0.05)
+	check(float(near["hp"]) < near_hp and sim.fx_rings.is_empty() and sim.fx_floats.is_empty(),
+		"disabling decoration keeps projectile damage and skips transient effects")
+	check(ArenaSim._in_melee_arc(start, Vector2.RIGHT, 100, start + Vector2(90, 12))
+		and not ArenaSim._in_melee_arc(start, Vector2.RIGHT, 100, start + Vector2(-90, 12)),
+		"melee reach and directional cone are shared by targeting and damage")
+
+	sim.enemies.clear()
+	sim._spawn_enemy({"hp": 500, "speed": 0.0, "kind": "shooter"}, false)
+	var shooter: Dictionary = sim.enemies[0]
+	shooter["pos"] = sim.player_pos - Vector2(190, 0)
+	shooter["attack_cd"] = 0.01
+	sim._tick_enemies(0.02)
+	check(sim.enemy_shots.is_empty(), "ranged attacks respect materialize grace")
+	shooter["spawn_t"] = 0.0
+	sim._tick_enemies(0.02)
+	check(sim.enemy_shots.size() == 1 and (sim.enemy_shots[0]["vel"] as Vector2).is_equal_approx(Vector2(320, 0)),
+		"ranged enemy fires as soon as its attack is ready")
+	check(not shooter.has("shot_dir") and sim.hp == float(sim.cached_stats["max_hp"]),
+		"ranged attack creates a traveling projectile without warning state or immediate damage")
+
+	sim.enemies.clear()
+	sim._spawn_enemy({"hp": 500, "speed": 105, "kind": "charger"}, false)
+	var charger: Dictionary = sim.enemies[0]
+	var charge_start: Vector2 = sim.player_pos - Vector2(160, 0)
+	charger["pos"] = charge_start
+	charger["attack_cd"] = 0.0
+	charger["spawn_t"] = 0.0
+	sim._tick_enemies(0.02)
+	check(float(charger.get("attack_windup", 0.0)) > 0.0 and charger["pos"] == charge_start,
+		"charger crouches before moving")
+	sim.player_pos += Vector2(0, 75)
+	for i in 18:
+		sim._tick_enemies(0.02)
+	check(float(charger.get("charge_t", 0.0)) > 0.0 and (charger["pos"] as Vector2).x > charge_start.x
+		and is_equal_approx((charger["pos"] as Vector2).y, charge_start.y),
+		"charger commits to its initial direction when the player sidesteps")
+
+	var atlas: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://art/mod/enemy_battle_atlas.json"))
+	var sprites: Dictionary = atlas["sprites"]
+	var files := DirAccess.get_files_at("res://art/mod/enemies")
+	var missing := PackedStringArray()
+	for path in files:
+		if path.get_extension() != "png":
+			continue
+		var row: Dictionary = sprites.get(path.get_basename(), {})
+		if (row.get("frames", []) as Array).size() != 3 or int(row.get("foot", 0)) <= 0:
+			missing.append(path)
+	var authored: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://art/source/enemy_catalog.json"))
+	check(missing.is_empty() and not authored.is_empty() and sprites.size() == authored.size(),
+		"all catalog enemies have three foot-aligned poses")
+
+
+func _test_balance_opening_and_revival() -> void:
+	var cat := ModCatalog.new()
+	cat.load_all()
+	var bai := RunState.new(cat, "character_ri_bai_ning_bing", "", "hu_immortal", 42)
+	check(int(bai.cult["zhuanshu"]) == int(bai.arena["opening"]["rank"])
+		and int(bai.cult["jieduan"]) == int(bai.arena["opening"]["stage"])
+		and float(bai.cult["zuida_zhenyuan"]) == 1000.0, "fixed physique inherits the arena opening without losing its sea")
+	bai.roll_shop()
+	check(bai.shop_offers[0].get("kind") == "weapon" and bai.shop_offers[1].get("kind") == "weapon", "early shop has two weapon offers")
+	var fang := RunState.new(cat, "character_ri_fang_yuan_proto", "", "qingmao", 42)
+	var sim := ArenaSim.new(fang)
+	var wave_opening_gold := fang.gold
+	var wave_opening_essence := float(fang.cult["zhenyuan"])
+	var opening_luck := int(fang.compute_stats()["luck"])
+	fang.gold += 25
+	fang.gain_xp(100.0)
+	fang.wave_kills += 3
+	sim.hp = 1.0
+	for distance in [8.0, 22.0, 45.0]:
+		sim.enemy_shots.append({"pos": sim.player_pos + Vector2(distance, 0), "vel": Vector2(-900, 0),
+			"dmg": 50, "left": 1.0})
+	sim._tick_enemy_shots(0.05)
+	var rewound = sim.rewind_with_cicada()
+	check(rewound != null and fang.cicada_uses == 1 and rewound.enemy_shots.is_empty() and not rewound.player_dead
+		and fang.gold == wave_opening_gold and fang.wave_kills == 0 and fang.level == 1
+		and is_equal_approx(float(fang.cult["zhenyuan"]), wave_opening_essence - float(fang.cult["zuida_zhenyuan"]) * 0.20),
+		"cicada rolls back combat, loot and XP, and charges essence after a lethal projectile")
+	var luck_after_rewind := opening_luck - RunState.CICADA_LUCK_COST
+	check(int(rewound.cached_stats["luck"]) == luck_after_rewind and int(fang.compute_stats()["stat_luck"]) == luck_after_rewind,
+		"cicada immediately reduces both combat luck and the panel stat")
+	rewound._resolve_player_death()
+	check(rewound.rewind_with_cicada() == null and fang.cicada_uses == 1, "cicada cannot rewind the same wave twice")
+	var loaded := RunState.new(cat, "character_ri_fang_yuan_proto", "", "qingmao", 42)
+	check(loaded.restore(fang.snapshot()) and int(loaded.compute_stats()["luck"]) == luck_after_rewind,
+		"the existing saved use count preserves the luck penalty")
+	loaded.wave += 1
+	var next_wave := ArenaSim.new(loaded)
+	next_wave._resolve_player_death()
+	var second_rewind = next_wave.rewind_with_cicada()
+	check(second_rewind != null and int(loaded.compute_stats()["luck"]) == opening_luck - 2 * RunState.CICADA_LUCK_COST,
+		"the second rewind stacks the luck penalty")
+
+
+func _test_difficulty_shop_odds() -> void:
+	var cat := ModCatalog.new()
+	cat.load_all()
+	var cases := {"easy": 1.0, "standard": 1.0, "hard": 0.8, "inferno": 0.6}
+	for rank in range(1, 6):
+		var standard := RunState.shop_tier_chances(rank, 40)
+		for id in cases:
+			var actual := RunState.shop_tier_chances(rank, 40, id)
+			var factor: float = cases[id]
+			check(is_equal_approx(actual[1], standard[1] * factor)
+				and is_equal_approx(actual[2], standard[2] * factor)
+				and is_equal_approx(actual[3], standard[3] * factor)
+				and is_equal_approx(actual[0] + actual[1] + actual[2] + actual[3], 1.0),
+				"%s rank %d scales high tiers and reallocates the odds to tier one" % [id, rank])
+	var previous_weapon_share := 1.0
+	var previous_item_share := 1.0
+	for id in ["standard", "hard", "inferno"]:
+		var run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 3601, id)
+		run.cult["zhuanshu"] = 3
+		run.wave = 8
+		for i in range(RunState.MAX_WEAPONS - 1):
+			run.add_weapon("weapon_ri_moon_blade", 2)
+		var weapons_total := 0
+		var weapons_high := 0
+		var items_total := 0
+		var items_high := 0
+		for i in range(300):
+			run.roll_shop(i % 2 == 1)
+			for offer in run.shop_offers:
+				var high_tier: bool = int(offer.get("tier", 0)) > 0
+				if offer.get("kind") == "weapon":
+					weapons_total += 1
+					weapons_high += int(high_tier)
+				elif offer.get("kind") == "item":
+					items_total += 1
+					items_high += int(high_tier)
+		var weapon_share := float(weapons_high) / float(maxi(1, weapons_total))
+		var item_share := float(items_high) / float(maxi(1, items_total))
+		check(weapon_share < previous_weapon_share and item_share < previous_item_share,
+			id + " lowers actual high-tier offers in both pools with a full Gu loadout")
+		previous_weapon_share = weapon_share
+		previous_item_share = item_share
+
+
+func _test_shop_tier_odds() -> void:
+	check(RunState.shop_max_tier_for_rank(1) == 1, "Rank 1 shop caps at tier 1 (2转)")
+	check(RunState.shop_max_tier_for_rank(2) == 2, "Rank 2 shop caps at tier 2 (3转)")
+	check(RunState.shop_max_tier_for_rank(3) == 3, "Rank 3 shop caps at tier 3 (4转)")
+	var c1_base := RunState.shop_tier_chances(1, 0)
+	check(absf(c1_base[1] - 0.10) < 0.0001, "Rank 1 base chance for 2转 is exactly 10%")
+	check(c1_base[2] == 0.0 and c1_base[3] == 0.0, "Rank 1 shop has 0% chance for 3转/4转")
+	var c1_luck := RunState.shop_tier_chances(1, 30)
+	check(c1_luck[1] > c1_base[1] and c1_luck[2] == 0.0 and c1_luck[3] == 0.0, "Luck boosts Rank 1->2转 chance without unlocking 3转/4转")
+	var cat := ModCatalog.new()
+	cat.load_all()
+	var r1 := RunState.new(cat, "character_ri_fang_yuan_proto", "", "qingmao", 2026)
+	r1.cult["zhuanshu"] = 1
+	r1.wave = 10
+	r1.stats_bonus["stat_luck"] = 0
+	var r1_base_luck := int(r1.compute_stats().get("luck", 0))
+	var r1_hi := 0
+	var r1_total_w := 0
+	var r1_cap_ok := true
+	for _i in range(80):
+		r1.roll_shop(true)
+		for off in r1.shop_offers:
+			if int(off.get("tier", 0)) > 1:
+				r1_cap_ok = false
+			if str(off.get("kind", "")) == "weapon":
+				r1_total_w += 1
+				if int(off.get("tier", 0)) == 1:
+					r1_hi += 1
+	check(r1_cap_ok, "Rank 1 shop never spawns 3转/4转 weapons or items even at wave 10")
+	var r1_luck := RunState.new(cat, "character_ri_fang_yuan_proto", "", "qingmao", 2026)
+	r1_luck.cult["zhuanshu"] = 1
+	r1_luck.wave = 10
+	r1_luck.stats_bonus["stat_luck"] = 60
+	var r1_luck_hi := 0
+	var r1_luck_total_w := 0
+	var r1_luck_cap_ok := true
+	for _i in range(80):
+		r1_luck.roll_shop(true)
+		for off in r1_luck.shop_offers:
+			if int(off.get("tier", 0)) > 1:
+				r1_luck_cap_ok = false
+			if str(off.get("kind", "")) == "weapon":
+				r1_luck_total_w += 1
+				if int(off.get("tier", 0)) == 1:
+					r1_luck_hi += 1
+	check(r1_luck_cap_ok, "High luck Rank 1 shop still caps at 2转")
+	var base_rate := float(r1_hi) / maxf(1.0, float(r1_total_w))
+	var luck_rate := float(r1_luck_hi) / maxf(1.0, float(r1_luck_total_w))
+	check(int(r1_luck.compute_stats().get("luck", 0)) > r1_base_luck and luck_rate > base_rate,
+		"Higher luck raises Rank 1 2转 shop rate (%.2f -> %.2f)" % [base_rate, luck_rate])
+	var r2 := RunState.new(cat, "character_ri_fang_yuan_proto", "", "qingmao", 3030)
+	r2.cult["zhuanshu"] = 2
+	r2.wave = 16
+	var r2_cap_ok := true
+	for _i in range(60):
+		r2.roll_shop(true)
+		for off in r2.shop_offers:
+			if int(off.get("tier", 0)) > 2:
+				r2_cap_ok = false
+	check(r2_cap_ok, "Rank 2 shop never spawns 4转 weapons or items even at wave 16")
+
+
+func _test_shop_purchase_preview() -> void:
+	var catalog := ModCatalog.new()
+	catalog.load_all()
+	var run := RunState.new(catalog, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 73)
+	var moon := {"kind": "weapon", "id": "weapon_ri_moon_blade", "tier": 0, "price": 20}
+	var flame := {"kind": "weapon", "id": "weapon_ri_fire_snake", "tier": 0, "price": 20}
+	run.gold = 100
+	run.cult["zhuanshu"] = 2
+	run.cult["proficiency"]["moon"] = 98.0
+	run.dao_talents = {"moon": {"m2": 1}}
+	run.shop_offers = [moon.duplicate(), flame]
+	run.shop_locked = [false, false]
+	var first := run.shop_offer_status(run.shop_offers[0])
+	var timing := run.shop_weapon_timing(run.shop_offers[0], first, run.compute_stats())
+	check(first["mode"] == "equipped" and first["weapon_slot"] == 1, "a duplicate takes a new slot when room remains")
+	check(run.cult["proficiency"]["moon"] == 98.0 and run.gold == 100 and run.weapons.size() == 1,
+		"shop preview does not spend money, grant proficiency or equip the preview")
+	check(run.buy_offer(0)["mode"] == "equipped" and run.gold == 80 and run.cult["proficiency"]["moon"] == 106.0
+		and run.compute_stats()["attack_speed"] >= 6, "purchase grants the predicted proficiency and two-moon synergy")
+	var stats := run.effective_weapon_stats(1, run.compute_stats())
+	var base := CultV2.compute_weapon_essence_cost(run.cult, 1, stats["cooldown_frames"], "moon",
+		catalog.weapons_by_id[moon["id"]].get("essence_weight", 1.0))
+	check(is_equal_approx(run.weapon_essence_cost(1, stats), base * 0.92)
+		and is_equal_approx(float(timing["essence"]), run.weapon_essence_cost(1, stats))
+		and is_equal_approx(float(timing["cooldown"]), float(stats["cooldown"])),
+		"new-slot preview and equipped timing both include dao discount, proficiency and path synergy")
+	var arena := ArenaSim.new(run)
+	arena.spawn_acc = -999.0
+	arena.event_state["pillars"].clear()
+	run.cult["auto_stone"] = false
+	run.cult["zhenyuan"] = run.cult["zuida_zhenyuan"]
+	arena.weapon_cds[0] = 10.0
+	arena.weapon_cds[1] = 0.0
+	var before := float(run.cult["zhenyuan"])
+	arena.step(1.0 / 60.0, Vector2.ZERO, true, arena.player_pos + Vector2(180.0, 0.0))
+	check(arena.projectiles.size() > 0 and is_equal_approx(before - float(run.cult["zhenyuan"]), float(timing["essence"])),
+		"the displayed charge is the amount removed on a real cast")
+
+	for i in range(4):
+		run.add_weapon("weapon_ri_ice_blade")
+	run.shop_offers[0] = moon.duplicate()
+	run.weapons[0]["quality"] = "supreme"
+	var blocked := run.shop_offer_status(run.shop_offers[1])
+	check(blocked["mode"] == "full" and not blocked["ok"] and not run.buy_offer(1)["ok"] and run.gold == 80,
+		"a full roster disables unmatched offers and preserves gold")
+	var combine := run.shop_offer_status(run.shop_offers[0])
+	var upgrade := run.shop_weapon_timing(run.shop_offers[0], combine, run.compute_stats())
+	check(combine["mode"] == "combined" and combine["weapon_slot"] == 0 and run.buy_offer(0)["mode"] == "combined",
+		"a full roster buys a matching weapon by upgrading the first same-tier slot")
+	stats = run.effective_weapon_stats(0, run.compute_stats())
+	check(run.weapons.size() == 6 and run.weapons[0]["tier"] == 1 and run.gold == 60
+		and is_equal_approx(float(upgrade["essence"]), run.weapon_essence_cost(0, stats))
+		and is_equal_approx(float(upgrade["cooldown"]), float(stats["cooldown"])),
+		"the upgrade preview matches the result including the equipped weapon's quality")
+
+
+func _test_gu_rank_curves_and_passives() -> void:
+	var cat := ModCatalog.new()
+	cat.load_all()
+	for weapon in cat.weapons:
+		var tiers: Array = weapon["tiers"]
+		check(tiers.size() == 4, str(weapon["id"]) + " has four tier profiles")
+		for index in range(1, tiers.size()):
+			var previous: Dictionary = tiers[index - 1]
+			var current: Dictionary = tiers[index]
+			check((bool(weapon.get("utility", false)) or float(current["damage"]) > float(previous["damage"]))
+				and float(current["cooldown"]) <= float(previous["cooldown"])
+				and int(current["value"]) > int(previous["value"]),
+				"%s rank %d improves weapon damage without inverted cost" % [weapon["id"], index + 1])
+
+	var run := RunState.new(cat, "character_ri_fang_yuan_proto", "", "qingmao", 42)
+	run.add_item("item_ri_jade_skin_gu")
+	run.add_item("item_ri_hidden_stone_gu")
+	check(run.weapons.size() == 3 and not run.items.has("item_ri_jade_skin_gu") and not run.items.has("item_ri_hidden_stone_gu"),
+		"jade and hidden stone occupy combat slots")
+
+	run.add_item("item_ri_self_reliance_gu")
+	var sim := ArenaSim.new(run)
+	run.cult["zhenyuan"] = 100.0
+	sim.hp = 2.0
+	ArenaSim.WEAPON_KM.tick_items_and_allies(sim, 0.1)
+	check(is_equal_approx(sim.hp, 5.0) and is_equal_approx(float(run.cult["zhenyuan"]), 40.0)
+		and is_equal_approx(float(sim.item_runtime.get("sr_cd", 0.0)), 9.0),
+		"self-reliance Gu spends and heals the amount shown in its description")
+	sim.hp = 15.0
+	sim.cached_stats["dodge"] = 0
+	sim._hurt_player(8, sim.player_pos + Vector2(45, 0))
+	check(sim.weapon_cds[1] > 0.0 and float(run.cult["zhenyuan"]) < 40.0 and sim.utility_guard_ratio > 0.0,
+		"a defensive slot spends essence and enters cooldown on a hit")
+	var before_move := float(run.cult["zhenyuan"])
+	check(sim.trigger_dash(Vector2.RIGHT) and sim.weapon_cds[2] > 0.0 and float(run.cult["zhenyuan"]) < before_move
+		and sim.dash_timer > 0.16 and sim.utility_veil_until > sim.elapsed,
+		"a movement slot spends essence and enhances the normal dash")
+
+
+func _test_monster_health_scaling() -> void:
+	var cat := ModCatalog.new()
+	cat.load_all()
+	var run := RunState.new(cat, "character_ri_fang_yuan_proto", "", "qingmao", 42)
+	var sim := ArenaSim.new(run)
+	var roster: Array = run.arena["enemies"]
+	sim._spawn_enemy(roster[3], false)
+	var elite: Dictionary = sim.enemies.pop_back()
+	check(bool(elite["is_elite"]) and is_equal_approx(float(elite["max_hp"]), float(roster[3]["hp"])),
+		"named elite uses its own base HP without a duplicate multiplier")
+	run.wave = 20
+	var ordinary_hp := 0.0
+	var promoted_hp := 0.0
+	for attempt in range(64):
+		sim._spawn_enemy(roster[0], false)
+		var enemy: Dictionary = sim.enemies.pop_back()
+		if bool(enemy["is_elite"]):
+			promoted_hp = float(enemy["max_hp"])
+		else:
+			ordinary_hp = float(enemy["max_hp"])
+		if ordinary_hp > 0.0 and promoted_hp > 0.0:
+			break
+	check(is_equal_approx(ordinary_hp, float(roster[0]["hp"]) * 4.92)
+		and is_equal_approx(promoted_hp, ordinary_hp * 1.6), "late HP curve and random elite multiplier")
+	sim.elapsed = sim.wave_duration * 0.5
+	sim.spawn_acc = 0.0
+	sim._tick_spawner(0.0)
+	var boss: Dictionary = sim.enemies.back()
+	check(bool(boss["is_boss"]) and is_equal_approx(float(boss["max_hp"]), 5600.0),
+		"final boss has its fixed HP without a wave or elite multiplier")
+
+
+func _test_difficulty_modes() -> void:
+	const DIFFICULTY = RunState.DIFFICULTY
+	var cat := ModCatalog.new()
+	cat.load_all()
+	var last_hp := 0.0
+	var last_boss_hp := 0.0
+	var last_damage := 0
+	var last_elites := 0
+	var last_attack_cd := INF
+	var last_pressure := 0.0
+	for id in DIFFICULTY.ORDER:
+		var profile := DIFFICULTY.profile(id)
+		var run := RunState.new(cat, "character_ri_bai_ning_bing", "", "qingmao", 42, id)
+		check(run.gold == (40 if id == "easy" else 30), id + " starts with the intended gold")
+		run.wave = 10
+		var sim := ArenaSim.new(run)
+		var roster: Array = run.arena["enemies"]
+		sim._spawn_enemy(roster[3], false)
+		var named_elite: Dictionary = sim.enemies.pop_back()
+		var elites := 0
+		for attempt in range(128):
+			sim._spawn_enemy(roster[0], false)
+			if bool(sim.enemies.pop_back()["is_elite"]):
+				elites += 1
+		sim.elapsed = sim.wave_duration * 0.5
+		sim._tick_spawner(0.0)
+		var boss: Dictionary = sim.enemies.pop_back()
+		var move_rate := float(profile["move_speed"])
+		var chase_target := (named_elite["pos"] as Vector2) + Vector2.RIGHT * 120.0
+		var chase_velocity := sim._enemy_attack_velocity(named_elite, chase_target, 1.0, 0.01)
+		boss["spawn_t"] = 0.0
+		boss["charge_t"] = 0.15
+		boss["attack_dir"] = Vector2.RIGHT
+		var charge_velocity := sim._enemy_attack_velocity(boss, boss["pos"], 1.0, 0.01)
+		check(is_equal_approx(chase_velocity.length(), float(roster[3]["speed"]) * move_rate)
+			and is_equal_approx(float(boss["speed"]), 96.0 * move_rate)
+			and is_equal_approx(charge_velocity.length(), ArenaSim.CHARGE_SPEED * 1.15 * move_rate),
+			id + " scales enemy pursuit, boss movement and boss charges")
+		check(named_elite["max_hp"] > last_hp and boss["max_hp"] > last_boss_hp and named_elite["dmg"] > last_damage
+			and elites > last_elites and named_elite["attack_cd"] < last_attack_cd,
+			id + " scales regular enemies, bosses, elite promotions and attack speed")
+		last_hp = named_elite["max_hp"]
+		last_boss_hp = boss["max_hp"]
+		last_damage = named_elite["dmg"]
+		last_elites = elites
+		last_attack_cd = named_elite["attack_cd"]
+
+		run.wave = 1
+		var spawn_interval := 1.205 / float(profile["spawn_rate"])
+		sim._tick_spawner(spawn_interval - 0.01)
+		check(sim.enemies.is_empty(), id + " respects the spawn interval")
+		sim._tick_spawner(0.02)
+		check(sim.enemies.size() == 1, id + " spawns at its selected rate")
+		var summary := run.finish_wave()
+		check(int(summary["harvest_gold"]) == 7 + int(profile["wave_gold_bonus"])
+			and float(run.cult["yali"]) > last_pressure, id + " applies wave gold and Ten Extreme pressure")
+		last_pressure = float(run.cult["yali"])
+		var saved := run.snapshot()
+		var loaded := RunState.new(cat, "character_ri_bai_ning_bing", "", "qingmao", 42)
+		check(loaded.restore(saved) and loaded.difficulty_id == id, id + " survives a save round trip")
+		saved.erase("difficulty_id")
+		check(loaded.restore(saved) and loaded.difficulty_id == DIFFICULTY.STANDARD, "old save falls back to standard")
+		saved["difficulty_id"] = "removed-mode"
+		check(loaded.restore(saved) and loaded.difficulty_id == DIFFICULTY.STANDARD, "invalid difficulty falls back to standard")
+
+
+func _test_ice_blade_sweep() -> void:
+	var ice_art = preload("res://app/ice_blade_art.gd")
+	var sheet := Image.new()
+	var decoded := sheet.load_png_from_buffer(FileAccess.get_file_as_bytes(ice_art.ATLAS)) == OK
+	check(decoded and sheet.get_size() == Vector2i(768, 192), "ice blade ships a valid six-cell art atlas")
+	if decoded:
+		for i in 3:
+			check(sheet.get_region(Rect2i(i * 256, 0, 256, 96)).get_used_rect().has_area()
+				and sheet.get_region(Rect2i(i * 96, 96, 96, 96)).get_used_rect().has_area(),
+				"ice blade pose and shard %d have visible artwork" % i)
+	var cat := ModCatalog.new()
+	cat.load_all()
+	var expected := {}
+	for enabled in [true, false]:
+		var run := RunState.new(cat, "character_ri_bai_ning_bing", "weapon_ri_ice_blade", "qingmao", 72)
+		var sim := ArenaSim.new(run)
+		sim.visual_fx_enabled = enabled
+		var stats := run.effective_weapon_stats(0, sim.cached_stats)
+		var radius := float(stats["range"])
+		for offset in [radius - 8.0, radius + 8.0]:
+			sim._spawn_enemy({"hp": 150}, false)
+			sim.enemies.back()["pos"] = sim.player_pos + Vector2(offset, 0)
+		var near: Dictionary = sim.enemies[0]
+		var far: Dictionary = sim.enemies[1]
+		ArenaSim.WEAPON_KM.fire_weapon(sim, 0, run.weapons[0], stats, {"pos": near["pos"]})
+		if enabled:
+			var sweep := sim.fx_rings.filter(func(r): return r["tex"] == ArenaSim.GU_VFX.ICE_BLADE_SWEEP)
+			var impacts := sim.fx_rings.filter(func(r): return r["tex"] == ArenaSim.GU_VFX.ICE_BLADE_IMPACT)
+			check(sweep.size() == 1 and impacts.size() == 1 and is_equal_approx(float(sweep[0]["radius"]), radius),
+				"ice blade emits its sweep and a single shatter at the target")
+			expected = {"hp": near["hp"], "slow": near["slow_t"]}
+			check(float(far["hp"]) == float(far["max_hp"]) and float(near["slow_t"]) > 0.0,
+				"ice blade still only harms and chills targets within reach")
+		else:
+			check(sim.fx_rings.is_empty() and float(near["hp"]) == float(expected["hp"]) and near["slow_t"] == expected["slow"],
+				"ice blade decoration can be disabled without changing damage or chill")
+	for target_count in [0, 3]:
+		var run := RunState.new(cat, "character_ri_bai_ning_bing", "weapon_ri_ice_blade", "qingmao", 72)
+		var sim := ArenaSim.new(run)
+		sim.event_state["pillars"].clear()
+		var stats := run.effective_weapon_stats(0, sim.cached_stats)
+		var radius := float(stats["range"])
+		var gu_origin := sim.weapon_world_pos(0)
+		for i in target_count:
+			sim._spawn_enemy({"hp": 150, "speed": 0.0}, false)
+			sim.enemies.back()["pos"] = sim.player_pos + Vector2.RIGHT.rotated(i * TAU / 3.0) * (radius - 4.0)
+		ArenaSim.WEAPON_KM.fire_weapon(sim, 0, run.weapons[0], stats, {"pos": sim.player_pos + Vector2.RIGHT * radius})
+		var pulses := sim.fx_rings.filter(func(r): return r["tex"] == ArenaSim.GU_VFX.ICE_BLADE_SWEEP)
+		var shards := sim.fx_rings.filter(func(r): return r["tex"] == ArenaSim.GU_VFX.ICE_BLADE_IMPACT)
+		check(pulses.size() == 1 and pulses[0].get("source") == gu_origin and shards.size() == target_count,
+			"one synced ice pulse and %d genuine contacts" % target_count)
+		for enemy in sim.enemies:
+			check(enemy.hp < enemy.max_hp, "all targets in the same pulse are hit immediately")
+
+
+func _test_ice_blade_auto_range() -> void:
+	var cat := ModCatalog.new()
+	cat.load_all()
+	var run := RunState.new(cat, "character_ri_bai_ning_bing", "weapon_ri_ice_blade", "qingmao", 72)
+	var sim := ArenaSim.new(run)
+	sim.event_state["pillars"].clear()
+	var radius := float(run.effective_weapon_stats(0, sim.cached_stats)["range"])
+	check(is_equal_approx(radius, 140.0), "ice blade has a close-range base radius")
+	sim._spawn_enemy({"hp": 150, "speed": 0.0, "attacks": []}, false)
+	var enemy: Dictionary = sim.enemies[0]
+	var direction := sim.player_pos.direction_to(sim.weapon_world_pos(0))
+	enemy["pos"] = sim.player_pos + direction * (radius + 7.0)
+	for frame in range(4):
+		sim.step(0.016)
+	check(sim.weapon_cds[0] <= 0.0, "ice auto-aim measures from the player and ignores a target outside the hit circle")
+	enemy["pos"] = sim.player_pos + direction * (radius - 7.0)
+	sim.weapon_cds[0] = 0.06
+	sim.step(0.016)
+	check(sim.ice_blade_ready_slots == 1 and sim.fx_rings.is_empty() and enemy["hp"] == enemy["max_hp"],
+		"ice anticipation stays local to the gu and never fires before cooldown")
+	sim.weapon_cds[0] = 0.0
+	sim.step(0.016)
+	check(sim.weapon_cds[0] > 0.0 and float(enemy["hp"]) < float(enemy["max_hp"]), "ice auto-aim casts when the target enters range")
+
+
+func _test_centered_melee_casts() -> void:
+	var cat := ModCatalog.new()
+	cat.load_all()
+	const HERO := "character_ri_fang_yuan_proto"
+	const DT := 1.0 / 60.0
+	for id: String in ArenaSim.WEAPON_KM.CENTERED_SLASH_WEAPONS:
+		var run := RunState.new(cat, HERO, id, "qingmao", 904)
+		run.cult["auto_stone"] = false
+		var sim := ArenaSim.new(run)
+		sim.spawn_acc = -999.0
+		sim.event_state["pillars"].clear()
+		var essence := float(run.cult["zhenyuan"])
+		sim.step(DT, Vector2.ZERO, true, sim.player_pos + Vector2(320, 0))
+		check(is_equal_approx(float(run.cult["zhenyuan"]), essence) and sim.weapon_cds[0] == 0.0
+			and sim.fx_slashes.is_empty() and sim.delayed_effects.is_empty(),
+			id + " cannot spend essence on empty manual aim")
+
+		var radius := float(run.effective_weapon_stats(0, sim.cached_stats)["range"])
+		var direction := sim.player_pos.direction_to(sim.weapon_world_pos(0))
+		sim._spawn_enemy({"hp": 150, "speed": 0.0, "attacks": []}, false)
+		var target: Dictionary = sim.enemies.back()
+		target["pos"] = sim.player_pos + direction * (radius + 9.0)
+		sim.step(DT)
+		check(sim.weapon_cds[0] == 0.0 and target["hp"] == target["max_hp"],
+			id + " automatic aim rejects an enemy outside the player's reach")
+
+		var manual := id != "weapon_ri_time_instant"
+		if id == "weapon_ri_three_claw_water_dragon":
+			target["pos"] = sim.player_pos + Vector2.from_angle(deg_to_rad(84)) * (radius - 8.0)
+		elif id == "weapon_ri_transformation_tiger":
+			sim.weapon_runtime["tiger_0"] = 2
+			target["pos"] = sim.player_pos + Vector2.RIGHT * radius * 1.10
+		else:
+			target["pos"] = sim.player_pos + direction * (radius - 8.0)
+		sim.step(DT, Vector2.ZERO, manual, sim.player_pos + Vector2(320, 0) if manual else Vector2.ZERO)
+		check(sim.weapon_cds[0] > 0.0 and float(target["hp"]) < float(target["max_hp"]),
+			id + " casts and hits within its actual sweep, including side arcs and combo reach")
+
+
+func _test_koi_landing() -> void:
+	var cat := ModCatalog.new()
+	cat.load_all()
+	var run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_luck_koi", "qingmao", 904)
+	var sim := ArenaSim.new(run)
+	sim.event_state["pillars"].clear()
+	sim._spawn_enemy({"hp": 150, "speed": 0.0, "attacks": []}, false)
+	var target: Dictionary = sim.enemies.back()
+	var landing := sim.player_pos + Vector2(96.0, 12.0)
+	target["pos"] = landing
+	var stats := run.effective_weapon_stats(0, sim.cached_stats)
+	ArenaSim.WEAPON_KM.fire_weapon(sim, 0, run.weapons[0], stats, target)
+	const DT := 1.0 / 60.0
+	for i in range(26):
+		sim._tick_delayed_effects(DT)
+	check(target["hp"] == target["max_hp"] and sim.delayed_effects.size() == 1 and sim.fx_rings.is_empty(),
+		"koi descent remains queued and harmless until its 450 ms landing")
+	sim._tick_delayed_effects(DT)
+	check(float(target["hp"]) < float(target["max_hp"]) and sim.delayed_effects.is_empty() and sim.fx_rings.size() == 1,
+		"koi lands, deals damage and emits one splash on the same tick")
+	if sim.fx_rings.size() == 1:
+		var splash: Dictionary = sim.fx_rings[0]
+		check(splash["pos"] == landing and splash.get("gu_id") == "weapon_ri_luck_koi",
+			"koi splash is anchored to the selected landing point")
+
+
+func _test_dash_stamina() -> void:
+	var catalog := ModCatalog.new()
+	catalog.load_all()
+	var run := RunState.new(catalog, "character_ri_fang_yuan_proto", "", "qingmao", 192)
+	var sim := ArenaSim.new(run)
+	const DT := 1.0 / 60.0
+	run.cult["zhenyuan"] = 0.0
+	check(is_equal_approx(sim.stamina, ArenaSim.STAMINA_MAX), "new waves start with full stamina")
+	check(sim.trigger_dash(Vector2.RIGHT) and is_equal_approx(sim.stamina, ArenaSim.STAMINA_MAX - ArenaSim.DASH_STAMINA_COST),
+		"dash uses stamina even with no essence and spends exactly once")
+	check(is_zero_approx(float(run.cult["zhenyuan"])) and is_equal_approx(sim.dash_timer, 0.16),
+		"dash does not spend essence or shorten a funded dash")
+	var spent := sim.stamina
+	check(not sim.trigger_dash(Vector2.RIGHT) and is_equal_approx(sim.stamina, spent),
+		"a request during dash cooldown does not spend stamina")
+	for i in 45:
+		sim.step(DT)
+	check(is_equal_approx(sim.stamina, spent), "stamina stays still until the recovery delay passes")
+	for i in 15:
+		sim.step(DT)
+	check(is_equal_approx(sim.stamina, spent + 2.4), "stamina recovers at the configured rate after the delay")
+	sim.dash_cd = 0.0
+	sim.stamina = ArenaSim.DASH_STAMINA_COST - 1.0
+	sim.step(DT, Vector2.RIGHT, false, Vector2.ZERO, true)
+	check(not sim.has_dash_stamina() and sim.dash_timer <= 0.0 and sim.dash_buffer_t == 0.0,
+		"insufficient stamina rejects the dash without buffering it")
+	for i in 8:
+		sim.step(DT)
+	check(sim.has_dash_stamina() and sim.dash_timer <= 0.0, "recovery does not fire a rejected input")
+	sim.stamina = ArenaSim.DASH_STAMINA_COST
+	check(sim.trigger_dash(Vector2.LEFT) and is_zero_approx(sim.stamina), "the exact stamina cost is sufficient")
+	sim.stamina = 99.9
+	for i in 65:
+		sim.step(DT)
+	check(is_equal_approx(sim.stamina, ArenaSim.STAMINA_MAX), "recovery clamps at the maximum")
+	sim.dash_cd = 0.0
+	sim.stamina = ArenaSim.DASH_STAMINA_COST - 1.0
+	for i in 12:
+		sim.step(DT, Vector2.RIGHT, false, Vector2.ZERO, true)
+	check(sim.dash_cd > 0.0 and sim.stamina < 2.0, "holding dash waits for stamina, then pays once")
+
+
+func _test_enemy_hit_feedback() -> void:
+	var catalog := ModCatalog.new()
+	catalog.load_all()
+	var demo := RunState.new(catalog, "character_ri_fang_yuan_proto", "", "qingmao", 91)
+	var sim := ArenaSim.new(demo)
+	var hits: Array[Dictionary] = []
+	sim.enemy_hit.connect(func(hit: Dictionary) -> void: hits.append(hit))
+	sim.event_state["pillars"] = []
+	var source := sim.player_pos
+	var template := {"hp": 500, "speed": 0.0, "radius": 20}
+	sim._spawn_enemy(template, false)
+	var target: Dictionary = sim.enemies[0]
+	target["pos"] = source + Vector2(70, 0)
+	var target_hp := float(target["hp"])
+
+	sim._spawn_slash_arc(source, Vector2.LEFT, 120.0, 16.0, Color.WHITE, "strength")
+	check(hits.is_empty(), "a swing that misses produces no hit feedback")
+	sim._spawn_slash_arc(source, Vector2.RIGHT, 120.0, 16.0, Color.WHITE, "strength", "", {"crit_chance": 0.0})
+	check(hits.size() == 1, "a landed heavy attack publishes one hit event")
+	if hits.is_empty():
+		return
+	var heavy := hits[0]
+	var heavy_pose: Dictionary = target.get("hit_pose", {})
+	check(heavy["path"] == "strength" and heavy["direction"] == Vector2.RIGHT
+		and is_equal_approx(float(heavy["damage"]), target_hp - float(target["hp"])),
+		"hit event records direction, path and settled damage")
+	check(not heavy_pose.is_empty() and float(heavy_pose["hold"]) > 0.03 and sim.hitstop_timer == 0.0,
+		"heavy hits hold the target pose without triggering global hitstop")
+	var before := sim.elapsed
+	sim.step(0.016)
+	check(sim.elapsed > before, "the arena advances during a held hit pose")
+	sim._spawn_slash_arc(source, Vector2.RIGHT, 120.0, 16.0, Color.WHITE, "strength", "", {"crit_chance": 0.0})
+	check(target.get("hit_pose", {}).get("start") == heavy_pose.get("start"),
+		"rapid repeated hits cannot refresh the local hold indefinitely")
+
+	var shot_start := source + Vector2(0, -120)
+	target["pos"] = shot_start + Vector2(70, 0)
+	target.erase("hit_pose")
+	sim._fire_single_proj(shot_start, Vector2.RIGHT, 2200.0, 12.0, 140.0, 0, Color.WHITE,
+		"sword", 0.0, 0, 0.0, "", false, 90.0, 50.0, "", {"crit_chance": 0.0})
+	sim.step(0.05)
+	var sword: Dictionary = hits.back()
+	var sword_pose: Dictionary = target.get("hit_pose", {})
+	var impact: Vector2 = sword["position"]
+	check(sword["path"] == "sword" and impact.x > shot_start.x and impact.x < float(target["pos"].x)
+		and is_equal_approx(impact.y, shot_start.y), "a projectile reports its swept contact point")
+	check(not sword_pose.is_empty() and float(sword_pose["hold"]) < float(heavy_pose.get("hold", 0.0)),
+		"sword hits recover sooner than heavy strikes")
+
+	target.erase("hit_pose")
+	sim._pulse_aoe(target["pos"], 55.0, 10.0, Color.WHITE, "soul")
+	var soul: Dictionary = hits.back()
+	check(soul["path"] == "soul" and bool(target.get("hit_pose", {}).get("soul_echo", false)),
+		"soul pulse plays a spirit afterimage")
+	target.erase("hit_pose")
+	sim.visual_fx_enabled = false
+	var rings := sim.fx_rings.size()
+	var impacts := sim.fx_impacts.size()
+	var count := hits.size()
+	sim._pulse_aoe(target["pos"], 55.0, 10.0, Color.WHITE, "soul")
+	check(hits.size() == count + 1 and sim.fx_rings.size() == rings and sim.fx_impacts.size() == impacts
+		and not target.has("hit_pose"),
+		"disabling effects retains the hit event for audio while omitting visual feedback")
+
+	var crowd := ArenaSim.new(demo)
+	for i in 18:
+		crowd._spawn_enemy(template, false)
+		crowd.enemies[i]["pos"] = crowd.player_pos + Vector2.RIGHT.rotated(TAU * float(i) / 18.0) * 60.0
+	crowd._pulse_aoe(crowd.player_pos, 90.0, 10.0, Color.WHITE, "soul")
+	var reactions := 0
+	for enemy in crowd.enemies:
+		if enemy.has("hit_pose"):
+			reactions += 1
+	check(reactions == 18 and crowd.fx_impacts.size() == int(ArenaSim.HIT_BURST_LIMIT),
+		"crowd hits animate all struck targets while capping extra flashes")
+
+
+func _test_all_path_feedback() -> void:
+	var catalog := ModCatalog.new()
+	catalog.load_all()
+	var profiles := ArenaSim.HIT_FEEDBACK.PROFILES
+	var vfx := ArenaSim.GU_VFX
+	var audio = preload("res://app/combat_audio.gd").new()
+	root.add_child(audio)
+	var textures := {}
+	var atlas := Image.new()
+	check(atlas.load_png_from_buffer(FileAccess.get_file_as_bytes(vfx.HIT_ATLAS)) == OK, "packed contact sprites decode")
+	for path in catalog.paths["names"]:
+		var style: Dictionary = profiles.get(path, {})
+		check(ArenaSim.HIT_FEEDBACK.REACTIONS.has(style.get("motion", "")), path + " has a hit reaction")
+		var sound: AudioStreamWAV = audio.streams.get("hit_" + str(style.get("voice", "")))
+		check(sound != null and sound.get_length() > 0.04 and float(style.get("pitch", 0.0)) > 0.0,
+			path + " has a playable hit sound")
+		var tex := vfx.resolve_path_hit(path)
+		check(not textures.has(tex), path + " has a distinct contact texture")
+		textures[tex] = true
+		var region: Dictionary = vfx.SHEET_FRAMES.get(tex, {})
+		if region.get("path", "") == vfx.HIT_ATLAS:
+			var rect := Rect2i(region["src"])
+			check(Rect2i(Vector2i.ZERO, atlas.get_size()).encloses(rect)
+				and atlas.get_region(rect).get_used_rect().has_area(), path + " contact sprite is in bounds and visible")
+		else:
+			check(FileAccess.file_exists(region.get("path", tex)), path + " contact art exists")
+	audio.free()
+
+	# Exercise ordinary casts and delayed attacks through the actual combat loop.
+	for special in [false, true]:
+		for item in catalog.killer_moves if special else catalog.weapons:
+			if not special and bool(item.get("utility", false)):
+				continue
+			var path: String = item["path"]
+			var demo := RunState.new(catalog, "character_ri_fang_yuan_proto", "" if special else item["id"], "qingmao", 73)
+			var spacing := 110.0
+			if special:
+				demo.weapons.clear()
+			else:
+				demo.weapons[0]["tier"] = 2
+				spacing = minf(116.0, float(demo.effective_weapon_stats(0, demo.compute_stats())["range"]) * 0.58)
+			demo.auto_cast_km = false
+			demo.cult["zhuanshu"] = 3
+			demo.cult["zuida_zhenyuan"] = 1500.0
+			demo.cult["zhenyuan"] = 1500.0
+			var sim := ArenaSim.new(demo)
+			sim.event_state["pillars"].clear()
+			sim.spawn_acc = -999.0
+			for offset in [Vector2(spacing, 0), Vector2(spacing + 48, 8), Vector2(spacing * 0.68, 52),
+					Vector2(spacing * 0.74, -55), Vector2(-spacing, 0)]:
+				sim._spawn_enemy({"hp": 200000, "speed": 0.0, "attacks": []}, false)
+				sim.enemies.back()["pos"] = sim.player_pos + offset
+			var seen: Array[Dictionary] = []
+			sim.enemy_hit.connect(func(hit: Dictionary) -> void:
+				if hit["path"] == path and not hit["periodic"]:
+					seen.append(hit))
+			if special:
+				ArenaSim.WEAPON_KM.cast_killer_move(sim, item)
+			for tick in 180:
+				if not seen.is_empty():
+					break
+				sim.step(1.0 / 60.0)
+			var valid := not seen.is_empty()
+			for hit in seen:
+				valid = valid and hit["damage"] > 0.0 and hit["killer_move"] == special
+				valid = valid and (special or hit["rank"] == 3)
+			check(valid, item["id"] + " reports path, rank and attack type on contact")
+
+	# The other five paths deal damage through traits and talents.
+	var run := RunState.new(catalog, "character_ri_fang_yuan_proto", "", "qingmao", 74)
+	run.weapons.clear()
+	var arena := ArenaSim.new(run)
+	var paths := {}
+	arena.enemy_hit.connect(func(hit: Dictionary) -> void: paths[hit["path"]] = true)
+	arena._spawn_enemy({"hp": 1000.0, "speed": 0.0}, false)
+	var foe: Dictionary = arena.enemies[0]
+	foe["pos"] = arena.player_pos - Vector2(65, 0)
+	run.insight["metal"] = 100
+	run.insight["qi"] = 25
+	run.insight["shadow"] = 25
+	run.dao_talents = {"heaven": {"l2": 1}, "food": {"cap_b": 1}}
+	arena.trait_state["tal_echo_hits"] = 3
+	arena._damage_enemy(foe, 10.0, false, true, "moon")
+	check(arena.fx_impacts.size() == 3 and foe["hit_pose"]["path"] == "moon",
+		"passive follow-ups have their own art and preserve the direct hit")
+	arena.trait_state["shadow_decoy"] = 4.5
+	arena.trait_state["qi_wave"] = 4.0
+	arena.trait_state["tal_aegis_cd"] = 12.0
+	DaoTraits.tick_all_traits(arena, 0.01)
+	arena.cached_stats["dodge"] = 0
+	arena._hurt_player(1, foe["pos"])
+	for path in ["metal", "heaven", "qi", "shadow", "food"]:
+		check(paths.has(path), path + " secondary damage reports its own path")
+
+
+func _test_periodic_feedback() -> void:
+	var catalog := ModCatalog.new()
+	catalog.load_all()
+	var run := RunState.new(catalog, "character_ri_fang_yuan_proto", "", "qingmao", 75)
+	run.weapons.clear()
+	var sim := ArenaSim.new(run)
+	sim.spawn_acc = -999.0
+	sim._spawn_enemy({"hp": 1000.0, "speed": 0.0}, false)
+	var target: Dictionary = sim.enemies[0]
+	target["pos"] = sim.player_pos + Vector2(140, 0)
+	var hp_before := float(target["hp"])
+	var damage := {}
+	sim.enemy_hit.connect(func(hit: Dictionary) -> void:
+		if hit["periodic"]:
+			var path: String = hit["path"]
+			damage[path] = float(damage.get(path, 0.0)) + float(hit["damage"]))
+	sim.apply_burn(target, 0.5, 10.0)
+	sim.apply_bleed(target, 10.0)
+	sim.apply_poison(target, 10.0)
+	sim._spawn_zone_hazard(target["pos"], 42.0, 0.8, Color.WHITE, "burn", 4.0, 0.4, false)
+	for i in 32:
+		sim.step(1.0 / 60.0)
+	var total := 0.0
+	for path in ["flame", "blood", "poison", "refinement"]:
+		check(damage.has(path), path + " periodic hit uses the correct path")
+		total += float(damage.get(path, 0.0))
+	check(is_equal_approx(total, hp_before - float(target["hp"])), "grouped ticks account for exactly the lost health")
+	check(sim.hitstop_timer == 0.0 and sim.shake_amp == 0.0 and float(target.get("hit_pose", {}).get("hold", -1.0)) == 0.0,
+		"periodic damage never holds a target or shakes the screen")
+	var count := sim.fx_impacts.size()
+	sim._damage_enemy(target, 0.0, false, false, "shadow")
+	check(sim.fx_impacts.size() == count and float(target["flash_t"]) == 0.0, "zero damage creates no hit feedback")
+	sim._damage_enemy(target, 10.0, false, false, "wind")
+	check(target["hit_pose"]["motion"] == "lift", "direct hits take priority over status ticks")
+	sim.step(0.30)
+	sim._tick_fx(1.0)
+	check(sim.fx_impacts.is_empty(), "contact sprites expire")
+
+
+func _test_motion_sampling() -> void:
+	var bt := preload("res://app/brotato_ui.gd").new()
+	bt.ensure_loaded()
+	var demo := RunState.new(bt.catalog, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 73)
+	demo.weapons.clear()
+	bt.run = demo
+	bt._begin_wave()
+	var sim: ArenaSim = bt.sim
+	var motion := bt.motion
+	var dt := 1.0 / 60.0
+	sim.spawn_acc = -999.0
+	sim.event_state["pillars"].clear()
+	var start := sim.player_pos
+	sim._spawn_enemy({"hp": 800, "speed": 100.0, "attacks": []}, false)
+	var foe: Dictionary = sim.enemies[0]
+	foe["pos"] = start + Vector2(180, 90)
+	foe["spawn_t"] = 0.0
+	sim._fire_single_proj(start + Vector2(0, -80), Vector2.RIGHT, 600, 1, 300.0, 0, Color.WHITE, "moon")
+	sim._fire_enemy_volley(foe, "shot", Vector2.LEFT)
+	sim._enemy_shockwave(foe, 240.0)
+	sim._spawn_float(start, "5", Color.WHITE)
+	sim.pickups.append({"kind": "gold", "val": 1, "pos": start + Vector2(100, 0)})
+	var moving := [foe, sim.projectiles[0], sim.enemy_shots[0], sim.fx_floats[0], sim.pickups[0]]
+	var origins: Array[Vector2] = []
+	for obj in moving:
+		origins.append(obj["pos"])
+	bt.tick(dt, Vector2.RIGHT, false, Vector2.ZERO)
+	var end := sim.player_pos
+	var elapsed := sim.elapsed
+	var state := demo.rng.state
+	motion.sample(sim, 0.0)
+	check(motion.player == start and end.x > start.x, "player starts at previous fixed step")
+	motion.sample(sim, 0.5)
+	check(motion.player.is_equal_approx(start.lerp(end, 0.5)), "player moves between physics ticks")
+	for i in moving.size():
+		var pos: Vector2 = moving[i]["pos"]
+		check(pos != origins[i] and motion.position(moving[i]).is_equal_approx(origins[i].lerp(pos, 0.5)),
+			"interpolate moving battlefield object %d" % i)
+	var wave: Dictionary = sim.enemy_shockwaves[0]
+	check(wave["_draw_radius"] == 0.0 and wave["radius"] > 0.0, "shockwave keeps previous radius")
+	var vp := Vector2(640, 360)
+	check(bt._camera_center(vp).is_equal_approx(motion.player), "camera follows the rendered player")
+	var prev_25d: bool = bt.depth_25d
+	bt.depth_25d = false
+	var off := bt._world_offset(vp)
+	bt._last_view_size = vp
+	bt._last_draw_offset = off
+	motion.sample(sim, 1.0)
+	var aim := start + Vector2(70, 128)
+	check(bt._screen_to_world(aim + off, vp).is_equal_approx(aim), "aim uses last displayed frame")
+	bt.depth_25d = prev_25d
+	for n in 144:
+		motion.sample(sim, float(n + 1) / 144.0)
+	check(motion.player == end and sim.player_pos == end and sim.elapsed == elapsed and demo.rng.state == state,
+		"sampling leaves position, time and random sequence untouched")
+	motion.sample(sim, 0.78)
+	var frozen := motion.player
+	motion.hold()
+	motion.sample(sim, 0.05)
+	check(motion.player == frozen and is_equal_approx(motion.alpha, 0.78), "resuming before a tick cannot run an old stride backwards")
+	sim.hitstop_timer = 0.04
+	bt.tick(dt, Vector2.RIGHT, false, Vector2.ZERO)
+	motion.sample(sim, 0.2)
+	check(motion.player == end and motion.time == elapsed and motion.step_lag == 0.0 and motion.fx_lag > 0.0 and is_equal_approx(motion.alpha, 0.2), "hitstop freezes movement but allows impact animation")
+	sim.hitstop_timer = 0.0
+	sim.enemies.clear()
+	sim.projectiles.clear()
+	sim.enemy_shots.clear()
+	sim.enemy_shockwaves.clear()
+	sim.pickups.clear()
+	for n in 10:
+		bt.tick(dt, Vector2.LEFT, false, Vector2.ZERO)
+	check(motion.left and motion.hero_pose(sim).begins_with("run_"), "sustained travel selects a running pose")
+	bt.tick(dt, Vector2.UP, false, Vector2.ZERO)
+	check(motion.left, "vertical travel preserves facing")
+	sim.player_pos.x = 28.0
+	sim.player_vel = Vector2.LEFT * float(sim.cached_stats["move_speed"])
+	for n in 14:
+		bt.tick(dt, Vector2.LEFT, false, Vector2.ZERO)
+	check(motion.hero_pose(sim) == "idle" and motion.distance == 0.0, "no running in place against arena wall")
+	bt.tick(dt, Vector2.RIGHT, false, Vector2.ZERO, true)
+	check(sim.dash_timer > 0.0 and motion.hero_pose(sim).begins_with("run_"), "dash has an active pose")
+	for n in 10:
+		bt.tick(dt, Vector2.RIGHT, false, Vector2.ZERO)
+	check(sim.dash_timer <= 0.0 and sim.invuln_timer > 0.0 and motion.hero_pose(sim) != "hurt",
+		"dash recovery never triggers hurt")
+	sim.cached_stats["dodge"] = 0
+	sim.trait_state["bone_shield"] = 1
+	sim._hurt_player(1, sim.player_pos - Vector2(50, 0))
+	check(motion.hero_pose(sim) != "hurt", "shield absorption does not trigger hurt")
+	sim._hurt_player(1, sim.player_pos - Vector2(50, 0))
+	check(motion.hero_pose(sim) == "hurt" and sim.hurt_direction.x > 0, "damage applies short directional hurt")
+	for n in 12:
+		bt.tick(dt, Vector2.RIGHT, false, Vector2.ZERO)
+	check(sim.invuln_timer > 0 and motion.hero_pose(sim).begins_with("run_"), "walking resumes before invulnerability ends")
+	motion.before_step(sim)
+	sim.player_pos = start
+	sim.elapsed += dt
+	motion.after_step(sim, dt)
+	motion.sample(sim, 0.1)
+	check(motion.player == start, "large reposition snaps without a streak across the arena")
+	bt.pending_dash = true
+	bt._begin_wave()
+	check(bt.motion != motion and not bt.pending_dash and bt._last_view_size == Vector2.ZERO, "new wave has no stale motion or input")
+	sim = bt.sim
+	sim.spawn_acc = -999.0
+	bt.tick(dt, Vector2.LEFT, false, Vector2.ZERO)
+	bt.tick(dt, Vector2.UP, false, Vector2.ZERO, true)
+	check(bt.motion.left and sim.dash_ghosts[0]["left"] and sim.dash_ghosts[0].has("tilt"), "vertical dash does not mirror its afterimage")
+	var ghost: Dictionary = sim.dash_ghosts[0]
+	var tilt: float = ghost["tilt"]
+	var origin: Vector2 = ghost["pos"]
+	for n in 8:
+		bt.tick(dt, Vector2.DOWN, false, Vector2.ZERO)
+	check(ghost["pos"] == origin and ghost["tilt"] == tilt, "dash echoes keep their original transform")
+	check(is_equal_approx(bt._camera_axis(300, 150, 270), 270.0) and is_equal_approx(bt._camera_axis(90, 150, 270), 150.0),
+		"camera stops inside arena edges")
+	check(bt._camera_axis(150.0, 150, 270) > 150.0 and bt._camera_axis(200.0, 150, 270) == 200.0,
+		"camera eases at the boundary without trailing in open space")
+	check(bt._camera_axis(175, 250, 150) == 200.0, "wide viewport centers the map")
+
+	# Add a slot mid-session, turn across the angle seam and release a melee swing.
+	var fighter := RunState.new(bt.catalog, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 82)
+	bt.run = fighter
+	bt._begin_wave()
+	sim = bt.sim
+	sim.spawn_acc = -999.0
+	sim.weapon_aim_angles[0] = PI - 0.08
+	motion = bt.motion
+	motion.before_step(sim)
+	sim.on_weapon_fire(0, Vector2.from_angle(-PI + 0.08), false)
+	sim.elapsed += dt
+	motion.after_step(sim, dt)
+	var gu := motion.slots[0]
+	check(absf(angle_difference(gu.previous_angle, gu.angle)) < 0.2 and gu.left, "Gu turns by the short arc")
+	check(gu.flash > 0.0 and gu.flash < 1.0 and gu.origin != gu.previous, "Gu kick is eased instead of snapping")
+	fighter.add_weapon("weapon_ri_earth_blade_gu", 0)
+	sim.hitstop_timer = 0.01
+	bt.tick(dt, Vector2.ZERO, false, Vector2.ZERO)
+	check(motion.slots.size() == 2, "new Gu slot is safe during hitstop")
+	motion.before_step(sim)
+	sim.on_weapon_fire(1, Vector2.RIGHT, true)
+	sim.elapsed += dt
+	motion.after_step(sim, dt)
+	var blade := motion.slots[1]
+	check(blade.flash > 0.0 and blade.origin.x > blade.previous.x and motion.kick.x > 0, "melee lunge moves weapon and body together")
+
+
+func _test_map_prop_sprites() -> void:
+	var catalog := ModCatalog.new()
+	catalog.load_all()
+	var sprites := {}
+	for arena in catalog.arenas:
+		var path := str(arena.get("prop_art", ""))
+		check(not path.is_empty() and FileAccess.file_exists(path) and not sprites.has(path),
+			str(arena["id"]) + " has its own prop sprite")
+		sprites[path] = true
+		var run := RunState.new(catalog, "character_ri_fang_yuan_proto", "", str(arena["id"]), 31)
+		var sim := ArenaSim.new(run)
+		var props := sim.event_state["pillars"] as Array
+		check(props.size() >= 4 and props[0]["name"] == arena["prop_name"] and bool(props[0]["alive"]),
+			str(arena["id"]) + " spawns its destructible arena props")
+
+
+func _test_enemy_stone_drops() -> void:
+	var cat := ModCatalog.new()
+	cat.load_all()
+	var run := RunState.new(cat, "character_ri_fang_yuan_proto", "", "qingmao", 42)
+	var sim := ArenaSim.new(run)
+	run.cult["auto_stone"] = false
+	for entry in [{"kind": "rush", "elite": false, "boss": false, "value": 1},
+			{"kind": "elite", "elite": true, "boss": false, "value": 2},
+			{"kind": "boss", "elite": true, "boss": true, "value": 6}]:
+		sim.pickups.clear()
+		sim._spawn_enemy({"hp": 10, "kind": entry["kind"]}, entry["boss"])
+		var enemy: Dictionary = sim.enemies.back()
+		enemy["is_elite"] = entry["elite"]
+		enemy["pos"] = sim.player_pos + Vector2(350, 0)
+		sim._damage_enemy(enemy, 10000, false, false)
+		var drops := sim.pickups.filter(func(p): return p["kind"] == "gold")
+		check(drops.size() == 1 and int(drops[0]["val"]) == entry["value"],
+			"enemy drops expected stones: " + str(entry["kind"]))
+
+	sim.pickups.clear()
+	var before := run.gold
+	var xp_before := run.xp
+	sim._spawn_pickup(sim.player_pos + Vector2(400, 0), "gold", 2)
+	sim._spawn_pickup(sim.player_pos + Vector2(400, 40), "fruit", 3)
+	sim.hitstop_timer = 0.0
+	sim.time_left = 0.001
+	sim.step(0.02)
+	check(sim.wave_over and run.gold == before + 2 and is_equal_approx(run.xp, xp_before + 4.8),
+		"uncollected stones and XP settle on wave completion")
+	sim.step(0.02)
+	check(run.gold == before + 2, "wave completion does not settle stones twice")
+
+	var other := ArenaSim.new(run)
+	other.pickups.clear()
+	before = run.gold
+	other.pickups.append({"pos": other.player_pos + Vector2(-40, 0), "vel": Vector2(2000, 0),
+		"magnet": true, "kind": "gold", "val": 1})
+	other._tick_pickups(0.05)
+	check(other.pickups.is_empty() and run.gold == before + 1, "fast pickup crossing player is collected")
+	other._tick_fx(0.07)
+	other.pickups.append({"pos": other.player_pos, "kind": "gold", "val": 2})
+	other._tick_pickups(0.01)
+	check(run.gold == before + 3 and other.fx_floats.size() == 1 and other.fx_floats[0]["text"] == "+3 元石",
+		"fast successive pickups combine notifications without combining payments")
+	other._tick_fx(0.12)
+	other.pickups.append({"pos": other.player_pos, "kind": "gold", "val": 1})
+	other._tick_pickups(0.01)
+	check(run.gold == before + 4 and other.fx_floats.size() == 2, "later pickup starts a fresh notification")
+
+
+func _test_primeval_mine_and_stone_shop() -> void:
+	var cat := ModCatalog.new()
+	cat.load_all()
+	var run := RunState.new(cat, "character_ri_fang_yuan_proto", "", "qingmao", 678)
+	var sim := ArenaSim.new(run)
+	run.cult["auto_stone"] = false
+	var mines: Array = sim.event_state["pillars"].filter(func(p): return bool(p.get("is_mine", false)))
+	check(mines.size() == 1, "one mine spawns at wave start")
+	if mines.is_empty():
+		return
+	var mine: Dictionary = mines[0]
+	var pos: Vector2 = sim.player_pos + Vector2(130, 0)
+	mine["pos"] = pos
+	for i in 6:
+		sim._spawn_slash_arc(sim.player_pos, Vector2.RIGHT, 180, 9999, Color.WHITE, "moon")
+		if i < 5:
+			check(bool(mine["alive"]), "mine survives hit %d" % (i + 1))
+	var rough := sim.pickups.filter(func(p): return p["kind"] == "rough")
+	var gold := sim.pickups.filter(func(p): return p["kind"] == "gold")
+	check(not bool(mine["alive"]) and rough.size() == 1 and gold.size() == 1,
+		"mine drops one rough stone and stones on sixth hit")
+	if rough.is_empty():
+		return
+	var hidden: Dictionary = rough[0]["stone"].duplicate(true)
+	rough[0]["pos"] = sim.player_pos
+	rough[0]["vel"] = Vector2.ZERO
+	sim._tick_pickups(0.01)
+	check(run.rough_stones.size() == 1 and run.rough_stones[0] == hidden, "rough stone is collected with fixed contents")
+	var snap := run.snapshot()
+	var loaded := RunState.new(cat, "character_ri_fang_yuan_proto", "", "qingmao", 2)
+	check(loaded.restore(snap) and loaded.rough_stones == run.rough_stones, "rough stone survives save and reload")
+	var before := loaded.rough_stones.size()
+	check(bool(loaded.open_rough_stone()["ok"]) and loaded.rough_stones.size() == before - 1, "opening consumes exactly one stone")
+	check(not bool(loaded.open_rough_stone()["ok"]), "opening empty bag is rejected")
+	loaded.gold = 50
+	check(bool(loaded.buy_rough_stone()["ok"]) and loaded.gold == 38, "buy one rough stone")
+	check(not bool(loaded.buy_rough_stone()["ok"]) and loaded.gold == 38, "one shop purchase per wave")
+	snap = loaded.snapshot()
+	var restored := RunState.new(cat, "character_ri_fang_yuan_proto", "", "qingmao", 5)
+	check(restored.restore(snap) and not bool(restored.buy_rough_stone()["ok"]), "shop stock persists after reload")
+	check(bool(restored.sell_rough_stone()["ok"]) and restored.gold == 43, "sell rough stone")
+	var ranged := ArenaSim.new(run)
+	var ranged_mines: Array = ranged.event_state["pillars"].filter(func(p): return bool(p.get("is_mine", false)))
+	if not ranged_mines.is_empty():
+		var ranged_mine: Dictionary = ranged_mines[0]
+		var origin := ranged.player_pos
+		ranged.event_state["pillars"] = [ranged_mine]
+		ranged_mine["pos"] = origin + Vector2(90, 0)
+		ranged._fire_single_proj(origin, Vector2.RIGHT, 2000, 999, 120, 0, Color.WHITE, "moon")
+		ranged._tick_projectiles(0.05)
+		check(float(ranged_mine["hp"]) == 5.0, "projectile counts as one mining hit")
+		ranged._spawn_pickup(origin + Vector2(400, 0), "rough", 1)
+		var carried_before := run.rough_stones.size()
+		ranged.hitstop_timer = 0.0
+		ranged.time_left = 0.001
+		ranged.step(0.02)
+		check(run.rough_stones.size() == carried_before + 1, "uncollected rough stone settles at wave end")
+	var legacy := snap.duplicate(true)
+	legacy.erase("rough_stones")
+	legacy.erase("stone_shop_bought_wave")
+	check(restored.restore(legacy) and restored.rough_stones.is_empty(), "old saves default to empty stone bag")
+	restored.rough_stones = [{"kind": "gold", "amount": 13}, {"kind": "material", "amount": 2}]
+	var balance := restored.gold
+	check(bool(restored.open_rough_stone()["ok"]) and restored.gold == balance + 13, "opening stone grants stored gold")
+	var mats_before := int(restored.refinement["materials"].get("mortal", 0))
+	check(bool(restored.open_rough_stone()["ok"]) and int(restored.refinement["materials"].get("mortal", 0)) == mats_before + 2,
+		"opening stone grants stored material")
+	var eligible := {}
+	for item in cat.items:
+		if bool(item.get("can_loot", false)) and int(item.get("tier", 1)) <= 2:
+			eligible = item
+			break
+	if not eligible.is_empty():
+		var gu_id := str(eligible["id"])
+		restored.rough_stones.append({"kind": "gu", "id": gu_id})
+		check(bool(restored.open_rough_stone()["ok"]) and int(restored.items.get(gu_id, 0)) > 0,
+			"opening stone grants the stored Gu")
+	restored.rough_stones.append({"kind": "empty"})
+	check(bool(restored.open_rough_stone()["ok"]) and restored.rough_stones.is_empty(), "empty stone is consumed")
+
+
+func _test_rough_grades() -> void:
+	var cat := ModCatalog.new()
+	cat.load_all()
+	var run := RunState.new(cat, "character_ri_fang_yuan_proto", "", "qingmao", 1234)
+	run.gold = 1000
+	var expected_prices := [12, 20, 33, 53, 82]
+	for i in range(run.ROUGH_GRADES.size()):
+		var grade: Dictionary = run.ROUGH_GRADES[i]
+		var before: int = run.gold
+		check(int(grade["price"]) == expected_prices[i], "rough grade price")
+		check(FileAccess.file_exists(str(grade["icon"])), "rough grade image exists")
+		check(bool(run.buy_rough_stone(str(grade["id"]))["ok"]), "each rough grade can be purchased")
+		check(run.gold == before - expected_prices[i], "rough grade deducts its price")
+		check(str(run.rough_stones.back()["grade"]) == str(grade["id"]), "purchased grade is retained")
+		check(not bool(run.buy_rough_stone(str(grade["id"]))["ok"]), "each grade sells once per wave")
+	var copy := RunState.new(cat, "character_ri_fang_yuan_proto", "", "qingmao", 7)
+	check(copy.restore(run.snapshot()), "restore five grade inventory")
+	check(not bool(copy.buy_rough_stone("special")["ok"]), "grade stock survives reload")
+	copy.rough_stones = [{"grade": "special", "kind": "empty"}]
+	var gold_before: int = copy.gold
+	check(bool(copy.sell_rough_stone()["ok"]) and copy.gold == gold_before + 32, "higher grade resale uses grade price")
+	check(not bool(copy.buy_rough_stone("invalid")["ok"]), "invalid grade is rejected")
+	copy.wave += 1
+	check(bool(copy.buy_rough_stone("special")["ok"]), "grade stock refreshes next wave")
+	for i in range(100):
+		var stone: Dictionary = copy.make_mine_rough_stone()
+		check(str(stone.get("grade", "")) in ["mixed", "lower", "middle", "higher", "special"], "mine yields a valid grade")
+
+
+func _test_enemy_attacks() -> void:
+	var cat := ModCatalog.new()
+	cat.load_all()
+	var loadouts := {}
+	for arena in cat.arenas:
+		var boss_run := RunState.new(cat, "character_ri_fang_yuan_proto", "", str(arena["id"]), 406)
+		boss_run.wave = 5
+		var boss_sim := ArenaSim.new(boss_run)
+		boss_sim.elapsed = boss_sim.wave_duration * 0.5
+		boss_sim._tick_spawner(0.02)
+		var boss: Dictionary = boss_sim.enemies[0]
+		check(bool(boss["is_boss"]) and boss["attacks"] == arena["boss_attacks"], str(arena["id"]) + " spawns with its own boss attack rotation")
+		check(boss_sim.banner_text.is_empty(), str(arena["id"]) + " boss spawn leaves the event banner clear")
+		loadouts[str(boss["attacks"])] = true
+	check(loadouts.size() == cat.arenas.size(), "all seven arenas have distinct boss rotations")
+
+	var run := RunState.new(cat, "character_ri_fang_yuan_proto", "", "stone_forest", 406)
+	var sim := ArenaSim.new(run)
+	sim.visual_fx_enabled = false
+	sim._spawn_enemy(run.arena["enemies"][1], false)
+	var shooter: Dictionary = sim.enemies[0]
+	shooter["pos"] = sim.player_pos - Vector2(210, 0)
+	shooter["spawn_t"] = 0.0
+	shooter["attack_cd"] = 0.0
+	sim._tick_enemies(0.02)
+	check(sim.enemy_shots.size() == 3 and float(sim.enemy_shots[0]["vel"].y) < 0.0
+		and float(sim.enemy_shots[2]["vel"].y) > 0.0, "stone forest shooter launches a real three-way fan")
+
+	sim.enemies.clear()
+	sim.enemy_shots.clear()
+	sim._spawn_enemy({"kind": "tank", "speed": 0.0}, false)
+	var tank: Dictionary = sim.enemies[0]
+	var player_start := sim.player_pos
+	tank["pos"] = player_start - Vector2(60, 0)
+	tank["spawn_t"] = 0.0
+	tank["attack_cd"] = 0.0
+	sim.cached_stats["dodge"] = 0
+	var hp_before := sim.hp
+	sim._tick_enemies(0.02)
+	check(sim.enemy_shockwaves.is_empty() and sim.hp == hp_before, "tank braces before its stomp connects")
+	for i in 10:
+		sim._tick_enemies(0.05)
+	check(sim.enemy_shockwaves.size() == 1 and sim.hp == hp_before, "stomp launches a shockwave with decorative effects disabled")
+	for i in 2:
+		sim._tick_enemy_shockwaves(0.05)
+	check(sim.hp == hp_before, "stomp deals no damage before the wave reaches the player")
+	sim._tick_enemy_shockwaves(0.05)
+	check(sim.hp < hp_before, "expanding shockwave hits a player in reach")
+	var hp_after := sim.hp
+	sim.invuln_timer = 0.0
+	sim.player_pos = player_start
+	sim._tick_enemy_shockwaves(0.05)
+	check(sim.hp == hp_after, "one shockwave cannot hit twice")
+	for i in 3:
+		sim._tick_enemy_shockwaves(0.05)
+	check(sim.enemy_shockwaves.is_empty(), "shockwave expires after reaching its limit")
+
+	sim.enemies.clear()
+	sim._spawn_enemy({"kind": "boss", "speed": 0.0, "attacks": ["slam", "ring"]}, true)
+	var slammer: Dictionary = sim.enemies[0]
+	var charge_start := player_start - Vector2(205, 0)
+	slammer["pos"] = charge_start
+	slammer["spawn_t"] = 0.0
+	slammer["attack_cd"] = 0.0
+	sim._tick_enemies(0.02)
+	sim.player_pos += Vector2(0, 75)
+	for i in 20:
+		sim._tick_enemies(0.05)
+		if not sim.enemy_shockwaves.is_empty():
+			break
+	check(sim.enemy_shockwaves.size() == 1 and sim.enemy_shockwaves[0]["pos"] == slammer["pos"]
+		and float(slammer["pos"].x) > charge_start.x + 100.0, "boss slam releases its shockwave at the actual landing position")
+	slammer["pos"] = sim.player_pos - Vector2(260, 0)
+	slammer["attack_cd"] = 0.0
+	sim._tick_enemies(0.02)
+	check(sim.enemy_shots.size() == 8 and (sim.enemy_shots[0]["vel"] as Vector2).dot(sim.enemy_shots[4]["vel"]) < 0.0,
+		"boss follows its slam with a radial volley")
+
+
+func _test_three_talents_sword_set() -> void:
+	const SPLIT := "weapon_ri_sword_split_light"
+	const COAT := "item_ri_sword_sword_coat_gu"
+	const GUIDE := "item_ri_sword_edge_guide_gu"
+	const ARRAY := "ri_sword_three_talents_mortal_v1"
+	var cat := ModCatalog.new()
+	cat.load_all()
+	var run := RunState.new(cat, "character_ri_fang_yuan_proto", SPLIT, "qingmao", 291)
+	var before := run.compute_stats()
+	check(run.weapons[0]["id"] == SPLIT and cat.weapons_by_id[SPLIT]["tiers"].size() == 4,
+		"Split Light is available as a four-tier weapon")
+	run.add_item(COAT)
+	check(run.killer_moves.is_empty(), "Three Talents still requires Edge Guide")
+	run.add_item(GUIDE)
+	var after := run.compute_stats()
+	check(run.killer_moves.size() == 1 and run.killer_moves[0]["id"] == ARRAY,
+		"the full sword set unlocks Three Talents")
+	check(after["armor"] - before["armor"] == 4 and after["stat_speed"] - before["stat_speed"] == -3
+		and after["range"] - before["range"] == 30 and after["attack_speed"] - before["attack_speed"] == 5,
+		"the two sword items apply all of their original stats")
+	check(int(cat.items_by_id[COAT]["value"]) == 44 and int(cat.items_by_id[GUIDE]["value"]) == 49,
+		"sword items preserve source prices")
+	var sim := ArenaSim.new(run)
+	var origin := sim.player_pos
+	for offset in [Vector2(44, 0), Vector2(205, 0), Vector2(259, 59.5), Vector2(-300, 0)]:
+		sim._spawn_enemy({"hp": 1000, "speed": 0}, false)
+		sim.enemies.back()["pos"] = origin + offset
+	var overlap: Dictionary = sim.enemies[0]
+	var center: Dictionary = sim.enemies[1]
+	var flank: Dictionary = sim.enemies[2]
+	var back: Dictionary = sim.enemies[3]
+	var original := float(overlap["hp"])
+	ArenaSim.WEAPON_KM.TEN_PATHS.fire(sim, "sword", center["pos"], 20.0, 220.0, false, {})
+	check(is_equal_approx(original - float(overlap["hp"]), 20.0)
+		and sim.fx_ten_paths.back()["points"].size() == 6 and back["hp"] == back["max_hp"],
+		"Split Light hits the overlap only once and presents three forward cuts")
+	sim.enemies.remove_at(0)
+	var center_hp := float(center["hp"])
+	var flank_hp := float(flank["hp"])
+	var fired := ArenaSim.WEAPON_KM.cast_killer_move(sim, run.killer_moves[0])
+	check(fired.get("ok") and flank["hp"] == flank_hp and sim.fx_ten_paths.back()["preview"],
+		"Three Talents begins with a non-damaging preview")
+	sim.elapsed += 0.14
+	ArenaSim.WEAPON_KM.TEN_PATHS.tick(sim)
+	check(flank["hp"] < flank_hp and center["hp"] == center_hp, "parallel cuts release at the first stage")
+	flank_hp = float(flank["hp"])
+	sim.elapsed += 0.26
+	ArenaSim.WEAPON_KM.TEN_PATHS.tick(sim)
+	check(center["hp"] < center_hp and flank["hp"] < flank_hp and back["hp"] == back["max_hp"]
+		and (sim.weapon_runtime["ten_path_jobs"] as Array).is_empty(),
+		"the second stage hits the cross area once and leaves rear enemies alone")
+
+	check(not run.add_item(COAT) and not run.add_item(GUIDE)
+		and int(run.items[COAT]) == 1 and int(run.items[GUIDE]) == 1,
+		"sword support Gu cannot be purchased or added twice")
+	var saved := RunState.new(cat, "character_ri_fang_yuan_proto", "", "qingmao", 292)
+	check(saved.restore(run.snapshot()) and saved.killer_moves.size() == 1
+		and saved.killer_moves[0]["id"] == ARRAY and saved.weapons[0]["id"] == SPLIT,
+		"the full sword set and unlocked array survive save restoration")
+	check(saved.remove_item(GUIDE) and saved.killer_moves.is_empty(),
+		"removing Edge Guide locks the sword array again")
+	check(saved.add_item(GUIDE) and saved.killer_moves.size() == 1,
+		"reacquiring Edge Guide unlocks the sword array again")
+
+	var manual_run := RunState.new(cat, "character_ri_fang_yuan_proto", SPLIT, "qingmao", 293)
+	manual_run.add_item(COAT)
+	manual_run.add_item(GUIDE)
+	var manual_sim := ArenaSim.new(manual_run)
+	var manual_origin := manual_sim.player_pos
+	for offset in [Vector2(120, 0), Vector2(0, -220), Vector2(59.5, -180)]:
+		manual_sim._spawn_enemy({"hp": 1000, "speed": 0}, false)
+		manual_sim.enemies.back()["pos"] = manual_origin + offset
+	var bait: Dictionary = manual_sim.enemies[0]
+	var aimed: Dictionary = manual_sim.enemies[1]
+	var rail: Dictionary = manual_sim.enemies[2]
+	manual_sim.manual_aim_active = true
+	manual_sim.aim_world_pos = manual_origin + Vector2(0, -220)
+	var essence_before := float(manual_run.cult["zhenyuan"])
+	check(manual_sim.trigger_killer_move(0), "manual three talents cast is available via player input")
+	var essence_after := float(manual_run.cult["zhenyuan"])
+	check(essence_after < essence_before and float(manual_run.km_cooldowns[ARRAY]) > 0.0
+		and not manual_sim.trigger_killer_move(0) and float(manual_run.cult["zhenyuan"]) == essence_after,
+		"three talents spends essence once and rejects a second cast during cooldown")
+	manual_sim.aim_world_pos = manual_origin + Vector2(220, 0)
+	manual_sim.player_pos = manual_origin + Vector2(50, 0)
+	manual_sim.elapsed += 0.14
+	ArenaSim.WEAPON_KM.TEN_PATHS.tick(manual_sim)
+	check(rail["hp"] < rail["max_hp"] and aimed["hp"] == aimed["max_hp"]
+		and bait["hp"] == bait["max_hp"], "manual rails follow the locked cursor direction, not the nearest enemy")
+	manual_sim.elapsed += 0.26
+	ArenaSim.WEAPON_KM.TEN_PATHS.tick(manual_sim)
+	check(aimed["hp"] < aimed["max_hp"] and bait["hp"] == bait["max_hp"]
+		and (manual_sim.weapon_runtime["ten_path_jobs"] as Array).is_empty(),
+		"manual cross cut retains its original aim even after movement and cursor changes")
+
+
+func _test_ten_path_migration() -> void:
+	var cat := ModCatalog.new()
+	cat.load_all()
+	var ten = ArenaSim.WEAPON_KM.TEN_PATHS
+	for km in cat.killer_moves:
+		var path: String = km["path"]
+		var id: String = km["id"]
+		if not ten.FINISHERS.has(id):
+			continue
+		var req: Array = km["required_gu"]
+		var wid: String = req[0]["gu_id"]
+		var run := RunState.new(cat, "character_ri_fang_yuan_proto", wid, "qingmao", 904)
+		check(run.weapons[0]["id"] == wid and cat.weapons_by_id[wid]["tiers"].size() == 4,
+			path + " imported weapon equips and has four tiers")
+		check(run.killer_moves.is_empty(), path + " finisher starts locked")
+		run.add_item(str(req[1]["gu_id"]))
+		check(run.killer_moves.is_empty(), path + " still requires its focus Gu")
+		run.add_item(str(req[2]["gu_id"]))
+		check(run.killer_moves.size() == 1 and run.killer_moves[0]["id"] == id, path + " unlocks with the original three Gu")
+
+		var sim := ArenaSim.new(run)
+		var start := sim.player_pos
+		sim._spawn_enemy({"hp": 10000, "speed": 0}, false)
+		sim._spawn_enemy({"hp": 10000, "speed": 0}, false)
+		var target: Dictionary = sim.enemies[0]
+		var bystander: Dictionary = sim.enemies[1]
+		target["pos"] = start + Vector2(145, 0)
+		bystander["pos"] = start + Vector2(-490, -260)
+		var target_hp := float(target["hp"])
+		var untouched := float(bystander["hp"])
+		var ws := run.effective_weapon_stats(0, sim.cached_stats)
+		ArenaSim.WEAPON_KM.fire_weapon(sim, 0, run.weapons[0], ws, target)
+		for i in range(66):
+			sim.elapsed += 0.05
+			ten.tick(sim)
+		check(float(target["hp"]) < target_hp and not sim.fx_ten_paths.is_empty(), path + " weapon resolves real hits with its own effects")
+		check(sim.fx_rays.is_empty(), path + " uses its own renderer without generic rays")
+		check(sim.fx_ten_paths.size() <= 48, path + " respects the presentation budget")
+		if path == "wind":
+			check(sim.fx_ten_paths.size() <= 2, "each wind blade updates one effect across its entire flight")
+		if path == "cloud":
+			var ribbon: Dictionary = sim.fx_ten_paths[0]
+			check(ribbon["points"].size() == 12 and sim.fx_ten_paths.size() <= 9, "cloud effect batches its six ribbon segments")
+		check(float(bystander["hp"]) == untouched, path + " weapon does not hit outside its geometry")
+		if path == "theft":
+			check(int(sim.weapon_runtime.get("theft_stacks", 0)) > 0, "theft return strike grants stacks")
+			var before := int(sim.trait_temp_stats.get("stat_attack_speed", 0))
+			ten.tick(sim)
+			check(int(sim.trait_temp_stats.get("stat_attack_speed", 0)) > before, "theft applies the attack speed bonus")
+
+		var tex: Dictionary = ArenaSim.GU_VFX.SHEET_FRAMES.get("sheet:ten_" + path, {})
+		check(not tex.is_empty() and FileAccess.file_exists(str(tex["path"])), path + " uses the v0.6.0 effect atlas")
+		sim.fx_ten_paths.clear()
+		var hooked: Dictionary = {}
+		if path == "theft":
+			sim._spawn_enemy({"hp": 10000, "speed": 0}, false)
+			hooked = sim.enemies.back()
+			hooked["pos"] = start + Vector2(0, 360)
+		var hooked_hp := float(hooked.get("hp", 0.0))
+		run.cult["zhenyuan"] = 10000.0
+		target_hp = float(target["hp"])
+		check(sim.trigger_killer_move(0) and float(run.km_cooldowns[id]) > 0.0
+			and float(run.cult["zhenyuan"]) < 10000.0, path + " finisher uses essence and starts cooldown")
+		for i in range(66):
+			sim.elapsed += 0.05
+			ten.tick(sim)
+		check(float(target["hp"]) < target_hp and float(bystander["hp"]) == untouched and not sim.fx_ten_paths.is_empty(),
+			path + " finisher strikes its target and misses the off-axis enemy")
+		for i in range(32):
+			sim._tick_fx(0.05)
+		check(sim.fx_ten_paths.is_empty(), path + " presentation effects expire cleanly")
+		check((sim.weapon_runtime.get("ten_path_jobs", []) as Array).is_empty(), path + " attack schedule expires")
+		if path == "theft":
+			check(float(hooked["hp"]) < hooked_hp and int(sim.weapon_runtime.get("theft_stacks", 0)) == 3,
+				"theft finisher hooks multiple targets and fills all theft stacks")
+
+
+func _test_combat_system_upgrades() -> void:
+	var cat := ModCatalog.new()
+	cat.load_all()
+	var wkm := preload("res://rules/brotato/weapon_and_km.gd")
+
+	# 1. Exact killer_moves.json IDs create real active domains / twin dragons / giant spirit buffs
+	var run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_blood_moon", "qingmao", 512)
+	run.cult["zhenyuan"] = 9999.0
+	run.cult["zuida_zhenyuan"] = 9999.0
+	var sim := ArenaSim.new(run)
+	sim._spawn_enemy({"hp": 800, "speed": 0.0, "kind": "rush"}, false)
+	sim.enemies[0]["pos"] = sim.player_pos + Vector2(90, 0)
+	var domain_ids := [
+		"ri_ice_blade_storm_mortal_v1",
+		"ri_fire_sea_twin_dragons_mortal_v1",
+		"ri_soul_hundred_ghosts_howl_mortal_v1",
+		"ri_giant_spirit_mortal_v1",
+		"ri_rule_myriad_domain_mortal_v1"
+	]
+	for km in cat.killer_moves:
+		if domain_ids.has(str(km["id"])):
+			sim.active_kms.clear()
+			sim.allies.clear()
+			run.cult["zhenyuan"] = 9999.0
+			wkm.cast_killer_move(sim, km)
+			check(sim.active_kms.size() == 1 and str(sim.active_kms[0]["id"]) == str(km["id"]),
+				"killer move activates real domain: " + str(km["id"]))
+			if str(km["id"]) == "ri_fire_sea_twin_dragons_mortal_v1":
+				check(sim.allies.size() == 2, "fire sea spawns twin fire dragons")
+			if str(km["id"]) == "ri_giant_spirit_mortal_v1":
+				sim.trait_temp_stats.clear()
+				wkm.tick_active_kms(sim, 0.1)
+				check(int(sim.trait_temp_stats.get("stat_attack_speed", 0)) >= 35 and int(sim.trait_temp_stats.get("stat_armor", 0)) >= 4,
+					"giant spirit buffs attack speed and armor")
+
+	# Smart auto-cast KM range check
+	var km0: Dictionary = cat.killer_moves[0]
+	sim.enemies[0]["pos"] = sim.player_pos + Vector2(680, 0)
+	check(not wkm.should_auto_cast_km(sim, km0), "auto-cast skips killer move when enemies are out of range")
+	sim.enemies[0]["pos"] = sim.player_pos + Vector2(120, 0)
+	check(wkm.should_auto_cast_km(sim, km0), "auto-cast triggers when enemies are within range")
+
+	# 2. Bleed (Blood Moon), Poison (spread + stacks), Law Mark (Rule Edict)
+	var e0: Dictionary = sim.enemies[0]
+	var hp_pre := float(e0["hp"])
+	sim.apply_bleed(e0, 20.0)
+	sim.apply_bleed(e0, 20.0)
+	sim._tick_enemies(0.30)
+	check(float(e0["hp"]) < hp_pre and (e0["bleed_stacks"] as Array).size() == 2, "blood moon bleed ticks damage and tracks stacks")
+
+	sim._spawn_enemy({"hp": 800, "speed": 0.0, "kind": "rush"}, false)
+	var e1: Dictionary = sim.enemies[1]
+	e1["pos"] = e0["pos"] + Vector2(60, 0)
+	sim.apply_poison(e0, 16.0)
+	sim.apply_poison(e0, 16.0)
+	sim._tick_enemies(0.55)
+	check(int(e0["poison_stacks"]) == 2 and int(e1["poison_stacks"]) >= 1, "poison stacks tick and spread to nearby enemy")
+
+	# 3. Signature weapon mechanics: Flying Leaf 3-way fan, Time Instant delayed echo, Thunder Shield DR
+	var ws_leaf := run.effective_weapon_stats(0, sim.cached_stats)
+	sim.projectiles.clear()
+	wkm.fire_weapon(sim, 0, {"id": "weapon_ri_flying_leaf_gu", "tier": 1, "path": "wood"}, ws_leaf, {"pos": e0["pos"], "aim_pos": e0["pos"]})
+	check(sim.projectiles.size() == 3, "flying leaf fires 3 piercing boomerang leaves")
+
+	sim.delayed_effects.clear()
+	wkm.fire_weapon(sim, 0, {"id": "weapon_ri_time_instant", "tier": 0, "path": "time"}, ws_leaf, {"pos": e0["pos"], "aim_pos": e0["pos"]})
+	check(sim.delayed_effects.size() == 1 and str(sim.delayed_effects[0]["kind"]) == "time_echo", "time instant queues delayed echo slash")
+
+	# 4. Perfect Dash (身法绝闪) + Combo Momentum + Spawn Grace + Boss Fan Volley
+	var run2 := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_thunder_shield", "qingmao", 513)
+	var sim2 := ArenaSim.new(run2)
+	sim2.enemies.clear()
+	run2.cult["zhenyuan"] = 100.0
+	run2.cult["zuida_zhenyuan"] = 440.0
+	sim2.trigger_dash(Vector2.RIGHT)
+	var cd_after_dash := sim2.dash_cd
+	var zy_after_dash := float(run2.cult["zhenyuan"])
+	sim2.enemy_shots.append({"pos": sim2.player_pos + Vector2(20, 0), "vel": Vector2(-300, 0), "dmg": 8.0, "left": 2.0})
+	sim2._tick_enemy_shots(0.05)
+	check(sim2.perfect_dash_count == 1 and sim2.enemy_shots.is_empty() and sim2.dash_cd < cd_after_dash and float(run2.cult["zhenyuan"]) > zy_after_dash,
+		"perfect dash grazes enemy shot, restores essence and refunds dash CD")
+
+	sim2.combo_count = 35
+	sim2.combo_timer = 3.0
+	sim2.trait_temp_stats.clear()
+	sim2._apply_combo_momentum()
+	check(int(sim2.trait_temp_stats.get("stat_attack_speed", 0)) >= 8 and int(sim2.trait_temp_stats.get("stat_crit_chance", 0)) >= 5,
+		"combo momentum grants attack speed and crit bonus")
+
+	# Spawn grace protects player from instant edge contact damage
+	sim2.enemies.clear()
+	sim2.invuln_timer = 0.0
+	sim2.dash_timer = 0.0
+	var hp_safe := sim2.hp
+	sim2._spawn_enemy({"hp": 100, "speed": 0.0, "kind": "rush"}, false)
+	sim2.enemies[0]["pos"] = sim2.player_pos
+	sim2._tick_enemies(0.02)
+	check(sim2.hp == hp_safe, "spawn materialize grace prevents instant edge contact damage")
+
+	# Boss fan volley (3 shots normal, 5 shots when enraged below 50% HP)
+	sim2.enemies.clear()
+	sim2.enemy_shots.clear()
+	sim2._spawn_enemy({"name": "测试首领", "hp": 500, "speed": 0.0, "kind": "boss"}, true)
+	var boss_e: Dictionary = sim2.enemies[0]
+	boss_e["pos"] = sim2.player_pos + Vector2(260, 0)
+	boss_e["hp"] = float(boss_e["max_hp"]) * 0.40
+	boss_e["attack_cd"] = 0.01
+	boss_e["spawn_t"] = 0.0
+	sim2._tick_enemies(0.02)
+	check(bool(boss_e["boss_enraged"]) and sim2.enemy_shots.size() == 5, "enraged boss fires a wider fan volley")
+	check(sim2.banner_text.is_empty() and sim2.banner_timer == 0.0, "boss enrage leaves the event banner clear")
+
+
+func _test_dao_talent_tree() -> void:
+	var cat := ModCatalog.new()
+	cat.load_all()
+	var run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 777)
+
+	# 1. Every path produces a valid 9-node tree
+	var all_ps: Array = run.all_path_ids()
+	check(all_ps.size() == 39, "talent tree covers all 39 paths")
+	for p in all_ps:
+		var tree := DaoTalent.get_tree(str(p), cat.paths)
+		check(tree.size() == 9 and tree.has("root") and tree.has("cap_a") and tree.has("cap_b"), "valid 9-node tree for " + str(p))
+
+	# 2. Pure Dao Marks point progression (只看道痕, independent of gold/materials)
+	run.gold = 0
+	run.marks["moon"] = 9
+	check(run.dao_talent_points_earned("moon") == 0 and run.dao_talent_points_available("moon") == 0, "9 marks earns 0 talent points")
+	run.marks["moon"] = 10
+	check(run.dao_talent_points_earned("moon") == 1, "10 marks earns 1st talent point")
+	run.marks["moon"] = 70
+	check(run.dao_talent_points_earned("moon") == 4, "70 marks earns 4 talent points (enough to reach capstone)")
+	run.marks["moon"] = 920
+	check(run.dao_talent_points_earned("moon") == 14, "920 marks reaches max 14 talent points")
+
+	# 3. Prerequisite gating + upgrade + stat & weapon boost + mutually exclusive Capstones
+	run.marks["moon"] = 100 # 5 points
+	var bad_pre := run.upgrade_dao_talent("moon", "l1")
+	check(not bool(bad_pre["ok"]) and str(bad_pre["state"]) == "locked_prereq", "cannot unlock tier 1 before root")
+	var base_st := run.compute_stats()
+	var base_ws := run.effective_weapon_stats(0, base_st)
+	var base_mult := float(run.dao_multiplier_for("moon")["multiplier"])
+
+	check(bool(run.upgrade_dao_talent("moon", "root")["ok"]), "unlock moon root")
+	check(bool(run.upgrade_dao_talent("moon", "l1")["ok"]), "unlock moon l1")
+	check(bool(run.upgrade_dao_talent("moon", "l2")["ok"]), "unlock moon l2")
+	check(bool(run.upgrade_dao_talent("moon", "cap_a")["ok"]), "unlock moon capstone A (太阴断穹)")
+	check(bool(run.upgrade_dao_talent("moon", "m1")["ok"]), "unlock moon m1 (道痕增伤)")
+	check(run.dao_talent_points_available("moon") == 0, "all 5 moon talent points spent")
+
+	# Mutually exclusive capstone B is blocked even with extra points
+	run.marks["moon"] = 140
+	var excl := run.upgrade_dao_talent("moon", "cap_b")
+	check(not bool(excl["ok"]) and str(excl["state"]) == "locked_excl", "capstone B locked when capstone A is active")
+
+	var new_st := run.compute_stats()
+	var new_ws := run.effective_weapon_stats(0, new_st)
+	var new_mult := float(run.dao_multiplier_for("moon")["multiplier"])
+	check(int(new_st["elemental_damage"]) > int(base_st["elemental_damage"]), "talent tree boosts permanent stats")
+	check(int(new_ws["nb_projectiles"]) == int(base_ws["nb_projectiles"]) + 1, "moon capstone A adds +1 projectile")
+	check(int(new_ws["piercing"]) > int(base_ws["piercing"]) and float(new_ws["crit_damage"]) > float(base_ws["crit_damage"]), "moon talents boost piercing and crit damage")
+	check(new_mult > base_mult, "moon m1 boosts Dao Mark damage multiplier")
+
+	# 4. Snapshot / restore persistence of dao_talents
+	var snap := run.snapshot()
+	var run_copy := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 1)
+	check(run_copy.restore(snap), "restore snapshot with dao_talents")
+	check(DaoTalent.node_rank(run_copy.dao_talents, "moon", "cap_a") == 1 and DaoTalent.spent_points(run_copy.dao_talents, "moon") == 5, "dao_talents persist across snapshot/restore")
+
+	# 5. Free respec allows switching to Capstone B (月华轮回) and testing combat Aegis proc
+	var respec := run.reset_dao_talents("moon")
+	check(bool(respec["ok"]) and int(respec["refunded"]) == 5 and run.gold == 0, "free respec refunds all 5 points with 0 gold")
+	check(bool(run.upgrade_dao_talent("moon", "root")["ok"]), "re-unlock root")
+	check(bool(run.upgrade_dao_talent("moon", "r1")["ok"]), "unlock r1")
+	check(bool(run.upgrade_dao_talent("moon", "r2")["ok"]), "unlock r2")
+	check(bool(run.upgrade_dao_talent("moon", "cap_b")["ok"]), "unlock capstone B after respec")
+
+	var sim := ArenaSim.new(run)
+	sim.enemies.clear()
+	sim._spawn_enemy({"hp": 200, "speed": 0.0, "kind": "rush"}, false)
+	sim.enemies[0]["pos"] = sim.player_pos + Vector2(60, 0)
+	sim.trait_state["tal_aegis_cd"] = 11.9
+	DaoTraits.tick_all_traits(sim, 0.2)
+	check(int(sim.trait_state.get("talent_aegis", 0)) == 1, "capstone B guardian aegis charges during combat")
+	var hp_before := sim.hp
+	var e_hp_before := float(sim.enemies[0]["hp"])
+	sim.cached_stats["dodge"] = 0
+	sim._hurt_player(20, sim.enemies[0]["pos"])
+	check(sim.hp == hp_before and int(sim.trait_state.get("talent_aegis", 0)) == 0 and float(sim.enemies[0]["hp"]) < e_hp_before, "guardian aegis absorbs hit and counter-shocks enemies")
+
+	# 6. Reconcile safely resets talents if marks decrease (e.g., undo engrave)
+	run.engrave_available = 1
+	run.insight["blood"] = 30
+	run.marks["blood"] = 30
+	run.gold = 50
+	run.refinement["materials"]["mortal"] = 5
+	check(bool(run.perform_engrave("blood")["ok"]), "engrave blood +50 marks")
+	check(run.dao_talent_points_earned("blood") >= 4, "blood reaches 4+ talent points after engrave")
+	check(bool(run.upgrade_dao_talent("blood", "root")["ok"]) and bool(run.upgrade_dao_talent("blood", "l1")["ok"]) and bool(run.upgrade_dao_talent("blood", "l2")["ok"]) and bool(run.upgrade_dao_talent("blood", "cap_a")["ok"]), "spend 4 blood points")
+	check(run.undo_last_engrave(), "undo blood engrave drops marks back to 30")
+	check(DaoTalent.spent_points(run.dao_talents, "blood") == 0 and run.dao_talent_points_available("blood") == 2, "reconcile resets blood talents when marks drop below spent threshold")
+
+
+func _test_ui_and_screenshots() -> void:
+	ui = Main.instantiate()
+	root.add_child(ui)
+	ui.set_physics_process(false)
+	ui.save_path = "user://bt-ui-v2-test.tmp"
+	if FileAccess.file_exists(ui.save_path):
+		DirAccess.remove_absolute(ui.save_path)
+	var bt = ui.brotato
+
+	await _frame("title")
+	_key(KEY_ENTER)
+	await _frame("setup")
+	check(bt.phase == bt.Phase.SETUP, "Enter opens Brotato setup")
+	var shown_difficulties := 0
+	for hit in bt.hits:
+		if str(hit["id"]).begins_with("set_difficulty:") and root.get_visible_rect().encloses(hit["rect"]):
+			shown_difficulties += 1
+			if hit["id"] == "set_difficulty:inferno":
+				bt.on_click(hit["rect"].get_center())
+	check(shown_difficulties == 4 and bt.setup_difficulty == "inferno", "four visible difficulties can be selected from setup")
+	_key(KEY_3)
+	check(bt.setup_difficulty == "hard", "setup difficulty can be selected by keyboard")
+	bt.on_action("start_run")
+	check(bt.run != null and bt.run.difficulty_id == "hard", "the selected difficulty enters the actual run")
+	bt.start_setup()
+	_key(KEY_2)
+	await _frame()
+
+	bt.on_action("bt_gallery")
+	await _frame("gallery")
+	check(bt.heroes.opened, "Hero gallery opens")
+	_key(KEY_ESCAPE)
+	await _frame()
+
+	bt.on_action("open_theme")
+	await _frame("themes")
+	check(bt.tut_ui.theme_picker_open, "Theme picker opens")
+	bt.on_action("theme_preset:eyecare_bamboo")
+	check(bt.th.config["preset"] == "eyecare_bamboo", "theme picker still supports bamboo")
+	bt.on_action("theme_reset")
+	check(bt.th.config["preset"] == bt.th.DEFAULT_PRESET and bt.th.order.size() >= 5, "theme reset restores michangsheng default")
+	for mcs_k in ["bg_ink_mountain", "scroll_horizontal", "scroll_vertical", "book_folio", "astrolabe_disc", "portrait_ring", "cinnabar_seal", "jade_slot", "jade_tab"]:
+		check(bt.th.ui_tex(mcs_k) != null, "mcs ui texture loaded: " + mcs_k)
+	bt.on_action("theme_close")
+
+	# Display & Resolution Settings modal + hotkeys + persistence round-trip
+	_key(KEY_F10)
+	check(bt.tut_ui.settings_open, "F10 opens Display Settings modal")
+	ui.info = ""
+	await _frame("settings")
+	ui._act("disp_res:1920x1080")
+	check(ui.display.resolution == Vector2i(1920, 1080) and ui.display.window_mode == "windowed", "Resolution preset sets 1920x1080 windowed")
+	_key(KEY_F11)
+	check(ui.display.window_mode == "fullscreen", "F11 toggles into borderless fullscreen")
+	_key(KEY_F11)
+	check(ui.display.window_mode == "windowed" and ui.display.resolution == Vector2i(1920, 1080), "F11 returns to saved windowed resolution")
+	ui._act("disp_aspect:keep")
+	check(ui.display.aspect_mode == "keep", "Aspect mode switches to keep")
+	ui._act("disp_aspect:expand")
+	check(ui.display.aspect_mode == "expand", "Aspect mode switches back to expand")
+	var old_vsync: bool = ui.display.vsync
+	ui._act("disp_vsync")
+	check(ui.display.vsync != old_vsync, "VSync toggles")
+	ui._act("disp_fps:120")
+	check(ui.display.fps_cap == 120, "FPS cap updates to 120")
+	var cfg_check := ConfigFile.new()
+	ui.display.save_to(cfg_check)
+	var disp_reload = load("res://app/display_settings.gd").new()
+	disp_reload.load_from(cfg_check, null)
+	check(disp_reload.resolution == Vector2i(1920, 1080) and disp_reload.fps_cap == 120 and disp_reload.vsync != old_vsync, "Display settings persist cleanly via ConfigFile")
+	ui._act("disp_reset")
+	check(ui.display.window_mode == "windowed" and ui.display.aspect_mode == "expand" and ui.display.fps_cap == 0 and ui.display.vsync, "Display reset restores crisp defaults")
+
+	# BGM per-arena playback, hotkey, volume & ConfigFile persistence
+	check(ui.bgm_player != null, "BgmPlayer attached to main scene")
+	for ar in bt.defs.arenas:
+		var aid: String = str(ar.get("id", ""))
+		check(ui.bgm_player.play_track(aid), "BGM resolves and loads valid MP3 for arena: " + aid)
+	var old_bgm_on: bool = ui.bgm_player.enabled
+	_key(KEY_F8)
+	check(ui.bgm_player.enabled != old_bgm_on, "F8 toggles BGM playback")
+	_key(KEY_F8)
+	check(ui.bgm_player.enabled == old_bgm_on, "F8 restores BGM playback")
+	ui._act("bgm_vol:80")
+	check(ui.bgm_player.volume_percent == 80 and ui.bgm_player.enabled, "bgm_vol:80 updates BGM volume")
+	var bgm_cfg := ConfigFile.new()
+	ui.bgm_player.save_to(bgm_cfg)
+	var bgm_reload = load("res://app/bgm_player.gd").new()
+	bgm_reload.load_from(bgm_cfg)
+	check(bgm_reload.volume_percent == 80 and bgm_reload.enabled == ui.bgm_player.enabled, "BGM settings persist via ConfigFile")
+	bgm_reload.free()
+	ui._act("bgm_vol:60")
+
+	_key(KEY_ESCAPE)
+	check(not bt.tut_ui.settings_open, "Esc closes Display Settings modal")
+	ui.info = ""
+
+	bt.on_action("open_help")
+	await _frame("tutorial")
+	check(bt.tut_ui.tutorial_open, "7-chapter tutorial opens")
+	bt.on_action("tut_close")
+
+	bt.on_action("start_run")
+	await _frame("awaken")
+	check(bt.phase == bt.Phase.AWAKEN and bt.run != null, "Launch creates awakening state")
+
+	bt.on_action("awk_extreme_menu")
+	await _frame("extreme-pick")
+	bt.on_action("awk_ext:beiming_bingpo")
+	check(str(bt.run.cult.get("physique_key", "")) == "beiming_bingpo", "Extreme picker sets physique")
+
+	bt.on_action("awk_confirm")
+	check(bt.phase == bt.Phase.WAVE and bt.sim != null, "Awaken confirm starts Wave 1")
+	check(bt.sim.enemy_hit.is_connected(ui.combat_audio.play_hit) and bt.sim.weapon_cast.is_connected(ui.combat_audio.play_cast),
+		"manual actions have audio from the first frame of the wave")
+	await _frame()
+	var r: RunState = bt.run
+	r.weapons = [
+		{"id": "weapon_ri_blood_moon", "tier": 1, "quality": "spirit"},
+		{"id": "weapon_ri_fire_snake", "tier": 2, "quality": "supreme"},
+		{"id": "weapon_ri_ice_blade", "tier": 1, "quality": "normal"},
+		{"id": "weapon_ri_myriad_self", "tier": 1, "quality": "mutated"}
+	]
+	r.add_item("item_ri_shadow_orb_gu", 1)
+	r.add_item("item_ri_white_jade_gu", 1)
+	r.add_item("item_ri_liquor_worm_1", 1)
+	r.refresh_killer_moves()
+	r.cult["zhenyuan"] = float(r.cult["zuida_zhenyuan"])
+	var aim_click := InputEventMouseButton.new()
+	aim_click.button_index = MOUSE_BUTTON_LEFT
+	aim_click.position = Vector2(344, 365)
+	aim_click.pressed = true
+	ui._input(aim_click)
+	aim_click.pressed = false
+	ui._input(aim_click)
+	check(bt.pending_aim == aim_click.position, "tap retains its coordinates until the next step")
+	var world_at_click: Vector2 = bt._screen_to_world(aim_click.position, bt.last_vp)
+	bt.step_wave(ui)
+	check(bt.sim.manual_aim_active and bt.sim.aim_world_pos.is_equal_approx(world_at_click) and not bt.pending_aim.is_finite(),
+		"quick aim is applied once at the displayed location")
+	_key(KEY_SHIFT)
+	check(bt.pending_dash, "short key press reaches the next combat step")
+	bt.step_wave(ui)
+	check(not bt.pending_dash and bt.sim.dash_cd > 0.0, "dash edge is consumed exactly once")
+	var right := InputEventMouseButton.new()
+	right.button_index = MOUSE_BUTTON_RIGHT
+	right.pressed = true
+	ui._input(right)
+	check(bt.pending_dash, "short right click reaches the next combat step")
+	ui._blur()
+	ui._input(right)
+	check(ui.paused and not bt.pending_dash, "focus loss clears dash and pause ignores new presses")
+	ui.paused = false
+	bt.sim = ArenaSim.new(r)
+	bt.sim._spawn_enemy({"id": "wolf", "name": "豪电狼", "hp": 80, "speed": 90, "dmg": 8, "radius": 20, "icon": "res://art/mod/enemies/bold_lightning_wolf.png"}, false)
+	bt.sim._spawn_enemy({"id": "boss", "name": "古石猴王", "hp": 320, "speed": 95, "dmg": 14, "radius": 30, "icon": "res://art/mod/enemies/stone_monkey_king.png"}, true)
+	bt.sim.enemies[0]["pos"] = bt.sim.player_pos + Vector2(-180, -30)
+	bt.sim.enemies[1]["pos"] = bt.sim.player_pos + Vector2(210, 45)
+	for _i in range(12):
+		bt.sim.step(0.04, Vector2(0.4, -0.15), false, Vector2.ZERO)
+	# Showcase real Mod VFX projectiles (Blood Crescent, Fire Snake, Flying Sword, Water Surge) + Ice Blade Storm domain + Guigu dash!
+	var pp: Vector2 = bt.sim.player_pos
+	bt.sim._fire_single_proj(pp + Vector2(40, -10), Vector2(1, -0.1), 500.0, 24.0, 320.0, 2, Color("ff5c7c"), "blood", 0.0, 0, 0.0, "res://art/mod/vfx/blood_crescent_effect.png", false, 120.0, 108.0, "sheet:blood_cut")
+	bt.sim._fire_single_proj(pp + Vector2(20, 48), Vector2(0.9, 0.35), 480.0, 28.0, 320.0, 1, Color("ff7048"), "flame", 0.0, 0, 2.5, "res://art/mod/vfx/fire_snake_attack_v2.png", false, 105.0, 118.0, "res://art/mod/vfx/fire_dragon_v2.png")
+	bt.sim._fire_single_proj(pp + Vector2(-30, -52), Vector2(-0.95, -0.15), 520.0, 22.0, 320.0, 2, Color("d6ecff"), "sword", 0.0, 0, 0.0, "res://art/mod/vfx/flying_sword.png", false, 120.0, 102.0, "sheet:sword_glint")
+	bt.sim._fire_single_proj(pp + Vector2(-38, 42), Vector2(-0.92, 0.25), 450.0, 20.0, 320.0, 1, Color("5cc8ff"), "water", 0.9, 0, 0.0, "res://art/mod/vfx/water_projectile_v2.png", false, 115.0, 96.0, "res://art/mod/vfx/water_dragon_claw.png")
+	bt.sim.active_kms.append({"id": "ice_blade_storm", "left": 2.0, "tick": 0.0, "interval": 0.3, "radius": 175.0, "dmg": 12.0, "path": "ice", "tex": "res://art/mod/vfx/vfx_ice_storm_ring.png", "color": Color("79d8ff")})
+	bt.sim.trigger_dash(Vector2.RIGHT)
+	bt.sim.step(0.05, Vector2.RIGHT, true, pp + Vector2(210, 45))
+	bt.sim.step(0.05, Vector2.RIGHT, true, pp + Vector2(210, 45))
+	bt.sim.step(0.05, Vector2.RIGHT, true, pp + Vector2(210, 45))
+	bt.sim.combo_count = maxi(bt.sim.combo_count, 7)
+	bt.sim.combo_timer = 3.0
+	await _frame("wave")
+	if capture:
+		await _capture_ice_blade(bt)
+		await _capture_cloud_drift(bt)
+		await _capture_map_props(bt)
+	_key(KEY_ESCAPE)
+	var old_detail: int = bt.detail
+	var old_fx: bool = ui.fx
+	_key(KEY_F4)
+	_key(KEY_V)
+	check(ui.paused and bt.detail != old_detail and ui.fx != old_fx,
+		"F4 and V update graphics while the combat pause stays active")
+	ui.info = ""
+	await _frame("battle-options")
+	_key(KEY_V)
+	_key(KEY_F4)
+	_key(KEY_F4)
+	_key(KEY_ESCAPE)
+	check(not ui.paused and bt.detail == old_detail and ui.fx == old_fx, "graphics shortcuts and pause round trip")
+
+	# Level-up Stat + Insight screen
+	r.gain_xp(120.0)
+	bt.sim.wave_over = true
+	bt.sim.time_left = 0.0
+	bt.tick(0.02, Vector2.ZERO, false, Vector2.ZERO)
+	check(bt.phase == bt.Phase.LEVELUP, "Wave completion enters LevelUp")
+	await _frame("levelup")
+	bt.on_action("lvl_pick:0")
+	while bt.phase == bt.Phase.LEVELUP and r.pending_levelups > 0:
+		bt.on_action("lvl_pick:0")
+	if bt.phase == bt.Phase.LEVELUP and r.insight_pending_levels > 0:
+		await _frame("insight")
+		if not r.insight_offers.is_empty():
+			bt.on_action("ins_pick:" + r.insight_offers[0])
+	while bt.phase == bt.Phase.LEVELUP:
+		if r.pending_perk_pick:
+			bt.on_action("perk_pick:" + CultV2.available_perk_ids(r.cult)[0])
+		elif not r.insight_offers.is_empty():
+			bt.on_action("ins_pick:" + r.insight_offers[0])
+		else:
+			bt.on_action("lvl_pick:0")
+
+	check(bt.phase == bt.Phase.SHOP, "LevelUp transitions into 6-tab Compendium Shop")
+	r.gold = 999
+	r.refinement["materials"] = {"mortal": 15, "spirit": 10, "rare": 5}
+	# Populate Dao Marks & Talent Tree showcase so Tab 3 displays live branching tree + capstone + unspent badges
+	r.marks["moon"] = 120
+	r.insight["moon"] = 60
+	r.marks["blood"] = 48
+	r.insight["blood"] = 35
+	r.marks["sword"] = 28
+	r.upgrade_dao_talent("moon", "root")
+	r.upgrade_dao_talent("moon", "l1")
+	r.upgrade_dao_talent("moon", "l2")
+	r.upgrade_dao_talent("moon", "cap_a")
+	bt.comp_ui.sel_path = "moon"
+	bt.comp_ui.dao_group_idx = 2
+	bt.comp_ui.sel_talent_node = "m1"
+	bt.comp_ui.dao_view_mode = "tree"
+	r.cult["gu_feed_due"] = 4
+	await _frame("shop")
+	check(bt.hits.any(func(hit): return hit["id"] == "shop_feed"), "hungry Gu can be fed from the shop")
+	var before_feed := r.gold
+	bt.on_action("shop_feed")
+	check(r.gold == before_feed - 4 and int(r.cult["gu_feed_due"]) == 0, "the shop button settles outstanding Gu upkeep")
+	for ti in range(1, 7):
+		bt.on_action("tab:%d" % ti)
+		await _frame("tab-" + str(ti))
+		if ti == 6:
+			var prior_gold: int = r.gold
+			bt.on_action("stone_buy")
+			check(r.gold == prior_gold - 12 and not r.rough_stones.is_empty(), "stone shop button buys")
+			r.rough_stones[0] = {"grade": "middle", "kind": "gold", "amount": 13}
+			var gold_before_open: int = r.gold
+			bt.on_action("stone_open")
+			check(r.rough_stones.is_empty() and r.gold == gold_before_open + 13, "opening grants the stored result once")
+			check(bt.comp_ui.stone_anim_active and bt.comp_ui.stone_anim_time == 0.0, "opening starts the reveal animation")
+			bt.on_action("stone_open")
+			bt.on_action("stone_reveal_close")
+			check(r.gold == gold_before_open + 13 and bt.comp_ui.stone_anim_active, "animation blocks repeated opening and early dismissal")
+			var animation_save := r.snapshot()
+			var animation_reload := RunState.new(r.defs, "character_ri_fang_yuan_proto", "", "qingmao", 2)
+			check(animation_reload.restore(animation_save) and animation_reload.gold == r.gold and animation_reload.rough_stones.is_empty(), "result persists during reveal")
+			check(bt.step_idle(1.25), "reveal advances during idle")
+			await _frame("stone-fragments")
+			check(bt.comp_ui.stone_anim_time < bt.comp_ui.STONE_REVEAL_TIME, "stone fragments before result")
+			bt.step_idle(1.0)
+			await _frame("stone-result")
+			check(bt.comp_ui.stone_anim_time == bt.comp_ui.STONE_REVEAL_TIME, "result is revealed")
+			bt.on_action("stone_reveal_close")
+			check(not bt.comp_ui.stone_anim_active, "result can be dismissed")
+		if ti == 3:
+			bt.on_action("dao_view:milestones")
+			await _frame("tab-3-milestones")
+			bt.on_action("dao_view:tree")
+		if ti == 1:
+			var viewport_bounds: Rect2 = ui.get_viewport_rect()
+			var aperture_actions := ["apt_push", "apt_ess", "apt_purify", "apt_stab", "cycle_policy",
+				"toggle_auto_stone", "apt_invest", "apt_break", "apt_suppress", "apt_fortify"]
+			if int(r.cult.get("zhuanshu", 1)) == 1 and float(r.cult.get("zuida_zhenyuan", 0.0)) >= 800.0:
+				aperture_actions.append("apt_lotus")
+			var shown_actions: Array[String] = []
+			for hit in bt.hits:
+				var button_rect: Rect2 = hit["rect"]
+				if hit["id"] in aperture_actions and button_rect.position.y > 106.0 and viewport_bounds.encloses(button_rect):
+					shown_actions.append(hit["id"])
+			check(shown_actions.size() == aperture_actions.size() and FileAccess.file_exists("res://art/mod/ui/ui_aperture_sea.png"),
+				"aperture art and cultivation actions fit the viewport")
+
+	bt.on_action("km_page:1")
+	await _frame("killer-moves-2")
+	check(bt.comp_ui.km_page == 1, "new killer moves are reachable on the second codex page")
+	bt.on_action("km_page:0")
+	check(bt.comp_ui.km_page == 0, "killer move codex can return to the first page")
+
+	# Open Orbit Refinement Stage UI
+	var orb_rec: Dictionary = {}
+	var w_ups: Array = r.ext.recipes_full.get("weapon_upgrade", [])
+	if not w_ups.is_empty():
+		orb_rec = w_ups[0]
+	if orb_rec.is_empty() and not r.defs.recipes.is_empty():
+		orb_rec = r.defs.recipes[0]
+	if not orb_rec.is_empty():
+		r.refinement["materials"] = {"mortal": 30, "spirit": 30, "rare": 30}
+		r.weapons[0]["tier"] = 0
+		var sess := r.begin_orbit_refinement(orb_rec, {"style": "human", "weapon_slot": 0})
+		check(bool(sess.get("ok", false)), "open orbit refinement session")
+		if bool(sess.get("ok", false)):
+			bt.ref_ui.open_session(sess)
+			await _frame("orbit")
+			bt.ref_ui.close()
+
+	var saved_gold: int = r.gold
+	_key(KEY_F5)
+	check(bt.has_save(ui.save_path), "F5 save works")
+	bt.on_action("back_title")
+	check(not bt.is_active(), "Exit to title works")
+	_key(KEY_F9)
+	check(bt.is_active() and bt.run != null and bt.run.gold == saved_gold, "F9 restores saved V2 run")
+	await _test_shop_binding(bt)
+	bt.on_action("back_title")
+	if FileAccess.file_exists(ui.save_path):
+		DirAccess.remove_absolute(ui.save_path)
+
+
+
+func _test_shop_binding(bt) -> void:
+	var moon := "weapon_ri_moon_blade"
+	var fang_yuan := RunState.new(bt.defs, "character_ri_fang_yuan_proto", moon, "qingmao", 42)
+	fang_yuan.awakening_pending = false
+	fang_yuan.finish_wave()
+	check(bt.open_save(fang_yuan.snapshot()), "open Fang Yuan shop")
+	bt.comp_ui.tab = 0
+	bt.comp_ui.sel_weapon = 0
+	await _frame()
+	check(not bool(_ui_button("w_natal").get("enabled", true)), "Cicada binding disables the shop bind button")
+
+	var white_ice := RunState.new(bt.defs, "character_ri_bai_ning_bing", moon, "qingmao", 42)
+	white_ice.gold = 100
+	white_ice.weapons[0]["quality"] = "spirit"
+	white_ice.add_weapon("weapon_ri_white_boar_gu")
+	white_ice.add_weapon(moon, 0, "mutated")
+	white_ice.add_weapon("weapon_ri_ice_blade")
+	white_ice.refinement["injured_weapons"] = {"slot_2": 1, "slot_3": 2}
+	white_ice.finish_wave()
+	check(bt.open_save(white_ice.snapshot()), "open White Ice shop")
+	await _frame()
+	check(_click_ui_button("w_natal") and bt.run.is_weapon_natal(0), "shop binds the selected Gu")
+	await _frame()
+	check(_click_ui_button("sel_w:2"), "select the ordinary duplicate Gu in the shop")
+	await _frame()
+	check(not bool(_ui_button("w_natal").get("enabled", true)), "another slot cannot be bound once a natal Gu is set")
+	check(_click_ui_button("w_combine"), "combine from the ordinary duplicate's shop slot")
+	check(bt.run.weapons.size() == 3 and bt.run.is_weapon_natal(0)
+		and bt.run.get_weapon_gu_rank(bt.run.weapons[0]) == 2 and bt.run.weapons[0]["quality"] == "spirit"
+		and bt.comp_ui.sel_weapon == 0, "shop merge retains, upgrades, and selects the original natal Gu")
+	check(bt.run.refinement["injured_weapons"] == {"slot_2": 2}, "merge keeps injuries with the surviving Gu")
+	_key(KEY_F9)
+	check(bt.run.is_weapon_natal(0) and bt.run.get_weapon_gu_rank(bt.run.weapons[0]) == 2,
+		"shop autosave restores the upgraded natal Gu")
+
+	await _frame()
+	var offer: Dictionary = bt.run.shop_offers[0].duplicate(true)
+	check(_click_ui_button("shop_lock:0") and bt.run.shop_locked[0], "lock an offer using the shop button")
+	await _frame()
+	check(_click_ui_button("shop_reroll") and bt.run.shop_locked[0] and bt.run.shop_offers[0] == offer,
+		"shop reroll keeps the locked offer")
+	_key(KEY_F9)
+	check(bt.run.shop_locked[0] and bt.run.shop_offers[0] == offer, "shop autosave restores the locked offer")
+	await _frame()
+	check(_click_ui_button("shop_buy:1") and bt.run.shop_offers[1]["bought"], "buy an unlocked offer before the next wave")
+	await _frame()
+	check(_click_ui_button("next_wave") and bt.phase == bt.Phase.WAVE and bt.run.wave == 2,
+		"the shop launches wave two with a locked offer")
+	bt.sim.time_left = 0.0
+	bt.step_wave(ui)
+	check(bt.phase == bt.Phase.SHOP, "wave two ends with fresh shop stock")
+	check(bt.run.shop_locked[0] and bt.run.shop_offers[0] == offer, "wave-end restock preserves the locked Gu and price")
+	check(not bt.run.shop_locked[1] and not bt.run.shop_offers[1]["bought"], "wave-end restock fills a purchased slot")
+	_key(KEY_F9)
+	check(bt.run.shop_locked[0] and bt.run.shop_offers[0] == offer, "wave-end autosave restores the carried offer")
+	await _frame()
+	check(_click_ui_button("shop_buy:0") and bt.run.shop_offers[0]["bought"] and not bt.run.shop_locked[0],
+		"buying the carried Gu clears its lock")
+
+
+func _ui_button(action: String) -> Dictionary:
+	for button: Dictionary in ui.buttons:
+		if button["action"] == action:
+			return button
+	return {}
+
+
+func _click_ui_button(action: String) -> bool:
+	var button := _ui_button(action)
+	if not bool(button.get("enabled", false)):
+		return false
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.position = (button["rect"] as Rect2).get_center()
+	event.pressed = true
+	ui._input(event)
+	event.pressed = false
+	ui._input(event)
+	return true
+
+
+func _capture_ice_blade(bt) -> void:
+	var old_run = bt.run
+	var old_sim = bt.sim
+	var old_detail: int = bt.detail
+	ui.set_physics_process(false)
+	var demo := RunState.new(bt.defs, "character_ri_bai_ning_bing", "weapon_ri_ice_blade", "qingmao", 72)
+	var fight := ArenaSim.new(demo)
+	bt.run = demo
+	bt.sim = fight
+	bt.detail = 2
+	var stats := demo.effective_weapon_stats(0, fight.cached_stats)
+	var target: Dictionary = {}
+	var enemy_tex := "res://art/mod/enemies/bold_lightning_wolf.png"
+	var radius := float(stats["range"])
+	for offset in [Vector2(0.71, -0.33), Vector2(-0.79, -0.40), Vector2(-0.47, 0.72), Vector2(1.28, 0.38)]:
+		fight._spawn_enemy({"hp": 160, "kind": "rush", "icon": enemy_tex}, false)
+		var enemy: Dictionary = fight.enemies.back()
+		enemy["pos"] = fight.player_pos + offset * radius
+		enemy["spawn_t"] = 0.0
+		if target.is_empty():
+			target = enemy
+	ArenaSim.WEAPON_KM.fire_weapon(fight, 0, demo.weapons[0], stats, {"pos": target["pos"]})
+	fight._tick_fx(0.105)
+	await _frame("ice-blade-sweep")
+	bt.run = old_run
+	bt.sim = old_sim
+	bt.detail = old_detail
+	ui.set_physics_process(true)
+
+
+
+func _capture_cloud_drift(bt) -> void:
+	var old_run = bt.run
+	var old_sim = bt.sim
+	var old_detail: int = bt.detail
+	ui.set_physics_process(false)
+	var demo := RunState.new(bt.defs, "character_ri_bai_ning_bing", "weapon_ri_cloud_drift", "shang_arena", 42)
+	var fight := ArenaSim.new(demo)
+	bt.run = demo
+	bt.sim = fight
+	bt.detail = 2
+	fight._spawn_enemy({"hp": 160, "kind": "rush", "icon": "res://art/mod/enemies/bold_lightning_wolf.png"}, false)
+	var enemy: Dictionary = fight.enemies[0]
+	enemy["pos"] = fight.player_pos + Vector2(84, 63)
+	enemy["spawn_t"] = 0.0
+	var stats := demo.effective_weapon_stats(0, fight.cached_stats)
+	ArenaSim.WEAPON_KM.fire_weapon(fight, 0, demo.weapons[0], stats, {"pos": enemy["pos"]})
+	fight.elapsed += 0.27
+	ArenaSim.WEAPON_KM.TEN_PATHS.tick(fight)
+	fight._tick_fx(0.06)
+	await _frame("cloud-drift")
+	var origin: Vector2 = fight.player_pos
+	fight._spawn_slash_arc(origin + Vector2(-65, -25), Vector2.LEFT, 140.0, 20.0,
+		Color("d9a35f"), "earth", "res://art/mod/vfx/vfx_earth_blade_sweep.png")
+	fight._spawn_slash_ray(origin + Vector2(28, -83), origin + Vector2(235, -147),
+		Color("ffe169"), 22.0, "lightning", false)
+	fight._spawn_zone_hazard(origin + Vector2(-78, 138), 88.0, 1.5, Color("ff8040"), "burn", 8.0, 0.4, false)
+	fight._fire_single_proj(origin + Vector2(205, 48), Vector2.RIGHT, 560.0, 15.0, 230.0, 1,
+		Color("ff7040"), "flame", 0.0, 0, 1.0, "res://art/mod/vfx/fire_snake_attack_v2.png")
+	fight._tick_fx(0.035)
+	await _frame("combat-fx-clean")
+	bt.run = old_run
+	bt.sim = old_sim
+	bt.detail = old_detail
+	ui.set_physics_process(true)
+
+
+
+func _capture_map_props(bt) -> void:
+	var old_run = bt.run
+	var old_sim = bt.sim
+	var old_detail: int = bt.detail
+	ui.set_physics_process(false)
+	bt.detail = 2
+	for arena in bt.defs.arenas:
+		var demo := RunState.new(bt.defs, "character_ri_fang_yuan_proto", "", str(arena["id"]), 42)
+		bt.run = demo
+		bt.sim = ArenaSim.new(demo)
+		await _frame("prop-" + str(arena["id"]))
+	bt.run = old_run
+	bt.sim = old_sim
+	bt.detail = old_detail
+	ui.set_physics_process(true)

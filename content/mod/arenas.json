@@ -1,0 +1,537 @@
+[
+  {
+    "id": "qingmao",
+    "prop_art": "res://art/mod/props/qingmao.png",
+    "prop_size": 86,
+    "zone_id": 7310,
+    "name": "青茅山狼潮",
+    "terrain": "bamboo",
+    "ground_art": "res://art/mod/arenas/qingmao_ground_art.png",
+    "dao_materials": [
+      "lightning",
+      "moon"
+    ],
+    "opening": {
+      "rank": 1,
+      "stage": 1,
+      "grade": "bing",
+      "capacity": 440
+    },
+    "event_title": "天雷狼啸",
+    "event_waves": [
+      5,
+      10,
+      15
+    ],
+    "event_hint": "引狼群入雷区反杀 · 站入中央灵泉回复生命得元石",
+    "sub_event": "",
+    "prop_name": "青茅灵竹",
+    "prop_icon": "",
+    "enemies": [
+      {
+        "name": "电狼",
+        "icon": "res://art/mod/enemies/lightning_wolf.png",
+        "kind": "rush",
+        "hp": 20,
+        "speed": 108
+      },
+      {
+        "name": "豪电狼",
+        "icon": "res://art/mod/enemies/bold_lightning_wolf.png",
+        "kind": "shooter",
+        "hp": 32,
+        "speed": 88
+      },
+      {
+        "name": "狂电狼",
+        "icon": "res://art/mod/enemies/frenzied_lightning_wolf.png",
+        "kind": "charger",
+        "hp": 38,
+        "speed": 136
+      },
+      {
+        "name": "狡电狈",
+        "icon": "res://art/mod/enemies/lightning_lycan.png",
+        "kind": "elite",
+        "hp": 115,
+        "speed": 118
+      }
+    ],
+    "boss": "雷冠头狼",
+    "boss_icon": "res://art/mod/enemies/thunder_crown_wolf.png",
+    "boss_attacks": [
+      "fan",
+      "lunge",
+      "fan",
+      "slam"
+    ],
+    "accent": "#6ce6cd",
+    "description": "一转青茅山兽潮经典开局，电狼、豪电狼、狂电狼与第 20 波雷冠头狼压境。"
+  },
+  {
+    "id": "stone_forest",
+    "prop_art": "res://art/mod/props/stone_forest.png",
+    "prop_size": 82,
+    "zone_id": 7311,
+    "name": "石林秘洞",
+    "terrain": "ravine",
+    "ground_art": "res://art/mod/arenas/stone_forest_ground_art.png",
+    "dao_materials": [
+      "earth",
+      "shadow",
+      "moon"
+    ],
+    "opening": {
+      "rank": 2,
+      "stage": 2,
+      "grade": "bing",
+      "capacity": 440
+    },
+    "event_title": "地动落石雨",
+    "event_waves": [
+      6,
+      12,
+      16
+    ],
+    "event_hint": "躲避落石预警（可砸伤敌怪）· 拾取碎石灵玉 · 击败玉眼石猴王解锁隐石蛊",
+    "sub_event": "石柱破宝 & 玉眼石猴王解锁「隐石蛊」",
+    "prop_name": "古石柱",
+    "prop_icon": "",
+    "enemies": [
+      {
+        "name": "石猴",
+        "icon": "res://art/mod/enemies/stone_monkey.png",
+        "kind": "rush",
+        "hp": 26,
+        "speed": 112
+      },
+      {
+        "name": "守柱石猴",
+        "icon": "res://art/mod/enemies/pillar_watch_monkey.png",
+        "kind": "shooter",
+        "hp": 38,
+        "speed": 84,
+        "attacks": [
+          "fan"
+        ]
+      },
+      {
+        "name": "石林守卫",
+        "icon": "res://art/mod/enemies/stone_forest_guardian.png",
+        "kind": "tank",
+        "hp": 68,
+        "speed": 72
+      }
+    ],
+    "boss": "玉眼石猴王",
+    "boss_icon": "res://art/mod/enemies/stone_monkey_king.png",
+    "boss_attacks": [
+      "slam",
+      "stomp",
+      "ring"
+    ],
+    "accent": "#e9bb70",
+    "description": "二转中阶潜入花酒地下石林，击碎石柱夺宝并击败玉眼石猴王可解锁奇蛊「隐石蛊」。"
+  },
+  {
+    "id": "huanglong",
+    "prop_art": "res://art/mod/props/huanglong.png",
+    "prop_size": 77,
+    "zone_id": 7313,
+    "name": "黄龙江畔",
+    "terrain": "courtyard",
+    "ground_art": "res://art/mod/arenas/huanglong_river_ground_art.png",
+    "dao_materials": [
+      "water",
+      "flame",
+      "wood"
+    ],
+    "opening": {
+      "rank": 1,
+      "stage": 1,
+      "grade": "jia",
+      "capacity": 900
+    },
+    "event_title": "江潮夺宝竹筏",
+    "event_waves": [
+      6,
+      11,
+      16
+    ],
+    "event_hint": "踏上江畔金光竹筏坚持 2 秒，打捞宝藏并震退群兽",
+    "sub_event": "宝箱六足鳄额外掉落精材与元石",
+    "prop_name": "江畔礁木",
+    "prop_icon": "",
+    "enemies": [
+      {
+        "name": "毒针蜂",
+        "icon": "res://art/mod/enemies/needle_bee.png",
+        "kind": "rush",
+        "hp": 22,
+        "speed": 135
+      },
+      {
+        "name": "白猿",
+        "icon": "res://art/mod/enemies/white_ape.png",
+        "kind": "charger",
+        "hp": 42,
+        "speed": 124
+      },
+      {
+        "name": "六足鳄",
+        "icon": "res://art/mod/enemies/six_legged_crocodile.png",
+        "kind": "tank",
+        "hp": 64,
+        "speed": 76
+      },
+      {
+        "name": "百宝鳄",
+        "icon": "res://art/mod/enemies/six_legged_crocodile_chest.png",
+        "kind": "elite",
+        "hp": 110,
+        "speed": 88,
+        "attacks": [
+          "stomp"
+        ]
+      },
+      {
+        "name": "轩辕神鸡",
+        "icon": "res://art/mod/enemies/xuanyuan_divine_chicken.png",
+        "kind": "shooter",
+        "hp": 46,
+        "speed": 102
+      }
+    ],
+    "boss": "熔岩鳄王",
+    "boss_icon": "res://art/mod/enemies/magma_crocodile_king.png",
+    "boss_attacks": [
+      "slam",
+      "fan",
+      "stomp"
+    ],
+    "accent": "#6ce3d5",
+    "description": "血颅升甲等后出山南行，六足鳄、轩辕神鸡与熔岩鳄王并至，江潮竹筏藏珍宝。"
+  },
+  {
+    "id": "white_bone",
+    "prop_art": "res://art/mod/props/white_bone.png",
+    "prop_size": 76,
+    "zone_id": 7314,
+    "name": "白骨山脉",
+    "terrain": "ravine",
+    "ground_art": "res://art/mod/arenas/white_bone_ground_art.png",
+    "dao_materials": [
+      "bone",
+      "dark",
+      "blood"
+    ],
+    "opening": {
+      "rank": 1,
+      "stage": 3,
+      "grade": "jia",
+      "capacity": 900
+    },
+    "event_title": "灰骨喷涌",
+    "event_waves": [
+      7,
+      13,
+      17
+    ],
+    "event_hint": "闪避三轮破土白骨锥 · 第4/6/9波赴奶泉领骨枪 · 第8/11/14波骨柱三选一",
+    "sub_event": "奶泉领「骨枪/螺旋骨枪」 · 肉柱「肋骨盾/飞骨盾/臂骨翼」三选一",
+    "prop_name": "白骨晶簇",
+    "prop_icon": "",
+    "enemies": [
+      {
+        "name": "灰骨鸵",
+        "icon": "res://art/mod/enemies/grey_bone_ostrich.png",
+        "kind": "charger",
+        "hp": 36,
+        "speed": 134
+      },
+      {
+        "name": "白骨兽",
+        "icon": "res://art/mod/enemies/bone_beast.png",
+        "kind": "rush",
+        "hp": 27,
+        "speed": 110
+      },
+      {
+        "name": "骨刺兽",
+        "icon": "res://art/mod/enemies/bone_spike_beast.png",
+        "kind": "shooter",
+        "hp": 39,
+        "speed": 88,
+        "attacks": [
+          "fan"
+        ]
+      },
+      {
+        "name": "披甲骨兽",
+        "icon": "res://art/mod/enemies/armored_bone_beast.png",
+        "kind": "tank",
+        "hp": 73,
+        "speed": 72
+      },
+      {
+        "name": "百家追兵",
+        "icon": "res://art/mod/enemies/bai_clan_pursuer.png",
+        "kind": "elite",
+        "hp": 118,
+        "speed": 110,
+        "attacks": [
+          "lunge",
+          "fan"
+        ]
+      }
+    ],
+    "boss": "百战温",
+    "boss_icon": "res://art/mod/enemies/bai_zhan_wen.png",
+    "boss_attacks": [
+      "ring",
+      "fan",
+      "lunge"
+    ],
+    "accent": "#a6f6e5",
+    "description": "白骨传承秘境：第 4/6/9 波可于奶泉领炼骨枪蛊，第 8/11/14 波可在三座传承肉柱前停留 1 秒三选一。"
+  },
+  {
+    "id": "shang_arena",
+    "prop_art": "res://art/mod/props/shang_arena.png",
+    "prop_size": 80,
+    "zone_id": 7315,
+    "name": "商家城演武场",
+    "terrain": "courtyard",
+    "ground_art": "res://art/mod/arenas/shang_arena_ground_art.png",
+    "dao_materials": [
+      "strength",
+      "metal",
+      "qi"
+    ],
+    "opening": {
+      "rank": 3,
+      "stage": 1,
+      "grade": "jia",
+      "capacity": 900
+    },
+    "event_title": "赏金死斗擂台",
+    "event_waves": [
+      5,
+      10,
+      15
+    ],
+    "event_hint": "第6/10/14/18波于场心报名，12秒擂台圈内击杀5敌领15元石 · 坊市开放赌石解石与力道奇蛊",
+    "sub_event": "商家坊市（第6波后）：星辰石切石 + 自力更生蛊/苦力蛊/风气蛊专属售卖",
+    "prop_name": "演武木桩",
+    "prop_icon": "",
+    "enemies": [
+      {
+        "name": "演武拳师",
+        "icon": "res://art/mod/enemies/arena_brawler.png",
+        "kind": "rush",
+        "hp": 34,
+        "speed": 114
+      },
+      {
+        "name": "演武刀客",
+        "icon": "res://art/mod/enemies/arena_saber.png",
+        "kind": "charger",
+        "hp": 46,
+        "speed": 132
+      },
+      {
+        "name": "演武枪手",
+        "icon": "res://art/mod/enemies/arena_spear.png",
+        "kind": "shooter",
+        "hp": 42,
+        "speed": 94
+      },
+      {
+        "name": "炎突",
+        "icon": "res://art/mod/enemies/yan_tu.png",
+        "kind": "elite",
+        "hp": 128,
+        "speed": 108,
+        "attacks": [
+          "fan",
+          "stomp"
+        ]
+      },
+      {
+        "name": "魏央",
+        "icon": "res://art/mod/enemies/wei_yang.png",
+        "kind": "elite",
+        "hp": 132,
+        "speed": 122,
+        "attacks": [
+          "lunge",
+          "aimed"
+        ]
+      }
+    ],
+    "boss": "巨开碑",
+    "boss_icon": "res://art/mod/enemies/ju_kai_bei.png",
+    "boss_attacks": [
+      "stomp",
+      "slam",
+      "aimed"
+    ],
+    "accent": "#ffd86b",
+    "description": "三转入主商家城演武场：演武擂台死斗赢赏金，商铺特供切石开「全力以赴蛊」与「自力更生/苦力/风气蛊」。"
+  },
+  {
+    "id": "sancha",
+    "prop_art": "res://art/mod/props/sancha.png",
+    "prop_size": 87,
+    "zone_id": 7312,
+    "name": "三叉山传承",
+    "terrain": "bamboo",
+    "ground_art": "res://art/mod/arenas/sancha_trial_ground_art.png",
+    "dao_materials": [
+      "enslavement",
+      "lightning",
+      "strength"
+    ],
+    "opening": {
+      "rank": 4,
+      "stage": 1,
+      "grade": "jia",
+      "capacity": 900
+    },
+    "event_title": "三王传承光柱",
+    "event_waves": [
+      6,
+      11,
+      16
+    ],
+    "event_hint": "踏入古石传承光柱 1.5 秒夺王级祝福 · 靠近生命低于45%的犬兽停留0.55秒即可驯服助战！",
+    "sub_event": "受伤犬兽驯服（贴近<45%生命犬兽 0.55秒收服为战宠8秒）",
+    "prop_name": "三王传承碑",
+    "prop_icon": "",
+    "enemies": [
+      {
+        "name": "秋天狗",
+        "icon": "res://art/mod/enemies/autumn_dog.png",
+        "kind": "hound",
+        "hp": 34,
+        "speed": 122
+      },
+      {
+        "name": "电文狗",
+        "icon": "res://art/mod/enemies/lightning_dog.png",
+        "kind": "hound_shooter",
+        "hp": 42,
+        "speed": 102
+      },
+      {
+        "name": "铁甲狗",
+        "icon": "res://art/mod/enemies/ironclad_dog.png",
+        "kind": "hound_tank",
+        "hp": 68,
+        "speed": 84
+      },
+      {
+        "name": "豪猪狗",
+        "icon": "res://art/mod/enemies/hedgehog_dog.png",
+        "kind": "hound",
+        "hp": 47,
+        "speed": 116
+      },
+      {
+        "name": "大铁甲狗",
+        "icon": "res://art/mod/enemies/large_ironclad_dog.png",
+        "kind": "elite",
+        "hp": 140,
+        "speed": 88,
+        "attacks": [
+          "stomp"
+        ]
+      }
+    ],
+    "boss": "大电文狗王",
+    "boss_icon": "res://art/mod/enemies/large_lightning_dog.png",
+    "boss_attacks": [
+      "fan",
+      "ring",
+      "fan",
+      "lunge"
+    ],
+    "accent": "#ffad5c",
+    "description": "四转纵横三叉山：接近残血(<45%)普通犬兽可驯服倒戈助战，踏入三王光柱夺取传承祝福。"
+  },
+  {
+    "id": "hu_immortal",
+    "prop_art": "res://art/mod/props/hu_immortal.png",
+    "prop_size": 73,
+    "zone_id": 7316,
+    "name": "狐仙福地",
+    "terrain": "ravine",
+    "ground_art": "res://art/mod/arenas/hu_immortal_ground_art.png",
+    "dao_materials": [
+      "soul",
+      "wood",
+      "star"
+    ],
+    "opening": {
+      "rank": 4,
+      "stage": 3,
+      "grade": "jia",
+      "capacity": 900
+    },
+    "event_title": "荡魂钟鸣",
+    "event_waves": [
+      6,
+      10,
+      14,
+      18,
+      20
+    ],
+    "event_hint": "守住山坪1.2秒释放荡魂震波击伤泥沼蟹 · 站胆石旁0.7秒吸取胆识蛊(+6魂道痕) · 魂魄获取双倍",
+    "sub_event": "荡魂山坪震波 + 胆石(第6/10/14/18波) + 双倍魂魄底蕴沉淀",
+    "prop_name": "胆识结晶石",
+    "prop_icon": "",
+    "enemies": [
+      {
+        "name": "轻 swift蟹",
+        "icon": "res://art/mod/enemies/crab_swift.png",
+        "kind": "rush",
+        "hp": 36,
+        "speed": 124
+      },
+      {
+        "name": "针刺蟹",
+        "icon": "res://art/mod/enemies/crab_needle.png",
+        "kind": "shooter",
+        "hp": 46,
+        "speed": 96,
+        "attacks": [
+          "fan"
+        ]
+      },
+      {
+        "name": "重甲蟹",
+        "icon": "res://art/mod/enemies/crab_heavy.png",
+        "kind": "tank",
+        "hp": 78,
+        "speed": 74
+      },
+      {
+        "name": "魅蓝电影",
+        "icon": "res://art/mod/enemies/blue_lightning_shadow.png",
+        "kind": "charger",
+        "hp": 77,
+        "speed": 146
+      }
+    ],
+    "boss": "荒兽泥沼蟹",
+    "boss_icon": "res://art/mod/enemies/mud_swamp_crab.png",
+    "boss_attacks": [
+      "ring",
+      "stomp",
+      "slam",
+      "ring"
+    ],
+    "accent": "#f0a0c0",
+    "description": "四转高阶执掌狐仙福地，所有摄魂与胆识收获双倍；站立山坪触发荡魂钟波，可采胆石永久提高魂道道痕。"
+  }
+]

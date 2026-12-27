@@ -1,0 +1,1376 @@
+[
+  {
+    "id": "ri_formation_pin_mortal_v1",
+    "name": "玉衡交织阵",
+    "path": "formation",
+    "type": "single",
+    "morphology": "polyline_grid",
+    "cooldown": 11.0,
+    "duration": 1.2,
+    "hit_interval": 0.25,
+    "range": 330.0,
+    "radius": 150.0,
+    "damage": 24,
+    "scaling": {
+      "stat_engineering": 1
+    },
+    "required_gu": [
+      {
+        "gu_id": "weapon_ri_formation_pin",
+        "gu_name": "阵钉蛊",
+        "count": 1,
+        "equipment_type": "weapon"
+      },
+      {
+        "gu_id": "item_ri_formation_support_gu",
+        "gu_name": "牵丝蛊",
+        "count": 1,
+        "equipment_type": "item"
+      },
+      {
+        "gu_id": "item_ri_formation_focus_gu",
+        "gu_name": "镇脚蛊",
+        "count": 1,
+        "equipment_type": "item"
+      }
+    ],
+    "optional_gu": [],
+    "alternate_required_gu": [],
+    "dao_mark_bonus": {
+      "formation": {
+        "damage": 0
+      }
+    },
+    "level_rules": {
+      "dao_path": "formation",
+      "thresholds": [
+        25,
+        50,
+        75
+      ]
+    },
+    "melee_damage_bonus": 0.0,
+    "melee_speed_bonus": 0.0,
+    "description": "阵线闭合，四边向内收紧。",
+    "icon": "res://art/mod/icons/km_ri_formation_pin_mortal_v1.png"
+  },
+  {
+    "id": "ri_time_instant_mortal_v1",
+    "name": "昨日重临",
+    "path": "time",
+    "type": "single",
+    "morphology": "cone",
+    "cooldown": 11.0,
+    "duration": 1.0,
+    "hit_interval": 0.25,
+    "range": 225.0,
+    "radius": 150.0,
+    "damage": 22,
+    "scaling": {
+      "stat_melee_damage": 1
+    },
+    "required_gu": [
+      {
+        "gu_id": "weapon_ri_time_instant",
+        "gu_name": "刹那蛊",
+        "count": 1,
+        "equipment_type": "weapon"
+      },
+      {
+        "gu_id": "item_ri_time_support_gu",
+        "gu_name": "留刻蛊",
+        "count": 1,
+        "equipment_type": "item"
+      },
+      {
+        "gu_id": "item_ri_time_focus_gu",
+        "gu_name": "催岁蛊",
+        "count": 1,
+        "equipment_type": "item"
+      }
+    ],
+    "optional_gu": [],
+    "alternate_required_gu": [],
+    "dao_mark_bonus": {
+      "time": {
+        "damage": 0
+      }
+    },
+    "level_rules": {
+      "dao_path": "time",
+      "thresholds": [
+        25,
+        50,
+        75
+      ]
+    },
+    "melee_damage_bonus": 0.0,
+    "melee_speed_bonus": 0.0,
+    "description": "倒序重演最近三次出手。",
+    "icon": "res://art/mod/icons/km_ri_time_instant_mortal_v1.png"
+  },
+  {
+    "id": "ri_space_rift_mortal_v1",
+    "name": "咫尺天涯",
+    "path": "space",
+    "type": "single",
+    "morphology": "corridor",
+    "cooldown": 10.0,
+    "duration": 1.0,
+    "hit_interval": 0.25,
+    "range": 430.0,
+    "radius": 150.0,
+    "damage": 28,
+    "scaling": {
+      "stat_ranged_damage": 1
+    },
+    "required_gu": [
+      {
+        "gu_id": "weapon_ri_space_rift",
+        "gu_name": "折空蛊",
+        "count": 1,
+        "equipment_type": "weapon"
+      },
+      {
+        "gu_id": "item_ri_space_support_gu",
+        "gu_name": "定门蛊",
+        "count": 1,
+        "equipment_type": "item"
+      },
+      {
+        "gu_id": "item_ri_space_focus_gu",
+        "gu_name": "穿隙蛊",
+        "count": 1,
+        "equipment_type": "item"
+      }
+    ],
+    "optional_gu": [],
+    "alternate_required_gu": [],
+    "dao_mark_bonus": {
+      "space": {
+        "damage": 0
+      }
+    },
+    "level_rules": {
+      "dao_path": "space",
+      "thresholds": [
+        25,
+        50,
+        75
+      ]
+    },
+    "melee_damage_bonus": 0.0,
+    "melee_speed_bonus": 0.0,
+    "description": "两门换向，反向再斩。",
+    "icon": "res://art/mod/icons/km_ri_space_rift_mortal_v1.png"
+  },
+  {
+    "id": "ri_luck_koi_mortal_v1",
+    "name": "锦鲤逐运",
+    "path": "luck",
+    "type": "single",
+    "morphology": "ring",
+    "cooldown": 9.0,
+    "duration": 1.5,
+    "hit_interval": 0.25,
+    "range": 410.0,
+    "radius": 150.0,
+    "damage": 24,
+    "scaling": {
+      "stat_luck": 0.18
+    },
+    "required_gu": [
+      {
+        "gu_id": "weapon_ri_luck_koi",
+        "gu_name": "锦运蛊",
+        "count": 1,
+        "equipment_type": "weapon"
+      },
+      {
+        "gu_id": "item_ri_luck_support_gu",
+        "gu_name": "连缘蛊",
+        "count": 1,
+        "equipment_type": "item"
+      },
+      {
+        "gu_id": "item_ri_luck_focus_gu",
+        "gu_name": "转祸蛊",
+        "count": 1,
+        "equipment_type": "item"
+      }
+    ],
+    "optional_gu": [],
+    "alternate_required_gu": [],
+    "dao_mark_bonus": {
+      "luck": {
+        "damage": 0
+      }
+    },
+    "level_rules": {
+      "dao_path": "luck",
+      "thresholds": [
+        25,
+        50,
+        75
+      ]
+    },
+    "melee_damage_bonus": 0.0,
+    "melee_speed_bonus": 0.0,
+    "description": "消耗积攒的金鳞连续落击，落点水花溅射附近敌人。",
+    "icon": "res://art/mod/icons/km_ri_luck_koi_mortal_v1.png"
+  },
+  {
+    "id": "ri_human_valor_mortal_v1",
+    "name": "众志成城",
+    "path": "human",
+    "type": "single",
+    "morphology": "sweeping_rect",
+    "cooldown": 11.0,
+    "duration": 1.2,
+    "hit_interval": 0.25,
+    "range": 235.0,
+    "radius": 150.0,
+    "damage": 24,
+    "scaling": {
+      "stat_max_hp": 0.22
+    },
+    "required_gu": [
+      {
+        "gu_id": "weapon_ri_human_valor",
+        "gu_name": "战意蛊",
+        "count": 1,
+        "equipment_type": "weapon"
+      },
+      {
+        "gu_id": "item_ri_human_support_gu",
+        "gu_name": "同袍蛊",
+        "count": 1,
+        "equipment_type": "item"
+      },
+      {
+        "gu_id": "item_ri_human_focus_gu",
+        "gu_name": "擂鼓蛊",
+        "count": 1,
+        "equipment_type": "item"
+      }
+    ],
+    "optional_gu": [],
+    "alternate_required_gu": [],
+    "dao_mark_bonus": {
+      "human": {
+        "damage": 0
+      }
+    },
+    "level_rules": {
+      "dao_path": "human",
+      "thresholds": [
+        25,
+        50,
+        75
+      ]
+    },
+    "melee_damage_bonus": 0.0,
+    "melee_speed_bonus": 0.0,
+    "description": "楔形盾阵三路独立向前推进，中路伤害更高。",
+    "icon": "res://art/mod/icons/km_ri_human_valor_mortal_v1.png"
+  },
+  {
+    "id": "ri_enslavement_wolf_mortal_v1",
+    "name": "四野围猎",
+    "path": "enslavement",
+    "type": "single",
+    "morphology": "corridor",
+    "cooldown": 10.0,
+    "duration": 1.8,
+    "hit_interval": 0.25,
+    "range": 370.0,
+    "radius": 150.0,
+    "damage": 22,
+    "scaling": {
+      "stat_engineering": 1
+    },
+    "required_gu": [
+      {
+        "gu_id": "weapon_ri_enslavement_wolf",
+        "gu_name": "驭狼蛊",
+        "count": 1,
+        "equipment_type": "weapon"
+      },
+      {
+        "gu_id": "item_ri_enslavement_support_gu",
+        "gu_name": "狼哨蛊",
+        "count": 1,
+        "equipment_type": "item"
+      },
+      {
+        "gu_id": "item_ri_enslavement_focus_gu",
+        "gu_name": "猎印蛊",
+        "count": 1,
+        "equipment_type": "item"
+      }
+    ],
+    "optional_gu": [],
+    "alternate_required_gu": [],
+    "dao_mark_bonus": {
+      "enslavement": {
+        "damage": 0
+      }
+    },
+    "level_rules": {
+      "dao_path": "enslavement",
+      "thresholds": [
+        25,
+        50,
+        75
+      ]
+    },
+    "melee_damage_bonus": 0.0,
+    "melee_speed_bonus": 0.0,
+    "description": "四狼从不同方向交替扑咬，合围撕咬附近敌人。",
+    "icon": "res://art/mod/icons/km_ri_enslavement_wolf_mortal_v1.png"
+  },
+  {
+    "id": "ri_refinement_furnace_mortal_v1",
+    "name": "双炉并炼",
+    "path": "refinement",
+    "type": "single",
+    "morphology": "trail_ribbon",
+    "cooldown": 10.0,
+    "duration": 1.5,
+    "hit_interval": 0.25,
+    "range": 300.0,
+    "radius": 150.0,
+    "damage": 26,
+    "scaling": {
+      "stat_elemental_damage": 1
+    },
+    "required_gu": [
+      {
+        "gu_id": "weapon_ri_refinement_furnace",
+        "gu_name": "炉火蛊",
+        "count": 1,
+        "equipment_type": "weapon"
+      },
+      {
+        "gu_id": "item_ri_refinement_support_gu",
+        "gu_name": "引焰蛊",
+        "count": 1,
+        "equipment_type": "item"
+      },
+      {
+        "gu_id": "item_ri_refinement_focus_gu",
+        "gu_name": "淬火蛊",
+        "count": 1,
+        "equipment_type": "item"
+      }
+    ],
+    "optional_gu": [],
+    "alternate_required_gu": [],
+    "dao_mark_bonus": {
+      "refinement": {
+        "damage": 0
+      }
+    },
+    "level_rules": {
+      "dao_path": "refinement",
+      "thresholds": [
+        25,
+        50,
+        75
+      ]
+    },
+    "melee_damage_bonus": 0.0,
+    "melee_speed_bonus": 0.0,
+    "description": "从焰带两端回烧并消耗余火；没有余火时生成交叉双线。",
+    "icon": "res://art/mod/icons/km_ri_refinement_furnace_mortal_v1.png"
+  },
+  {
+    "id": "ri_wisdom_thought_mortal_v1",
+    "name": "千思万绪",
+    "path": "wisdom",
+    "type": "single",
+    "morphology": "polyline_grid",
+    "cooldown": 11.0,
+    "duration": 1.4,
+    "hit_interval": 0.25,
+    "range": 395.0,
+    "radius": 150.0,
+    "damage": 22,
+    "scaling": {
+      "stat_elemental_damage": 1
+    },
+    "required_gu": [
+      {
+        "gu_id": "weapon_ri_wisdom_thought",
+        "gu_name": "星念蛊",
+        "count": 1,
+        "equipment_type": "weapon"
+      },
+      {
+        "gu_id": "item_ri_wisdom_support_gu",
+        "gu_name": "续念蛊",
+        "count": 1,
+        "equipment_type": "item"
+      },
+      {
+        "gu_id": "item_ri_wisdom_focus_gu",
+        "gu_name": "分心蛊",
+        "count": 1,
+        "equipment_type": "item"
+      }
+    ],
+    "optional_gu": [],
+    "alternate_required_gu": [],
+    "dao_mark_bonus": {
+      "wisdom": {
+        "damage": 0
+      }
+    },
+    "level_rules": {
+      "dao_path": "wisdom",
+      "thresholds": [
+        25,
+        50,
+        75
+      ]
+    },
+    "melee_damage_bonus": 0.0,
+    "melee_speed_bonus": 0.0,
+    "description": "四方星念收束，击破已标记目标；目标不足时寻找附近敌人。",
+    "icon": "res://art/mod/icons/km_ri_wisdom_thought_mortal_v1.png"
+  },
+  {
+    "id": "ri_transformation_tiger_mortal_v1",
+    "name": "虎形交裂",
+    "path": "transformation",
+    "type": "single",
+    "morphology": "buff_transform",
+    "cooldown": 11.0,
+    "duration": 1.0,
+    "hit_interval": 0.25,
+    "range": 170.0,
+    "radius": 150.0,
+    "damage": 20,
+    "scaling": {
+      "stat_melee_damage": 1
+    },
+    "required_gu": [
+      {
+        "gu_id": "weapon_ri_transformation_tiger",
+        "gu_name": "虎爪蛊",
+        "count": 1,
+        "equipment_type": "weapon"
+      },
+      {
+        "gu_id": "item_ri_transformation_support_gu",
+        "gu_name": "伸筋蛊",
+        "count": 1,
+        "equipment_type": "item"
+      },
+      {
+        "gu_id": "item_ri_transformation_focus_gu",
+        "gu_name": "换骨蛊",
+        "count": 1,
+        "equipment_type": "item"
+      }
+    ],
+    "optional_gu": [],
+    "alternate_required_gu": [],
+    "dao_mark_bonus": {
+      "transformation": {
+        "damage": 0
+      }
+    },
+    "level_rules": {
+      "dao_path": "transformation",
+      "thresholds": [
+        25,
+        50,
+        75
+      ]
+    },
+    "melee_damage_bonus": 0.0,
+    "melee_speed_bonus": 0.0,
+    "description": "半化虎形连续爪击，虎扑收尾。",
+    "icon": "res://art/mod/icons/km_ri_transformation_tiger_mortal_v1.png"
+  },
+  {
+    "id": "ri_soul_hundred_ghosts_howl_mortal_v1",
+    "name": "荡魂百鬼啸",
+    "path": "soul",
+    "type": "area",
+    "morphology": "ring",
+    "cooldown": 12.0,
+    "duration": 3.5,
+    "hit_interval": 0.3,
+    "range": 360.0,
+    "radius": 340.0,
+    "damage": 9,
+    "scaling": {
+      "stat_elemental_damage": 0.65
+    },
+    "required_gu": [
+      {
+        "gu_id": "weapon_ri_soul_howl",
+        "gu_name": "魂啸蛊",
+        "count": 1,
+        "equipment_type": "weapon"
+      },
+      {
+        "gu_id": "item_ri_soul_armor_gu",
+        "gu_name": "魂甲蛊",
+        "count": 1,
+        "equipment_type": "item"
+      },
+      {
+        "gu_id": "item_ri_guts_gu",
+        "gu_name": "胆识蛊",
+        "count": 1,
+        "equipment_type": "item"
+      }
+    ],
+    "optional_gu": [],
+    "alternate_required_gu": [],
+    "dao_mark_bonus": {
+      "soul": {
+        "damage": 0.01
+      }
+    },
+    "level_rules": {
+      "dao_path": "soul",
+      "thresholds": [
+        25,
+        50,
+        75
+      ]
+    },
+    "melee_damage_bonus": 0.0,
+    "melee_speed_bonus": 0.0,
+    "description": "三蛊齐备自动发动荡魂百鬼啸：持续3.5秒，领域脉冲魂道伤害并保护魂甲；IV级结束引爆摄魂目标。游戏原创配方。",
+    "icon": "res://art/mod/icons/km_ri_soul_hundred_ghosts_howl_mortal_v1.png"
+  },
+  {
+    "id": "ri_ice_blade_storm_mortal_v1",
+    "name": "冰刃风暴",
+    "path": "ice",
+    "type": "area",
+    "morphology": "ring",
+    "cooldown": 12.0,
+    "duration": 3.2,
+    "hit_interval": 0.25,
+    "range": 320.0,
+    "radius": 320.0,
+    "damage": 8,
+    "scaling": {
+      "stat_elemental_damage": 0.65
+    },
+    "required_gu": [
+      {
+        "gu_id": "weapon_ri_ice_blade",
+        "gu_name": "冰刃蛊",
+        "count": 1,
+        "equipment_type": "weapon"
+      },
+      {
+        "gu_id": "item_ri_fierce_wind_gu",
+        "gu_name": "狂风蛊",
+        "count": 1,
+        "equipment_type": "item"
+      },
+      {
+        "gu_id": "item_ri_revolving_heel_gu",
+        "gu_name": "旋踵蛊",
+        "count": 1,
+        "equipment_type": "item"
+      }
+    ],
+    "optional_gu": [],
+    "alternate_required_gu": [],
+    "dao_mark_bonus": {
+      "ice": {
+        "damage": 0.01
+      }
+    },
+    "level_rules": {
+      "dao_path": "ice",
+      "thresholds": [
+        25,
+        50,
+        75
+      ]
+    },
+    "melee_damage_bonus": 0.0,
+    "melee_speed_bonus": 0.0,
+    "description": "三蛊齐备自动发动。每12秒生成随身冰刃风暴，持续3.2秒、范围320，每0.25秒造成8+65%元素伤害并轻微减速，可伤树木。只读取冰道道痕：每点+1%伤害；25/50/75点升至II/III/IV级。II级伤害系数+25%，III级范围+25%，IV级持续时间+25%、减速提高至30%。这些数值和虫体外观为游戏改编。",
+    "icon": "res://art/mod/icons/km_ri_ice_blade_storm_mortal_v1.png"
+  },
+  {
+    "id": "ri_fire_sea_twin_dragons_mortal_v1",
+    "name": "火海双蛟杀",
+    "path": "flame",
+    "type": "area",
+    "morphology": "ring",
+    "cooldown": 13.0,
+    "duration": 4.0,
+    "hit_interval": 0.34,
+    "range": 650.0,
+    "radius": 240.0,
+    "damage": 5,
+    "scaling": {
+      "stat_elemental_damage": 0.55
+    },
+    "required_gu": [
+      {
+        "gu_id": "weapon_ri_fire_snake",
+        "gu_name": "火蛇蛊",
+        "count": 2,
+        "equipment_type": "weapon"
+      },
+      {
+        "gu_id": "item_ri_fuel_oil_gu",
+        "gu_name": "燃油蛊",
+        "count": 1,
+        "equipment_type": "item"
+      },
+      {
+        "gu_id": "item_ri_fire_claw_gu",
+        "gu_name": "火爪蛊",
+        "count": 4,
+        "equipment_type": "item"
+      }
+    ],
+    "optional_gu": [],
+    "alternate_required_gu": [],
+    "dao_mark_bonus": {
+      "flame": {
+        "damage": 0.01
+      }
+    },
+    "level_rules": {
+      "dao_path": "flame",
+      "thresholds": [
+        25,
+        50,
+        75
+      ]
+    },
+    "melee_damage_bonus": 0.0,
+    "melee_speed_bonus": 0.0,
+    "description": "每13秒在目标处铺设半径240的火海，持续4秒；每0.34秒造成面板伤害，两条火蛟在火海中追敌，接触攻击为面板1.5倍，同一敌人每0.34秒最多受到一次双蛟伤害。只读取炎道道痕。炎道25/50/75点升阶；II伤害系数+25%，III范围+25%，IV持续时间+25%。所有数值为游戏改编。 火海及火蛟命中点燃敌人，燃油蛊与火爪蛊强化燃烧。",
+    "icon": "res://art/mod/icons/km_ri_fire_sea_twin_dragons_mortal_v1.png"
+  },
+  {
+    "id": "ri_giant_spirit_mortal_v1",
+    "name": "巨灵变",
+    "path": "strength",
+    "type": "defense",
+    "morphology": "ring",
+    "cooldown": 10.0,
+    "duration": 3.8,
+    "hit_interval": 0.25,
+    "range": 280.0,
+    "radius": 150.0,
+    "damage": 26,
+    "scaling": {},
+    "required_gu": [
+      {
+        "gu_id": "weapon_ri_giant_spirit_body_gu",
+        "gu_name": "巨灵身蛊",
+        "count": 1
+      },
+      {
+        "gu_id": "item_ri_giant_spirit_heart_gu",
+        "gu_name": "巨灵心蛊",
+        "count": 1
+      },
+      {
+        "gu_id": "item_ri_giant_spirit_will_gu",
+        "gu_name": "巨灵意蛊",
+        "count": 1
+      }
+    ],
+    "optional_gu": [],
+    "alternate_required_gu": [],
+    "dao_mark_bonus": {
+      "strength": {
+        "damage": 0.004
+      }
+    },
+    "level_rules": {
+      "dao_path": "strength",
+      "thresholds": [
+        25,
+        50,
+        75
+      ]
+    },
+    "melee_damage_bonus": 0.75,
+    "melee_speed_bonus": 0.35,
+    "description": "三蛊齐备自动变身。每10秒发动，基础持续3.8秒，体型扩大并使近战武器伤害提高75%、攻击频率约提高35%，获得4护甲；落地产生半径220的冲击波，造成18+120%近战伤害（受伤害加成与杀招倍率影响）。只读取力道道痕。数值和虫体外观为游戏改编。",
+    "icon": "res://art/mod/icons/km_ri_giant_spirit_mortal_v1.png"
+  },
+  {
+    "id": "ri_rule_myriad_domain_mortal_v1",
+    "name": "万律界域",
+    "path": "rule",
+    "type": "area",
+    "morphology": "ring",
+    "cooldown": 12.0,
+    "duration": 3.6,
+    "hit_interval": 0.32,
+    "range": 360.0,
+    "radius": 330.0,
+    "damage": 10,
+    "scaling": {
+      "stat_elemental_damage": 0.7
+    },
+    "required_gu": [
+      {
+        "gu_id": "weapon_ri_rule_edict",
+        "gu_name": "律令蛊",
+        "count": 1,
+        "equipment_type": "weapon"
+      },
+      {
+        "gu_id": "item_ri_rule_boundary_gu",
+        "gu_name": "界壁蛊",
+        "count": 1,
+        "equipment_type": "item"
+      },
+      {
+        "gu_id": "item_ri_rule_two_gu",
+        "gu_name": "二蛊",
+        "count": 1,
+        "equipment_type": "item"
+      }
+    ],
+    "optional_gu": [],
+    "alternate_required_gu": [],
+    "dao_mark_bonus": {
+      "rule": {
+        "damage": 0.01
+      }
+    },
+    "level_rules": {
+      "dao_path": "rule",
+      "thresholds": [
+        25,
+        50,
+        75
+      ]
+    },
+    "melee_damage_bonus": 0.0,
+    "melee_speed_bonus": 0.0,
+    "description": "律令蛊、界壁蛊、二蛊齐备自动发动；冷却12秒，持续3.6秒，半径330。域内减速并附加律印，每0.32秒律令脉冲，偶次追加50%无视护甲律斩；25、50、75律道痕升阶，IV级结束引爆律印造成180%最终律裁。",
+    "icon": "res://art/mod/icons/km_ri_rule_myriad_domain_mortal_v1.png"
+  },
+  {
+    "id": "ri_wind_sickle_mortal_v1",
+    "name": "青岚回风斩",
+    "path": "wind",
+    "type": "single",
+    "morphology": "trail_ribbon",
+    "cooldown": 10.0,
+    "duration": 1.3,
+    "hit_interval": 0.25,
+    "range": 380.0,
+    "radius": 150.0,
+    "damage": 18,
+    "scaling": {
+      "stat_ranged_damage": 0.7,
+      "stat_speed": 0.35
+    },
+    "required_gu": [
+      {
+        "gu_id": "weapon_ri_wind_sickle",
+        "gu_name": "风镰蛊",
+        "count": 1,
+        "equipment_type": "weapon"
+      },
+      {
+        "gu_id": "item_ri_wind_support_gu",
+        "gu_name": "清风蛊",
+        "count": 1,
+        "equipment_type": "item"
+      },
+      {
+        "gu_id": "item_ri_wind_focus_gu",
+        "gu_name": "截风蛊",
+        "count": 1,
+        "equipment_type": "item"
+      }
+    ],
+    "optional_gu": [],
+    "alternate_required_gu": [],
+    "dao_mark_bonus": {
+      "wind": {
+        "damage": 0
+      }
+    },
+    "level_rules": {
+      "dao_path": "wind",
+      "thresholds": [
+        25,
+        50,
+        75
+      ]
+    },
+    "melee_damage_bonus": 0.0,
+    "melee_speed_bonus": 0.0,
+    "description": "分拍掷出四道青岚风镰，齐朝自身折返聚束切割。",
+    "icon": "res://art/mod/icons/km_ri_wind_sickle_mortal_v1.png"
+  },
+  {
+    "id": "ri_light_prism_mortal_v1",
+    "name": "七曜折虹",
+    "path": "light",
+    "type": "single",
+    "morphology": "polyline_grid",
+    "cooldown": 10.0,
+    "duration": 1.1,
+    "hit_interval": 0.25,
+    "range": 430.0,
+    "radius": 150.0,
+    "damage": 26,
+    "scaling": {
+      "stat_elemental_damage": 1
+    },
+    "required_gu": [
+      {
+        "gu_id": "weapon_ri_light_prism",
+        "gu_name": "光虹蛊",
+        "count": 1,
+        "equipment_type": "weapon"
+      },
+      {
+        "gu_id": "item_ri_light_support_gu",
+        "gu_name": "折辉蛊",
+        "count": 1,
+        "equipment_type": "item"
+      },
+      {
+        "gu_id": "item_ri_light_focus_gu",
+        "gu_name": "聚芒蛊",
+        "count": 1,
+        "equipment_type": "item"
+      }
+    ],
+    "optional_gu": [],
+    "alternate_required_gu": [],
+    "dao_mark_bonus": {
+      "light": {
+        "damage": 0
+      }
+    },
+    "level_rules": {
+      "dao_path": "light",
+      "thresholds": [
+        25,
+        50,
+        75
+      ]
+    },
+    "melee_damage_bonus": 0.0,
+    "melee_speed_bonus": 0.0,
+    "description": "展开三面光棱镜，往复锐角折射七段耀金激光。",
+    "icon": "res://art/mod/icons/km_ri_light_prism_mortal_v1.png"
+  },
+  {
+    "id": "ri_dark_edge_mortal_v1",
+    "name": "永夜裂渊",
+    "path": "dark",
+    "type": "single",
+    "morphology": "polyline_grid",
+    "cooldown": 11.0,
+    "duration": 1.0,
+    "hit_interval": 0.25,
+    "range": 310.0,
+    "radius": 150.0,
+    "damage": 22,
+    "scaling": {
+      "stat_melee_damage": 0.8,
+      "stat_crit_chance": 0.25
+    },
+    "required_gu": [
+      {
+        "gu_id": "weapon_ri_dark_edge",
+        "gu_name": "暗刃蛊",
+        "count": 1,
+        "equipment_type": "weapon"
+      },
+      {
+        "gu_id": "item_ri_dark_support_gu",
+        "gu_name": "暗渡蛊",
+        "count": 1,
+        "equipment_type": "item"
+      },
+      {
+        "gu_id": "item_ri_dark_focus_gu",
+        "gu_name": "蚀夜蛊",
+        "count": 1,
+        "equipment_type": "item"
+      }
+    ],
+    "optional_gu": [],
+    "alternate_required_gu": [],
+    "dao_mark_bonus": {
+      "dark": {
+        "damage": 0
+      }
+    },
+    "level_rules": {
+      "dao_path": "dark",
+      "thresholds": [
+        25,
+        50,
+        75
+      ]
+    },
+    "melee_damage_bonus": 0.0,
+    "melee_speed_bonus": 0.0,
+    "description": "拉出米字四道巨幅裂渊斩并合剪无视护甲处决。",
+    "icon": "res://art/mod/icons/km_ri_dark_edge_mortal_v1.png"
+  },
+  {
+    "id": "ri_sound_bell_mortal_v1",
+    "name": "青钟九奏",
+    "path": "sound",
+    "type": "single",
+    "morphology": "cone",
+    "cooldown": 11.0,
+    "duration": 1.1,
+    "hit_interval": 0.25,
+    "range": 310.0,
+    "radius": 150.0,
+    "damage": 22,
+    "scaling": {
+      "stat_elemental_damage": 1
+    },
+    "required_gu": [
+      {
+        "gu_id": "weapon_ri_sound_bell",
+        "gu_name": "编钟蛊",
+        "count": 1,
+        "equipment_type": "weapon"
+      },
+      {
+        "gu_id": "item_ri_sound_support_gu",
+        "gu_name": "扩音蛊",
+        "count": 1,
+        "equipment_type": "item"
+      },
+      {
+        "gu_id": "item_ri_sound_focus_gu",
+        "gu_name": "叠韵蛊",
+        "count": 1,
+        "equipment_type": "item"
+      }
+    ],
+    "optional_gu": [],
+    "alternate_required_gu": [],
+    "dao_mark_bonus": {
+      "sound": {
+        "damage": 0
+      }
+    },
+    "level_rules": {
+      "dao_path": "sound",
+      "thresholds": [
+        25,
+        50,
+        75
+      ]
+    },
+    "melee_damage_bonus": 0.0,
+    "melee_speed_bonus": 0.0,
+    "description": "分中左右三路错拍推出重音推进弧链并强减速。",
+    "icon": "res://art/mod/icons/km_ri_sound_bell_mortal_v1.png"
+  },
+  {
+    "id": "ri_star_light_mortal_v1",
+    "name": "北斗贯星",
+    "path": "star",
+    "type": "single",
+    "morphology": "polyline_grid",
+    "cooldown": 10.0,
+    "duration": 1.2,
+    "hit_interval": 0.25,
+    "range": 400.0,
+    "radius": 150.0,
+    "damage": 28,
+    "scaling": {
+      "stat_elemental_damage": 1
+    },
+    "required_gu": [
+      {
+        "gu_id": "weapon_ri_star_light",
+        "gu_name": "星光蛊",
+        "count": 1,
+        "equipment_type": "weapon"
+      },
+      {
+        "gu_id": "item_ri_star_support_gu",
+        "gu_name": "星梭蛊",
+        "count": 1,
+        "equipment_type": "item"
+      },
+      {
+        "gu_id": "item_ri_star_focus_gu",
+        "gu_name": "星河蛊",
+        "count": 1,
+        "equipment_type": "item"
+      }
+    ],
+    "optional_gu": [],
+    "alternate_required_gu": [],
+    "dao_mark_bonus": {
+      "star": {
+        "damage": 0
+      }
+    },
+    "level_rules": {
+      "dao_path": "star",
+      "thresholds": [
+        25,
+        50,
+        75
+      ]
+    },
+    "melee_damage_bonus": 0.0,
+    "melee_speed_bonus": 0.0,
+    "description": "降下北斗七星锚，正向贯斩、逆序回斩并闭斗斜斩。",
+    "icon": "res://art/mod/icons/km_ri_star_light_mortal_v1.png"
+  },
+  {
+    "id": "ri_cloud_drift_mortal_v1",
+    "name": "云卷残霞",
+    "path": "cloud",
+    "type": "single",
+    "morphology": "trail_ribbon",
+    "cooldown": 10.0,
+    "duration": 2.2,
+    "hit_interval": 0.25,
+    "range": 320.0,
+    "radius": 150.0,
+    "damage": 18,
+    "scaling": {
+      "stat_dodge": 0.45
+    },
+    "required_gu": [
+      {
+        "gu_id": "weapon_ri_cloud_drift",
+        "gu_name": "飞云蛊",
+        "count": 1,
+        "equipment_type": "weapon"
+      },
+      {
+        "gu_id": "item_ri_cloud_support_gu",
+        "gu_name": "绵云蛊",
+        "count": 1,
+        "equipment_type": "item"
+      },
+      {
+        "gu_id": "item_ri_cloud_focus_gu",
+        "gu_name": "云雾蛊",
+        "count": 1,
+        "equipment_type": "item"
+      }
+    ],
+    "optional_gu": [],
+    "alternate_required_gu": [],
+    "dao_mark_bonus": {
+      "cloud": {
+        "damage": 0
+      }
+    },
+    "level_rules": {
+      "dao_path": "cloud",
+      "thresholds": [
+        25,
+        50,
+        75
+      ]
+    },
+    "melee_damage_bonus": 0.0,
+    "melee_speed_bonus": 0.0,
+    "description": "连续推出两条反相交错的巨型霞云S宽带卷滞敌群。",
+    "icon": "res://art/mod/icons/km_ri_cloud_drift_mortal_v1.png"
+  },
+  {
+    "id": "ri_dream_butterfly_mortal_v1",
+    "name": "蝶梦三棱幕",
+    "path": "dream",
+    "type": "single",
+    "morphology": "chain_polygon",
+    "cooldown": 11.0,
+    "duration": 1.1,
+    "hit_interval": 0.25,
+    "range": 360.0,
+    "radius": 150.0,
+    "damage": 22,
+    "scaling": {
+      "stat_elemental_damage": 1
+    },
+    "required_gu": [
+      {
+        "gu_id": "weapon_ri_dream_butterfly",
+        "gu_name": "梦蝶蛊",
+        "count": 1,
+        "equipment_type": "weapon"
+      },
+      {
+        "gu_id": "item_ri_dream_support_gu",
+        "gu_name": "织梦蛊",
+        "count": 1,
+        "equipment_type": "item"
+      },
+      {
+        "gu_id": "item_ri_dream_focus_gu",
+        "gu_name": "惊梦蛊",
+        "count": 1,
+        "equipment_type": "item"
+      }
+    ],
+    "optional_gu": [],
+    "alternate_required_gu": [],
+    "dao_mark_bonus": {
+      "dream": {
+        "damage": 0
+      }
+    },
+    "level_rules": {
+      "dao_path": "dream",
+      "thresholds": [
+        25,
+        50,
+        75
+      ]
+    },
+    "melee_damage_bonus": 0.0,
+    "melee_speed_bonus": 0.0,
+    "description": "展开三角形幻梦棱幕先切三边再向质心合拢爆发。",
+    "icon": "res://art/mod/icons/km_ri_dream_butterfly_mortal_v1.png"
+  },
+  {
+    "id": "ri_blade_wing_mortal_v1",
+    "name": "断虹瞬三斩",
+    "path": "blade",
+    "type": "single",
+    "morphology": "corridor",
+    "cooldown": 11.0,
+    "duration": 0.9,
+    "hit_interval": 0.25,
+    "range": 270.0,
+    "radius": 150.0,
+    "damage": 20,
+    "scaling": {
+      "stat_melee_damage": 1
+    },
+    "required_gu": [
+      {
+        "gu_id": "weapon_ri_blade_wing",
+        "gu_name": "刀翅蛊",
+        "count": 1,
+        "equipment_type": "weapon"
+      },
+      {
+        "gu_id": "item_ri_blade_support_gu",
+        "gu_name": "凝势蛊",
+        "count": 1,
+        "equipment_type": "item"
+      },
+      {
+        "gu_id": "item_ri_blade_focus_gu",
+        "gu_name": "斩钢蛊",
+        "count": 1,
+        "equipment_type": "item"
+      }
+    ],
+    "optional_gu": [],
+    "alternate_required_gu": [],
+    "dao_mark_bonus": {
+      "blade": {
+        "damage": 0
+      }
+    },
+    "level_rules": {
+      "dao_path": "blade",
+      "thresholds": [
+        25,
+        50,
+        75
+      ]
+    },
+    "melee_damage_bonus": 0.0,
+    "melee_speed_bonus": 0.0,
+    "description": "错角前推三道巨幅重劈刀罡并中轴绝斩收刀。",
+    "icon": "res://art/mod/icons/km_ri_blade_wing_mortal_v1.png"
+  },
+  {
+    "id": "ri_phantom_lance_mortal_v1",
+    "name": "虚实贯影",
+    "path": "phantom",
+    "type": "single",
+    "morphology": "corridor",
+    "cooldown": 10.0,
+    "duration": 0.9,
+    "hit_interval": 0.25,
+    "range": 410.0,
+    "radius": 150.0,
+    "damage": 20,
+    "scaling": {
+      "stat_ranged_damage": 0.85,
+      "stat_max_hp": 0.14
+    },
+    "required_gu": [
+      {
+        "gu_id": "weapon_ri_phantom_lance",
+        "gu_name": "虚枪蛊",
+        "count": 1,
+        "equipment_type": "weapon"
+      },
+      {
+        "gu_id": "item_ri_phantom_support_gu",
+        "gu_name": "镜影蛊",
+        "count": 1,
+        "equipment_type": "item"
+      },
+      {
+        "gu_id": "item_ri_phantom_focus_gu",
+        "gu_name": "透虚蛊",
+        "count": 1,
+        "equipment_type": "item"
+      }
+    ],
+    "optional_gu": [],
+    "alternate_required_gu": [],
+    "dao_mark_bonus": {
+      "phantom": {
+        "damage": 0
+      }
+    },
+    "level_rules": {
+      "dao_path": "phantom",
+      "thresholds": [
+        25,
+        50,
+        75
+      ]
+    },
+    "melee_damage_bonus": 0.0,
+    "melee_speed_bonus": 0.0,
+    "description": "四具正交虚影对穿交汇并连续引爆两次无视护甲共振。",
+    "icon": "res://art/mod/icons/km_ri_phantom_lance_mortal_v1.png"
+  },
+  {
+    "id": "ri_theft_hook_mortal_v1",
+    "name": "连环盗钩",
+    "path": "theft",
+    "type": "single",
+    "morphology": "corridor",
+    "cooldown": 10.0,
+    "duration": 0.9,
+    "hit_interval": 0.25,
+    "range": 390.0,
+    "radius": 150.0,
+    "damage": 20,
+    "scaling": {
+      "stat_ranged_damage": 0.7,
+      "stat_harvesting": 0.25
+    },
+    "required_gu": [
+      {
+        "gu_id": "weapon_ri_theft_hook",
+        "gu_name": "窃钩蛊",
+        "count": 1,
+        "equipment_type": "weapon"
+      },
+      {
+        "gu_id": "item_ri_theft_support_gu",
+        "gu_name": "偷袭蛊",
+        "count": 1,
+        "equipment_type": "item"
+      },
+      {
+        "gu_id": "item_ri_theft_focus_gu",
+        "gu_name": "窃势蛊",
+        "count": 1,
+        "equipment_type": "item"
+      }
+    ],
+    "optional_gu": [],
+    "alternate_required_gu": [],
+    "dao_mark_bonus": {
+      "theft": {
+        "damage": 0
+      }
+    },
+    "level_rules": {
+      "dao_path": "theft",
+      "thresholds": [
+        25,
+        50,
+        75
+      ]
+    },
+    "melee_damage_bonus": 0.0,
+    "melee_speed_bonus": 0.0,
+    "description": "向多名目标连射飞钩齐拉回身侧全线割裂并叠满窃势。",
+    "icon": "res://art/mod/icons/km_ri_theft_hook_mortal_v1.png"
+  },
+  {
+    "id": "ri_sword_three_talents_mortal_v1",
+    "name": "三才截锋阵",
+    "path": "sword",
+    "type": "area",
+    "morphology": "polyline_grid",
+    "cooldown": 13.0,
+    "duration": 0.62,
+    "hit_interval": 0.26,
+    "range": 350.0,
+    "radius": 150.0,
+    "damage": 24,
+    "scaling": {
+      "stat_ranged_damage": 0.9
+    },
+    "required_gu": [
+      {
+        "gu_id": "weapon_ri_sword_split_light",
+        "gu_name": "分光剑蛊",
+        "count": 1,
+        "equipment_type": "weapon"
+      },
+      {
+        "gu_id": "item_ri_sword_sword_coat_gu",
+        "gu_name": "剑衣蛊",
+        "count": 1,
+        "equipment_type": "item"
+      },
+      {
+        "gu_id": "item_ri_sword_edge_guide_gu",
+        "gu_name": "引锋蛊",
+        "count": 1,
+        "equipment_type": "item"
+      }
+    ],
+    "optional_gu": [],
+    "alternate_required_gu": [],
+    "dao_mark_bonus": {
+      "sword": {
+        "damage": 0
+      }
+    },
+    "level_rules": {
+      "dao_path": "sword",
+      "thresholds": [
+        25,
+        50,
+        75
+      ]
+    },
+    "melee_damage_bonus": 0.0,
+    "melee_speed_bonus": 0.0,
+    "description": "同人模组杀招。锁定方向，两侧切斩后交叉重斩。每段对每个敌人至多命中一次。",
+    "icon": "res://art/mod/icons/km_ri_sword_three_talents_mortal_v1.png"
+  }
+]

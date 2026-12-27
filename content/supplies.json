@@ -1,0 +1,10 @@
+[
+  {"id":"petals", "name":"月兰花瓣", "price":1, "bundle":10, "source":"卷一第23、39节，整包定价为改编"},
+  {"id":"wine", "name":"青竹酒", "price":2, "bundle":4, "source":"卷一第39、43节，一坛按四日份记"},
+  {"id":"meat", "name":"猪肉", "price":1, "bundle":4, "source":"卷一第64节，份量和价格为改编"},
+  {"id":"jade", "name":"玉屑", "price":1, "bundle":4, "source":"游戏改编"},
+  {"id":"little_light", "name":"小光蛊", "price":2, "bundle":1, "source":"游戏改编"},
+  {"id":"liquor", "name":"酒虫", "price":4, "bundle":1, "source":"游戏改编"},
+  {"id":"white_boar", "name":"白豕蛊", "price":3, "bundle":1, "source":"游戏改编"},
+  {"id":"jade_skin", "name":"玉皮蛊", "price":3, "bundle":1, "source":"游戏改编"}
+]

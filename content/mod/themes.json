@@ -1,0 +1,67 @@
+{
+  "default": "eyecare_paper",
+  "order": [
+    "eyecare_paper",
+    "eyecare_bamboo",
+    "obsidian_gold"
+  ],
+  "presets": {
+    "eyecare_paper": {
+      "label": "护眼宣纸黄",
+      "bg_paper": "#f3ecdc",
+      "bg_card": "#fbf7ee",
+      "bg_card_alt": "#eae0ca",
+      "bg_sidebar": "#e8dfcb",
+      "bg_furnace": "#efe7d4",
+      "border_gold": "#b59049",
+      "border_warm": "#cfc0a0",
+      "accent": "#2f8f6e",
+      "accent_hover": "#3aa681",
+      "accent_pressed": "#237156",
+      "ink_primary": "#2b2318",
+      "ink_muted": "#6a5d4b",
+      "ink_title": "#5c3f14",
+      "btn_on_accent": "#faf6ec",
+      "pill_bg": "#e9e0cc",
+      "progress_track": "#ddd2ba"
+    },
+    "eyecare_bamboo": {
+      "label": "竹青护眼",
+      "bg_paper": "#e4efe6",
+      "bg_card": "#f1f7f2",
+      "bg_card_alt": "#d4e5d7",
+      "bg_sidebar": "#d7e7da",
+      "bg_furnace": "#dceadf",
+      "border_gold": "#6e9c7b",
+      "border_warm": "#a8c4af",
+      "accent": "#2b8567",
+      "accent_hover": "#379978",
+      "accent_pressed": "#226e55",
+      "ink_primary": "#1f2d24",
+      "ink_muted": "#4f6658",
+      "ink_title": "#1f4f3a",
+      "btn_on_accent": "#faf6ec",
+      "pill_bg": "#d4e5d7",
+      "progress_track": "#c4d9c8"
+    },
+    "obsidian_gold": {
+      "label": "玄墨鎏金",
+      "bg_paper": "#0f151a",
+      "bg_card": "#172128",
+      "bg_card_alt": "#1b2730",
+      "bg_sidebar": "#0b1014",
+      "bg_furnace": "#091015",
+      "border_gold": "#c9a452",
+      "border_warm": "#354954",
+      "accent": "#1c6f59",
+      "accent_hover": "#248c70",
+      "accent_pressed": "#145443",
+      "ink_primary": "#f3efe4",
+      "ink_muted": "#9fb1ba",
+      "ink_title": "#f2cf78",
+      "btn_on_accent": "#faf6ec",
+      "pill_bg": "#141d24",
+      "progress_track": "#090e12"
+    }
+  }
+}

@@ -1,0 +1,272 @@
+{
+  "heroes/fang_yuan/portraits": {
+    "fang_yuan/academy_face": [
+      75,
+      92,
+      733,
+      766
+    ],
+    "fang_yuan/past_face": [
+      903,
+      95,
+      842,
+      763
+    ]
+  },
+  "heroes/bai_ning_bing/portraits": {
+    "bai_ning_bing/bai_clan_face": [
+      26,
+      75,
+      837,
+      772
+    ],
+    "bai_ning_bing/yin_face": [
+      912,
+      86,
+      837,
+      761
+    ]
+  },
+  "heroes/hei_lou_lan/portraits": {
+    "hei_lou_lan/unsealed_face": [
+      16,
+      129,
+      841,
+      694
+    ],
+    "hei_lou_lan/bear_face": [
+      904,
+      129,
+      857,
+      694
+    ]
+  },
+  "heroes/ink/bai_clan": {
+    "bai_ning_bing/bai_clan_idle": [
+      0,
+      0,
+      240,
+      240
+    ],
+    "bai_ning_bing/bai_clan_run_0": [
+      240,
+      0,
+      240,
+      240
+    ],
+    "bai_ning_bing/bai_clan_run_1": [
+      480,
+      0,
+      240,
+      240
+    ],
+    "bai_ning_bing/bai_clan_run_2": [
+      0,
+      240,
+      240,
+      240
+    ],
+    "bai_ning_bing/bai_clan_run_3": [
+      240,
+      240,
+      240,
+      240
+    ],
+    "bai_ning_bing/bai_clan_hurt": [
+      480,
+      240,
+      240,
+      240
+    ]
+  },
+  "heroes/ink/yin": {
+    "bai_ning_bing/yin_idle": [
+      0,
+      0,
+      240,
+      240
+    ],
+    "bai_ning_bing/yin_run_0": [
+      240,
+      0,
+      240,
+      240
+    ],
+    "bai_ning_bing/yin_run_1": [
+      480,
+      0,
+      240,
+      240
+    ],
+    "bai_ning_bing/yin_run_2": [
+      0,
+      240,
+      240,
+      240
+    ],
+    "bai_ning_bing/yin_run_3": [
+      240,
+      240,
+      240,
+      240
+    ],
+    "bai_ning_bing/yin_hurt": [
+      480,
+      240,
+      240,
+      240
+    ]
+  },
+  "heroes/ink/academy": {
+    "fang_yuan/academy_idle": [
+      0,
+      0,
+      240,
+      240
+    ],
+    "fang_yuan/academy_run_0": [
+      240,
+      0,
+      240,
+      240
+    ],
+    "fang_yuan/academy_run_1": [
+      480,
+      0,
+      240,
+      240
+    ],
+    "fang_yuan/academy_run_2": [
+      0,
+      240,
+      240,
+      240
+    ],
+    "fang_yuan/academy_run_3": [
+      240,
+      240,
+      240,
+      240
+    ],
+    "fang_yuan/academy_hurt": [
+      480,
+      240,
+      240,
+      240
+    ]
+  },
+  "heroes/ink/past": {
+    "fang_yuan/past_idle": [
+      0,
+      0,
+      240,
+      240
+    ],
+    "fang_yuan/past_run_0": [
+      240,
+      0,
+      240,
+      240
+    ],
+    "fang_yuan/past_run_1": [
+      480,
+      0,
+      240,
+      240
+    ],
+    "fang_yuan/past_run_2": [
+      0,
+      240,
+      240,
+      240
+    ],
+    "fang_yuan/past_run_3": [
+      240,
+      240,
+      240,
+      240
+    ],
+    "fang_yuan/past_hurt": [
+      480,
+      240,
+      240,
+      240
+    ]
+  },
+  "heroes/ink/bear": {
+    "hei_lou_lan/bear_idle": [
+      0,
+      0,
+      240,
+      240
+    ],
+    "hei_lou_lan/bear_run_0": [
+      240,
+      0,
+      240,
+      240
+    ],
+    "hei_lou_lan/bear_run_1": [
+      480,
+      0,
+      240,
+      240
+    ],
+    "hei_lou_lan/bear_run_2": [
+      0,
+      240,
+      240,
+      240
+    ],
+    "hei_lou_lan/bear_run_3": [
+      240,
+      240,
+      240,
+      240
+    ],
+    "hei_lou_lan/bear_hurt": [
+      480,
+      240,
+      240,
+      240
+    ]
+  },
+  "heroes/ink/unsealed": {
+    "hei_lou_lan/unsealed_idle": [
+      0,
+      0,
+      240,
+      240
+    ],
+    "hei_lou_lan/unsealed_run_0": [
+      240,
+      0,
+      240,
+      240
+    ],
+    "hei_lou_lan/unsealed_run_1": [
+      480,
+      0,
+      240,
+      240
+    ],
+    "hei_lou_lan/unsealed_run_2": [
+      0,
+      240,
+      240,
+      240
+    ],
+    "hei_lou_lan/unsealed_run_3": [
+      240,
+      240,
+      240,
+      240
+    ],
+    "hei_lou_lan/unsealed_hurt": [
+      480,
+      240,
+      240,
+      240
+    ]
+  }
+}
