@@ -26,6 +26,7 @@ const TUTORIAL_UI = preload("res://app/tutorial_ui.gd")
 const REFINEMENT_UI = preload("res://app/refinement_ui.gd")
 const COMPENDIUM_UI = preload("res://app/compendium_ui.gd")
 const META_PROGRESS = preload("res://rules/brotato/meta_progress.gd")
+const META_TX = preload("res://rules/brotato/meta_transaction.gd")
 const META_UI = preload("res://app/meta_ui.gd")
 const ICE_BLADE_ART = preload("res://app/ice_blade_art.gd")
 const EXTREME_ART = preload("res://app/extreme_art.gd")
@@ -63,6 +64,9 @@ var comp_ui: COMPENDIUM_UI
 var meta: META_PROGRESS
 var meta_ui: META_UI
 var run_meta_settled := false
+var meta_outbox: Dictionary = {}
+var save_blocked := false
+var load_error := ""
 var last_run_meta_report: Dictionary = {}
 var setup_lock_notice := ""
 var disp: DISPLAY_SETTINGS
@@ -204,45 +208,136 @@ func has_save(path: String) -> bool:
 	return FileAccess.file_exists(path)
 
 
-func save_run(path: String) -> bool:
+func _terminal_event() -> Dictionary:
+	if run == null or phase not in [Phase.VICTORY, Phase.DEFEAT]:
+		return {}
+	return META_TX.make_event(run, run.meta_run_id, "survival", phase == Phase.VICTORY, int(run.wave))
+
+
+func has_pending_settlement() -> bool:
+	if run != null and phase in [Phase.VICTORY, Phase.DEFEAT] and meta_outbox.is_empty():
+		meta_outbox = META_TX.make_outbox(_terminal_event())
+	return meta_outbox.get("status") == "pending"
+
+
+func _save_payload() -> Dictionary:
 	if run == null:
-		return false
+		return {}
+	has_pending_settlement()
 	var app_key: String = str(heroes.current(run.char_def).get("key", ""))
 	var data := {
 		"brotato_save": true,
-		"resume_version": 1,
+		"resume_version": 2,
 		"phase": phase_tag(),
 		"appearance": app_key,
 		"run": run.snapshot(),
+		"run_id": run.meta_run_id,
+		"meta_outbox": meta_outbox.duplicate(true),
 		"setup_weapon": setup_weapon,
 		"guigu_mode": guigu_mode,
 	}
 	if phase == Phase.WAVE:
 		if sim == null:
-			return false
+			return {}
 		data["battle"] = ARENA_SNAPSHOT.capture(sim)
 	elif phase == Phase.SHOP:
 		data["shop_tab"] = comp_ui.tab
 		data["selected_weapon"] = comp_ui.sel_weapon
 		if ref_ui.is_open():
 			data["orbit"] = ref_ui.session
-	return SAVE.write_data(data, path)
+	return data
 
 
-func load_run(path: String) -> bool:
-	if not FileAccess.file_exists(path):
+func save_run(path: String, writer := Callable()) -> bool:
+	if run == null:
 		return false
+	has_pending_settlement()
+	var event: Dictionary = meta_outbox.get("event", {})
+	if not META_TX.valid_outbox(meta_outbox, _terminal_event()) or not recover_pending_save(path, event, false, run.meta_run_id):
+		save_blocked = true
+		return false
+	if not meta_outbox.is_empty() and _parse_save(_save_payload()).is_empty():
+		save_blocked = true
+		return false
+	var write_run := func() -> bool:
+		var data := _save_payload()
+		return not data.is_empty() and (bool(writer.call(data, path)) if writer.is_valid() else SAVE.write_data(data, path))
+	var ok := META_TX.flush(meta, meta_outbox, write_run)
+	# Discoveries are monotonic (no win/count increments); only apply after the
+	# current shop/wave-end checkpoint is durable, never during rewindable combat.
+	if ok and phase in [Phase.SHOP, Phase.LEVELUP]:
+		ok = bool(meta.apply_discoveries(run).get("ok", false))
+	save_blocked = not ok
+	if save_blocked:
+		clear_input()
+	run_meta_settled = meta_outbox.get("status") == "applied" or meta_outbox.get("status") == "legacy"
+	last_run_meta_report = meta_outbox.get("report", {}).duplicate(true)
+	return ok
+
+
+func _read_save(path: String) -> Variant:
 	var parsed: Variant = SAVE.read_data(path)
-	if not (parsed is Dictionary):
+	if not (parsed is Dictionary) and FileAccess.file_exists(path):
 		var f := FileAccess.open(path, FileAccess.READ)
 		if f != null and f.get_length() <= SAVE.MAX_BYTES:
 			parsed = JSON.parse_string(f.get_as_text())
 			f.close()
-	return open_save(parsed)
+	return parsed
+
+
+func recover_pending_save(path: String, current_event := {}, strict := true, current_id := "") -> bool:
+	if not FileAccess.file_exists(path):
+		return true
+	var raw: Variant = _read_save(path)
+	if not raw is Dictionary:
+		return not strict
+	if not raw.has("resume_version"):
+		return not strict or not _parse_save(raw).is_empty()
+	if not raw.resume_version is int or raw.resume_version not in [1, 2]:
+		return not strict
+	if raw.resume_version == 1:
+		return true
+	if not raw.get("meta_outbox") is Dictionary:
+		return false
+	var box: Dictionary = raw.meta_outbox
+	if box.is_empty() or (box.get("status") is String and box.status == "legacy"):
+		return true
+	var candidate := _parse_save(raw)
+	if candidate.is_empty():
+		return false
+	if not current_id.is_empty() and candidate.run.meta_run_id == current_id:
+		return not current_event.is_empty() and candidate.outbox.get("event") == current_event
+	if box.status == "applied":
+		return bool(meta.lookup_receipt(box.event).get("ok", false))
+	raw.meta_outbox = candidate.outbox
+	return META_TX.flush(meta, candidate.outbox, func() -> bool: return SAVE.write_data(raw, path))
+
+
+func load_run(path: String) -> bool:
+	load_error = "未找到有效守擂存档"
+	if not FileAccess.file_exists(path):
+		return false
+	return open_save(_read_save(path), path)
+
+
+func _guard_run_action(desk, action: String) -> bool:
+	if desk == null or not "save_path" in desk:
+		return true
+	# Leave the retry controls responsive, but not the game/economy while
+	# an unacknowledged terminal result or failed save is outstanding.
+	if (action in ["retry", "restart", "back_title", "bt_open"] and has_pending_settlement()) or (save_blocked and action not in ["save", "load", "load_dungeon", "open_meta", "meta_close", "open_settings", "settings_close"] and not action.begins_with("meta_")):
+		if not _autosave(desk):
+			return false
+	if action in ["start_run", "retry"] and not recover_pending_save(str(desk.save_path)):
+		desk.notice("旧守擂结算或存档尚未处理，不能覆盖")
+		return false
+	return true
 
 
 func dispatch(desk, action: String) -> bool:
 	ensure_loaded()
+	if not _guard_run_action(desk, action):
+		return true
 	if action == "bt_open":
 		start_setup()
 		return true
@@ -268,6 +363,13 @@ func dispatch(desk, action: String) -> bool:
 
 
 func handle_key(desk, keycode: int) -> bool:
+	var guard := "input"
+	if phase == Phase.SETUP and keycode in [KEY_ENTER, KEY_SPACE]:
+		guard = "start_run"
+	elif phase in [Phase.VICTORY, Phase.DEFEAT] and keycode == KEY_R:
+		guard = "retry"
+	if not _guard_run_action(desk, guard):
+		return true
 	var ev := InputEventKey.new()
 	ev.pressed = true
 	ev.keycode = keycode
@@ -277,12 +379,18 @@ func handle_key(desk, keycode: int) -> bool:
 	return res != ""
 
 
-func _autosave(desk) -> void:
-	if desk != null and "save_path" in desk and not save_run(str(desk.save_path)):
-		desk.notice("自动保存失败，原存档未变")
+func _autosave(desk) -> bool:
+	if desk == null or not "save_path" in desk:
+		return true
+	if save_run(str(desk.save_path)):
+		return true
+	desk.notice("守擂保存/结算未完成，当前进度保留；请按 F5 重试")
+	return false
 
 
 func step_idle(delta: float) -> bool:
+	if save_blocked:
+		return false
 	if phase == Phase.SHOP and comp_ui != null and comp_ui.stone_anim_active:
 		var paused_ov: bool = tut_ui.tutorial_open or tut_ui.theme_picker_open or tut_ui.settings_open
 		return false if paused_ov else comp_ui.tick_stone_animation(delta)
@@ -300,7 +408,7 @@ func clear_input() -> void:
 
 
 func step_wave(desk) -> void:
-	if phase != Phase.WAVE or sim == null:
+	if save_blocked or phase != Phase.WAVE or sim == null:
 		return
 	var dt := float(desk.get_physics_process_delta_time())
 	var mx := 0.0
@@ -336,7 +444,7 @@ func step_wave(desk) -> void:
 	var dash_held := pending_dash or Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_SHIFT)
 	clear_input()
 	var ev := tick(dt, mv, lmb, mpos, dash_held, r_pos)
-	if ev == "wave_end" or ev == "victory":
+	if ev in ["wave_end", "victory", "defeat"]:
 		_autosave(desk)
 
 
@@ -434,37 +542,78 @@ func start_setup() -> void:
 	run = null
 	sim = null
 	run_meta_settled = false
+	meta_outbox = {}
+	save_blocked = false
 	last_run_meta_report = {}
 	_ensure_valid_setup_selection()
 
 
-func open_save(raw: Variant) -> bool:
+func _parse_save(raw: Variant) -> Dictionary:
 	if not raw is Dictionary or not ensure_loaded():
-		return false
+		return {}
 	var saved_phase := str(raw.get("phase", ""))
-	if raw.has("resume_version") and (raw["resume_version"] != 1 or not raw.has("run") \
+	var modern: bool = raw.has("resume_version")
+	if modern and (not raw.resume_version is int or raw.resume_version not in [1, 2] or not raw.has("run") \
 			or saved_phase not in ["awaken", "wave", "levelup", "shop", "victory", "defeat"]):
-		return false
+		return {}
+	var v2: bool = modern and raw.resume_version == 2
+	if v2 and (not raw.get("brotato_save") is bool or not raw.brotato_save or not META_TX.valid_id(raw.get("run_id"))):
+		return {}
 	var tmp_run := RUN_STATE.new(defs, "character_ri_fang_yuan_proto", "", "qingmao", 42)
 	if not tmp_run.restore(raw.get("run", raw), saved_phase == "wave"):
-		return false
+		return {}
+	tmp_run.meta_run_id = raw.run_id if v2 else META_TX.legacy_id(raw)
 	var next_phase := _resume_phase(tmp_run, saved_phase)
 	if raw.has("battle") and next_phase != Phase.WAVE:
-		return false
+		return {}
 	if raw.has("orbit") and (next_phase != Phase.SHOP or not REFINE.valid_saved_orbit(raw["orbit"], tmp_run)):
-		return false
+		return {}
 	var next_sim: ARENA_SIM
 	if next_phase == Phase.WAVE:
-		if raw.has("battle") or raw.has("resume_version"):
+		if raw.has("battle") or modern:
 			next_sim = ARENA_SNAPSHOT.restore(tmp_run, raw.get("battle"))
 			if next_sim == null:
-				return false
+				return {}
 		else:
-			# Old wave saves contain an already-prepared run, without a battlefield.
 			next_sim = ARENA_SIM.new(tmp_run, ARENA_SIM.Start.PREPARED)
 			next_sim.combat_mode = "guigu" if guigu_mode else "auto"
 			next_sim.km_channel_enabled = true
+	var terminal: bool = next_phase in [Phase.VICTORY, Phase.DEFEAT]
+	var expected := META_TX.make_event(tmp_run, tmp_run.meta_run_id, "survival", next_phase == Phase.VICTORY, int(tmp_run.wave)) if terminal else {}
+	var box: Dictionary = {}
+	if v2:
+		if (saved_phase in ["victory", "defeat"]) != terminal or not META_TX.valid_outbox(raw.get("meta_outbox"), expected):
+			return {}
+		box = raw.meta_outbox.duplicate(true)
+	elif terminal:
+		box = {"status": "legacy"}
+	return {"run": tmp_run, "sim": next_sim, "phase": next_phase, "outbox": box}
 
+
+func open_save(raw: Variant, path := "") -> bool:
+	var candidate := _parse_save(raw)
+	if candidate.is_empty():
+		return false
+	var tmp_run = candidate.run
+	var next_phase: int = candidate.phase
+	var next_sim: ARENA_SIM = candidate.sim
+	var box: Dictionary = candidate.outbox
+	if not path.is_empty():
+		if box.get("status") == "pending":
+			var saved: Dictionary = raw.duplicate(true)
+			saved.meta_outbox = box
+			if not META_TX.flush(meta, box, func() -> bool: return SAVE.write_data(saved, path)):
+				load_error = "守擂结算未完成，请修复存档后重试 F9"
+				return false
+		elif box.get("status") == "applied":
+			var receipt := meta.lookup_receipt(box.event)
+			if not bool(receipt.get("ok", false)):
+				load_error = "守擂结算凭证无法核对，当前局未变"
+				return false
+			box.report = receipt.get("report", {}).duplicate(true)
+		if next_phase in [Phase.SHOP, Phase.LEVELUP] and not bool(meta.apply_discoveries(tmp_run).get("ok", false)):
+			load_error = "蛊界志存档未能同步，当前局未变"
+			return false
 	# Commit only after all saved sections have been checked against the candidate run.
 	run = tmp_run
 	setup_char = maxi(0, defs.characters.find(run.char_def))
@@ -476,8 +625,11 @@ func open_save(raw: Variant) -> bool:
 	heroes.restore(run.char_def, raw.get("appearance", ""))
 	heroes.opened = false
 	meta_ui.close()
-	run_meta_settled = false
-	last_run_meta_report = {}
+	meta_outbox = box
+	run_meta_settled = box.get("status") in ["applied", "legacy"]
+	last_run_meta_report = box.get("report", {}).duplicate(true)
+	save_blocked = box.get("status") == "pending"
+	load_error = ""
 	tut_ui.settings_open = false
 	tut_ui.tutorial_open = false
 	tut_ui.theme_picker_open = false
@@ -528,6 +680,8 @@ func start_new_run(char_idx: int = -1, weapon_idx: int = -1, arena_idx: int = -1
 		setup_seed = seed_val
 	run = RUN_STATE.new(defs, str(ch["id"]), str(sws[setup_weapon]), str(ar["id"]), setup_seed, setup_difficulty)
 	run_meta_settled = false
+	meta_outbox = {}
+	save_blocked = false
 	last_run_meta_report = {}
 	meta_ui.close()
 	ref_ui.close()
@@ -551,10 +705,10 @@ func _starting_weapons_for(ch: Dictionary) -> Array:
 
 
 func _settle_run_meta(won: bool) -> void:
-	if run == null or meta == null or run_meta_settled:
+	# Queue only; the caller must durably checkpoint before applying meta.
+	if run == null or not meta_outbox.is_empty():
 		return
-	run_meta_settled = true
-	last_run_meta_report = meta.record_run_end(run, won)
+	meta_outbox = META_TX.make_outbox(META_TX.make_event(run, run.meta_run_id, "survival", won, int(run.wave)))
 
 
 func _begin_wave() -> void:
@@ -567,7 +721,7 @@ func _begin_wave() -> void:
 
 func tick(dt: float, move_vec: Vector2, lmb_held: bool, mouse_screen: Vector2, dash_pressed: bool = false, right_screen: Vector2 = Vector2.INF) -> String:
 	ensure_loaded()
-	if tut_ui.tutorial_open or tut_ui.theme_picker_open or tut_ui.settings_open:
+	if save_blocked or tut_ui.tutorial_open or tut_ui.theme_picker_open or tut_ui.settings_open:
 		return ""
 	if phase == Phase.SHOP:
 		if ref_ui.is_open():
@@ -598,7 +752,6 @@ func tick(dt: float, move_vec: Vector2, lmb_held: bool, mouse_screen: Vector2, d
 		return "defeat"
 	if sim.wave_over:
 		run.finish_wave({"kills": run.wave_kills})
-		meta.record_discoveries(run)
 		if run.wave >= run.max_waves:
 			phase = Phase.VICTORY
 			_settle_run_meta(true)
@@ -904,7 +1057,6 @@ func on_action(act: String) -> String:
 			_begin_wave()
 			return "save"
 		elif res == "stay":
-			meta.record_discoveries(run)
 			return "save"
 		return ""
 

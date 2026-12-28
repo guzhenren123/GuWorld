@@ -161,7 +161,7 @@ func _draw_overview(ui: CanvasItem, _paint, th, meta, defs, heroes, hits: Array,
 
 	# 1. Career stat cards (2 x 4)
 	var stat_items := [
-		["累计出征", "%d 局" % int(st["runs_played"]), "通关 %d 局" % int(st["runs_won"])],
+		["守擂出征", "%d 局" % int(st["runs_played"]), "通关 %d 局" % int(st["runs_won"])],
 		["累计斩敌", "%d" % int(st["total_kills"]), "单局最高 %d" % int(st["best_kills_run"])],
 		["最高波次", "第 %d 波" % int(st["best_wave"]), "共破 %d 波" % int(st["total_waves_cleared"])],
 		["最高境界", "%d 转" % int(st["best_rank"]), "首领斩杀 %d" % int(st["bosses_slain"])],
@@ -178,7 +178,10 @@ func _draw_overview(ui: CanvasItem, _paint, th, meta, defs, heroes, hits: Array,
 		th.txt(ui, "body", cr.position + Vector2(12, 18), str(item[0]), 11, th.c("ink_muted"))
 		th.txt(ui, "bold", cr.position + Vector2(12, 40), str(item[1]), 17, th.c("ink_title"))
 		th.txt(ui, "body", cr.position + Vector2(12, 57), str(item[2]), 10, th.c("accent"))
-	y += 156.0
+	y += 150.0
+	var dg: Dictionary = meta.dungeon_stats
+	th.txt(ui, "bold", Vector2(x, y + 14), "南疆问道：%d 局 · 通关 %d 局 · 累计清房 %d · 击杀 %d · 最佳 %d 房" % [dg.runs_played, dg.runs_won, dg.total_rooms_cleared, dg.total_kills, dg.best_room], 12, th.c("accent"))
+	y += 22.0
 
 	# 2. Three Hero Clear Badges
 	th.txt(ui, "bold", Vector2(x, y + 14), "三位蛊师战绩", 14, th.c("ink_title"))

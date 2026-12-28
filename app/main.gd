@@ -70,6 +70,12 @@ func _ready() -> void:
 		brotato.mobile_perf_mode = true
 		bgm_player.evict_unused_streams = true
 	_load_graphics()
+	# Reconcile already-persisted terminal outboxes without replacing the
+	# title scene. Never let a later launch silently overwrite a pending slot.
+	var survival_ready := brotato.recover_pending_save(save_path)
+	var dungeon_ready := dungeon.recover_pending_save(brotato, dungeon_save_path)
+	if not survival_ready or not dungeon_ready:
+		notice("有旧存档或结算待处理；请读取原档后重试")
 	_last_screen_tag = _screen_tag()
 	_last_transition_epoch = brotato.transition_epoch
 	brotato.touch_ui_active = touch_controls.is_active()
@@ -156,14 +162,14 @@ func _handle_app_paused() -> void:
 			touch_controls.reset()
 			queue_redraw()
 		if not dungeon.save_run(dungeon_save_path):
-			notice("地牢后台保存失败，原存档未变")
+			notice("地牢后台保存/结算未完成，当前局保留")
 		return
 	if brotato.run != null:
 		if brotato.phase_tag() == "wave":
 			paused = true
 			queue_redraw()
-		if brotato.phase_tag() not in ["victory", "defeat"]:
-			brotato.save_run(save_path)
+		if not brotato.save_run(save_path):
+			notice("守擂后台保存/结算未完成，当前局保留")
 
 
 func _make_layer(z: int, shader_path: String, draw_cb: Callable) -> Node2D:
@@ -289,14 +295,28 @@ func _blur() -> void:
 
 func _save() -> void:
 	if dungeon.active:
-		notice("已保存地牢进度" if dungeon.save_run(dungeon_save_path) else "地牢保存失败，原存档未变")
+		notice("已保存地牢进度" if dungeon.save_run(dungeon_save_path) else "地牢保存/结算未完成，当前局保留；请按 F5 重试")
 		return
-	if brotato.run and brotato.phase_tag() not in ["victory", "defeat"]:
-		notice("已保存本局进度" if brotato.save_run(save_path) else "保存失败，原存档未变")
+	if brotato.run:
+		notice("已保存本局进度" if brotato.save_run(save_path) else "守擂保存/结算未完成，当前局保留；请按 F5 重试")
 	else:
 		notice("当前页面无需保存")
 
+func _protect_active_checkpoint() -> bool:
+	if dungeon.active and (dungeon.save_blocked or dungeon.has_pending_settlement()):
+		if not dungeon.save_run(dungeon_save_path):
+			notice("地牢待结算未完成，不能丢弃当前局；请按 F5 重试")
+			return false
+	elif brotato.run != null and (brotato.save_blocked or brotato.has_pending_settlement()):
+		if not brotato.save_run(save_path):
+			notice("守擂待结算未完成，不能丢弃当前局；请按 F5 重试")
+			return false
+	return true
+
+
 func _load() -> void:
+	if not _protect_active_checkpoint():
+		return
 	if dungeon.active:
 		_load_dungeon()
 		return
@@ -309,11 +329,13 @@ func _load() -> void:
 		help_open = false
 		notice("已读取第 %d 波进度" % brotato.run.wave)
 	else:
-		notice("未找到有效守擂存档")
+		notice(brotato.load_error)
 
 func _load_dungeon() -> void:
+	if not _protect_active_checkpoint():
+		return
 	if not dungeon.load_run(brotato, dungeon_save_path, combat_audio):
-		notice("未找到有效地牢存档，当前局未变")
+		notice(dungeon.load_error)
 		return
 	hub.exit()
 	brotato.phase = BrotatoUI.Phase.NONE
@@ -349,9 +371,24 @@ func _act(action: String) -> void:
 		notice(disp_msg)
 		_save_graphics()
 		return
+	if action == "save":
+		_save()
+		return
+	if action == "load":
+		_load()
+		return
 	if action == "load_dungeon":
 		_load_dungeon()
 		return
+	if action in ["bt_hub", "bt_open", "back_title", "restart", "retry"] or action.begins_with("bt_portrait:"):
+		if not _protect_active_checkpoint():
+			return
+	if action == "meta_reset_confirm":
+		# Pending, unapplied events must commit before the user intentionally
+		# clears visible statistics; reset retains consumed receipt identities.
+		if not _protect_active_checkpoint() or not brotato.recover_pending_save(save_path) or not dungeon.recover_pending_save(brotato, dungeon_save_path):
+			notice("仍有未完成结算，暂不能重置蛊界志")
+			return
 	if action == "bt_hub":
 		paused = false
 		help_open = false
@@ -645,7 +682,7 @@ func _battle_active() -> bool:
 		return not paused and not help_open and hub.is_live_movement(brotato)
 	if dungeon.active:
 		return not paused and not help_open and dungeon.is_live(brotato)
-	return brotato.phase == BrotatoUI.Phase.WAVE and brotato.sim != null and not paused \
+	return brotato.phase == BrotatoUI.Phase.WAVE and brotato.sim != null and not brotato.save_blocked and not paused \
 		and not help_open and not brotato.heroes.opened and not (brotato.meta_ui != null and brotato.meta_ui.opened) and not _has_wave_overlay()
 
 

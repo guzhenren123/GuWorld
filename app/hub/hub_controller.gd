@@ -270,16 +270,23 @@ func handle_action(desk, brotato, action: String) -> bool:
 			notice_text = ""
 		return true
 	if action == "hub_launch_survival":
+		if desk != null and "save_path" in desk and not brotato.recover_pending_save(str(desk.save_path)):
+			notice_text = "旧守擂结算尚未完成，不能覆盖；请恢复存档后重试"
+			return true
 		# 1.A：由玩家在出征浮层确认后正式离开大厅进入秘境守擂
 		exit()
 		brotato._ensure_valid_setup_selection()
 		brotato.start_new_run()
 		if desk != null and "save_path" in desk:
-			brotato.save_run(str(desk.save_path))
+			if not brotato.save_run(str(desk.save_path)):
+				desk.notice("守擂保存/结算未完成，请按 F5 重试")
 		return true
 	if action == "hub_launch_dungeon":
-		exit()
 		if desk != null and "dungeon" in desk and desk.dungeon != null:
+			if not desk.dungeon.recover_pending_save(brotato, str(desk.dungeon_save_path)):
+				notice_text = "旧地牢结算尚未完成，不能覆盖；请恢复存档后重试"
+				return true
+			exit()
 			desk.dungeon.start(brotato, setup_dungeon_arena, desk.combat_audio)
 			desk.dungeon._autosave(desk)
 		return true

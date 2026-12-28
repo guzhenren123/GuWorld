@@ -31,6 +31,8 @@ var pending_right_skill := Vector2.INF
 var show_fx := true
 var detail := 1
 var last_start_arena := "qingmao"
+var meta
+var load_error := ""
 
 # 每帧渲染缓存（供 2.5D 四层复用）
 var _frame_light_wp := Vector2(1110.0, 705.0)
@@ -60,6 +62,7 @@ func _sync_from_adapter(adapter) -> void:
 
 func start(brotato, start_arena_id: String, combat_audio) -> void:
 	brotato.ensure_loaded()
+	meta = brotato.meta
 	brotato._ensure_valid_setup_selection()
 	last_start_arena = start_arena_id
 	show_fx = bool(brotato.show_fx)
@@ -68,6 +71,7 @@ func start(brotato, start_arena_id: String, combat_audio) -> void:
 	var sws: Array = brotato._starting_weapons_for(ch)
 	var wid := str(sws[clampi(int(brotato.setup_weapon), 0, maxi(0, sws.size() - 1))]) if not sws.is_empty() else "weapon_ri_moon_blade"
 	dsim.start_expedition(brotato.defs, str(ch["id"]), wid, start_arena_id, str(brotato.setup_difficulty), int(brotato.setup_seed), combat_audio)
+	dsim.sim.combat_mode = "guigu" if bool(brotato.guigu_mode) else "auto"
 	_reset_motion()
 	active = true
 	save_blocked = false
@@ -86,21 +90,40 @@ func _reset_motion() -> void:
 func save_run(path: String) -> bool:
 	if not active:
 		return false
-	var ok: bool = dsim.save(path)
+	var ok: bool = dsim.save_with_meta(path, meta)
 	save_blocked = not ok
 	if save_blocked:
 		paused = true
 	return ok
 
 
+func has_pending_settlement() -> bool:
+	return active and dsim.has_pending_settlement()
+
+
+func recover_pending_save(brotato, path: String) -> bool:
+	return DUNGEON_SIM.recover_pending(brotato.defs, path, brotato.meta)
+
+
 func load_run(brotato, path: String, combat_audio) -> bool:
+	load_error = "未找到有效地牢存档，当前局未变"
 	if not brotato.ensure_loaded():
 		return false
 	# A failed load must not change the running expedition or presentation.
 	var candidate = DUNGEON_SIM.load_saved(brotato.defs, path)
 	if candidate == null:
 		return false
+	# Valid candidate first, then recover any pending cross-file settlement.
+	# Failed meta/ack never discards the current active expedition.
+	if candidate.has_pending_settlement() and not candidate.save_with_meta(path, brotato.meta):
+		load_error = "地牢结算未完成，请修复存档后重试 F9"
+		return false
+	if candidate.meta_outbox.get("status") == "applied" and not bool(brotato.meta.lookup_receipt(candidate.meta_outbox.event).get("ok", false)):
+		load_error = "地牢结算凭证无法核对，当前局未变"
+		return false
 	dsim = candidate
+	meta = brotato.meta
+	load_error = ""
 	save_blocked = false
 	last_start_arena = dsim.state.start_arena_id
 	brotato.setup_char = maxi(0, brotato.defs.characters.find(dsim.run.char_def))
@@ -132,7 +155,7 @@ func _autosave(desk) -> bool:
 	# disk checkpoint remains unchanged. F5 or resume can retry this save.
 	if "touch_controls" in desk:
 		desk.touch_controls.reset()
-	desk.notice("地牢自动保存失败，原存档未变；请按 F5 重试")
+	desk.notice("地牢保存/结算未完成，当前局保留；请按 F5 重试")
 	return false
 
 
@@ -258,6 +281,7 @@ func handle_action(desk, brotato, action: String) -> bool:
 	match action:
 		"dg_enter_portal":
 			if not paused and phase == "play" and dsim.interact_near_portal(desk.combat_audio if desk != null else null):
+				dsim.sim.combat_mode = "guigu" if bool(brotato.guigu_mode) else "auto"
 				_reset_motion()
 				clear_input()
 				_autosave(desk)
@@ -284,7 +308,10 @@ func handle_action(desk, brotato, action: String) -> bool:
 				dsim.sim.combat_mode = "guigu" if bool(brotato.guigu_mode) else "auto"
 			return true
 		"dg_retry":
-			if save_blocked and not _autosave(desk):
+			if (save_blocked or has_pending_settlement()) and not _autosave(desk):
+				return true
+			if desk != null and "dungeon_save_path" in desk and not recover_pending_save(brotato, str(desk.dungeon_save_path)):
+				desk.notice("旧地牢结算尚未完成，不能覆盖")
 				return true
 			start(brotato, last_start_arena, desk.combat_audio if desk != null else null)
 			_autosave(desk)

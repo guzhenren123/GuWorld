@@ -30,6 +30,7 @@ func _run() -> void:
 	defs = desk.brotato.defs
 	desk.save_path = "user://p0-survival-%d.tmp" % OS.get_process_id()
 	desk.dungeon_save_path = "user://p0-dungeon-%d.tmp" % OS.get_process_id()
+	desk.brotato.meta.save_path = "user://p0-meta-%d.tmp" % OS.get_process_id()
 	await process_frame
 
 	_test_rewind_and_settlement()
@@ -37,7 +38,7 @@ func _run() -> void:
 	_test_safe_rooms()
 	_test_saves_and_input()
 
-	for path in [desk.save_path, desk.dungeon_save_path]:
+	for path in [desk.save_path, desk.dungeon_save_path, desk.brotato.meta.save_path]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(path)
 	desk.queue_free()
@@ -263,7 +264,7 @@ func _test_saves_and_input() -> void:
 	check(desk.dungeon.active and desk.dungeon.paused and desk.dungeon.dsim != active and desk.dungeon.dsim.run.gold == good.current.run.gold, "F9 restores dungeon candidate and pauses")
 	check(not desk.dungeon.pending_dash and not desk.dungeon.pending_aim.is_finite() and desk.dungeon.dsim.sim.weapon_cast.is_connected(desk.combat_audio.play_cast), "restored arena has cleared input and rebound audio")
 	active = desk.dungeon.dsim
-	for wrong in ["garbage", 2, 1.25]:
+	for wrong in ["garbage", 99, 1.25]:
 		var damaged := good.duplicate(true)
 		damaged["v"] = wrong
 		check(Save.write_data(damaged, desk.dungeon_save_path), "write deliberately bad version fixture")

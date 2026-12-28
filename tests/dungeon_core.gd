@@ -138,6 +138,7 @@ func _run() -> void:
 	# 7. Fast-forward to chapter 4 room 10 final boss -> clear -> victory
 	ds.state.chapter = 4
 	ds.state.room = 10
+	ds.state.rooms_cleared = 39
 	ds.state.arena_id = "hu_immortal"
 	ds.state.room_type = "boss_room"
 	ds.enter_current_room(null)
@@ -161,7 +162,10 @@ func _run() -> void:
 	check(desk.dungeon.paused, "Android back pauses active dungeon")
 	desk._handle_back_request()
 	check(not desk.dungeon.paused, "Android back resumes paused dungeon")
+	desk.dungeon.dsim.sim._resolve_player_death()
 	desk.dungeon.dsim.player_dead = true
+	# Explicit defeat fixture: the real death path clears the spent opener.
+	desk.dungeon.dsim._room_opener.clear()
 	desk.dungeon.step(desk, desk.brotato)
 	await _frame()
 	check(desk.dungeon.phase == "defeat", "player death transitions to defeat screen")

@@ -163,6 +163,15 @@ static func draw_end(ctrl, ui: CanvasItem, brotato, vp: Vector2) -> void:
 		th.panel(ui, sr, "bg_sidebar", "border_warm", 1.0)
 		th.txt_center(ui, "bold", sr, stats_lines[i], 14, th.c("ink_primary"))
 
+	var status := str(ds.meta_outbox.get("status", ""))
+	var summary := "局外战绩待保存 · F5 重试"
+	if status == "applied":
+		summary = "问道战绩已记入蛊界志（独立于守擂）"
+	elif status == "legacy":
+		summary = "旧版历史结局 · 不补记局外战绩"
+	if ctrl.save_blocked:
+		summary = "结算或存档未完成 · 保留当前局 · F5 重试"
+	th.txt_center(ui, "body", Rect2(box.position.x + 40, box.position.y + 246, box.size.x - 80, 30), summary, 13, th.c("accent") if status == "applied" and not ctrl.save_blocked else th.c("ink_muted"))
 	var bw := (box.size.x - 80.0 - 24.0) / 3.0
 	var by := box.end.y - 66.0
 	th.seal_btn(ui, hits, "dg_retry", Rect2(box.position.x + 40, by, bw, 44), "再入问道", true, 14)

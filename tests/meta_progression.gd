@@ -28,6 +28,8 @@ func _run() -> void:
 	root.add_child(desk)
 	await process_frame
 	var bt = desk.brotato
+	desk.save_path = "user://meta-survival-fixture-%d.tmp" % OS.get_process_id()
+	desk.dungeon_save_path = "user://meta-dungeon-fixture-%d.tmp" % OS.get_process_id()
 
 	# Swap in isolated meta save so we never pollute player progress
 	var meta := META_PROGRESS.new(test_meta_path)
@@ -160,8 +162,13 @@ func _run() -> void:
 
 	# Victory screen renders meta report cleanly
 	bt.run = run
+	run.awakening_pending = false
 	bt.last_run_meta_report = rep
 	bt.phase = bt.Phase.VICTORY
+	# Existing fixture already issued the synthetic victory directly through
+	# the meta API. Mark its UI envelope applied instead of queuing it anew.
+	bt.meta_outbox = {"status": "applied", "event": bt.META_TX.make_event(run, run.meta_run_id, "survival", true, 20), "report": rep}
+	bt.run_meta_settled = true
 	desk.queue_redraw()
 	await process_frame
 	var has_meta_btn := false
@@ -180,8 +187,9 @@ func _run() -> void:
 		"reset confirm wipes progress and restores initial locks")
 
 	# Clean up test file
-	if FileAccess.file_exists(test_meta_path):
-		DirAccess.remove_absolute(test_meta_path)
+	for path in [test_meta_path, desk.save_path, desk.dungeon_save_path]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
 	desk.queue_free()
 	await process_frame
 	print("META_PROGRESSION checks=%d failures=%d" % [checks, failures])

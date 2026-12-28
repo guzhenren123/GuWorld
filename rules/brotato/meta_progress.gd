@@ -317,8 +317,29 @@ func _valid_payload(raw: Variant) -> bool:
 				return false
 		for key in raw.applied_transactions:
 			var receipt: Variant = raw.applied_transactions[key]
-			if not key is String or not receipt is Dictionary or not receipt.get("digest") is String or receipt.digest.length() != 64 or not receipt.digest.is_valid_hex_number(false) or not receipt.get("report") is Dictionary:
+			if not key is String or not receipt is Dictionary or not receipt.get("digest") is String or receipt.digest.length() != 64 or not receipt.digest.is_valid_hex_number(false) or not _valid_report(receipt.get("report")):
 				return false
+	return true
+
+
+func _valid_report(report: Variant) -> bool:
+	if not report is Dictionary:
+		return false
+	if report.is_empty():
+		return true
+	if not report.get("won") is bool:
+		return false
+	for key in ["new_gu", "new_km", "new_physiques", "new_unlocks", "new_records"]:
+		if not report.get(key, []) is Array:
+			return false
+		for text in report.get(key, []):
+			if not text is String:
+				return false
+	if not report.get("new_achievements", []) is Array:
+		return false
+	for achievement in report.get("new_achievements", []):
+		if not achievement is Dictionary or not achievement.get("name") is String:
+			return false
 	return true
 
 

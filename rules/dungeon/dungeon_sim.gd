@@ -9,6 +9,7 @@ const DIFFICULTY = preload("res://rules/brotato/difficulty.gd")
 const DUNGEON_STATE = preload("res://rules/dungeon/dungeon_state.gd")
 const ARENA_SNAPSHOT = preload("res://rules/brotato/arena_snapshot.gd")
 const SAVE = preload("res://adapters/save.gd")
+const TX = preload("res://rules/brotato/meta_transaction.gd")
 
 const PORTAL_INTERACT_RADIUS := 152.0
 const PORTAL_COLLISION_RADIUS := 54.0
@@ -28,6 +29,7 @@ var room_banner := ""
 var room_banner_timer := 0.0
 var campaign_won := false
 var player_dead := false
+var meta_outbox: Dictionary = {}
 # One immutable, post-spawn combat opener. Never contains the enclosing save.
 var _room_opener: Dictionary = {}
 var _entered_room_index := 0
@@ -45,6 +47,7 @@ func start_expedition(defs, char_id: String, weapon_id: String, start_arena_id: 
 	state.start_weapon_id = str(run.weapons[0]["id"])
 	campaign_won = false
 	player_dead = false
+	meta_outbox = {}
 	sim = null
 	_room_opener.clear()
 	_entered_room_index = 0
@@ -156,6 +159,7 @@ func step(dt: float, move_vec: Vector2, aim_on: bool, world_aim: Vector2,
 			return
 		player_dead = true
 		_room_opener.clear()
+		_prepare_terminal()
 		return
 
 	_tick_spawner(sdt)
@@ -241,6 +245,7 @@ func _settle_room(safe: bool, banner_msg: String) -> void:
 	if state.chapter >= DUNGEON_STATE.MAX_CHAPTERS and state.room >= DUNGEON_STATE.ROOMS_PER_CHAPTER:
 		state.victory = true
 		campaign_won = true
+		_prepare_terminal()
 		room_banner = "四章尽破 · 问道大成！"
 		room_banner_timer = 5.0
 		return
@@ -438,13 +443,29 @@ func _rewind_room() -> bool:
 	return true
 
 
+func _terminal_event() -> Dictionary:
+	return TX.make_event(run, state.expedition_id, "dungeon", campaign_won, state.rooms_cleared) if campaign_won or player_dead else {}
+
+
+func _prepare_terminal() -> void:
+	if meta_outbox.is_empty() and (campaign_won or player_dead):
+		meta_outbox = TX.make_outbox(_terminal_event())
+
+
+func has_pending_settlement() -> bool:
+	_prepare_terminal()
+	return meta_outbox.get("status") == "pending"
+
+
 func snapshot() -> Dictionary:
 	if sim == null:
 		return {}
+	_prepare_terminal()
 	return {
-		"mode": "dungeon", "v": 1, "state": state.snapshot(), "current": _capture_frame(),
+		"mode": "dungeon", "v": 2, "state": state.snapshot(), "current": _capture_frame(),
 		"opener": _room_opener.duplicate(true), "rewound_battle_serial": _rewound_battle_serial,
 		"player_dead": player_dead, "room_banner": room_banner, "room_banner_timer": room_banner_timer,
+		"meta_outbox": meta_outbox.duplicate(true),
 	}
 
 
@@ -453,14 +474,63 @@ func save(path: String) -> bool:
 	return not data.is_empty() and SAVE.write_data(data, path)
 
 
+# Production save entry point: run state/outbox, durable meta receipt, ack.
+# A callable writer allows deterministic tests to inject a real write failure
+# at either run write without altering the player's real files.
+func save_with_meta(path: String, meta, writer := Callable()) -> bool:
+	_prepare_terminal()
+	if not TX.valid_outbox(meta_outbox, _terminal_event()):
+		return false
+	if not meta_outbox.is_empty() and from_snapshot(run.defs, snapshot()) == null:
+		return false
+	if not recover_pending(run.defs, path, meta, meta_outbox.get("event", {}), false, state.expedition_id):
+		return false
+	return _commit_outbox(path, meta, writer)
+
+
+func _commit_outbox(path: String, meta, writer := Callable()) -> bool:
+	var save_snapshot := func() -> bool:
+		var data := snapshot()
+		return bool(writer.call(data, path)) if writer.is_valid() else SAVE.write_data(data, path)
+	return TX.flush(meta, meta_outbox, save_snapshot)
+
+
 static func load_saved(defs, path: String):
 	return from_snapshot(defs, SAVE.read_data(path))
+
+
+# Called before a new run can overwrite an older slot. During an ordinary
+# explicit save, a damaged non-outbox file may be replaced by the active run;
+# a recognized pending transaction can never be silently replaced.
+static func recover_pending(defs, path: String, meta, current_event := {}, strict := true, current_id := "") -> bool:
+	if not FileAccess.file_exists(path):
+		return true
+	var raw: Variant = SAVE.read_data(path)
+	if not raw is Dictionary or not raw.get("mode") is String or raw.mode != "dungeon" or not raw.get("v") is int or raw.v not in [1, 2]:
+		return not strict
+	if raw.v == 1:
+		return true
+	if not raw.get("meta_outbox") is Dictionary:
+		return false
+	var box: Dictionary = raw.meta_outbox
+	if box.is_empty() or (box.get("status") is String and box.status == "legacy"):
+		return true
+	var previous = from_snapshot(defs, raw)
+	if previous == null:
+		return false
+	if not current_id.is_empty() and previous.state.expedition_id == current_id:
+		# The same run cannot replace an existing terminal event with a
+		# different payload or a live frame. Identical retry remains allowed.
+		return not current_event.is_empty() and previous.meta_outbox.get("event") == current_event
+	if box.status == "pending":
+		return previous._commit_outbox(path, meta)
+	return bool(meta.lookup_receipt(box.event).get("ok", false)) if meta != null else false
 
 
 static func from_snapshot(defs, raw: Variant):
 	if not raw is Dictionary or not raw.get("mode") is String or not raw.get("v") is int:
 		return null
-	if raw.mode != "dungeon" or raw.v != 1:
+	if raw.mode != "dungeon" or raw.v not in [1, 2]:
 		return null
 	if not raw.get("opener") is Dictionary or not raw.get("rewound_battle_serial") is int or not raw.get("player_dead") is bool:
 		return null
@@ -485,6 +555,15 @@ static func from_snapshot(defs, raw: Variant):
 	candidate._rewound_battle_serial = raw.rewound_battle_serial
 	candidate.campaign_won = candidate.state.victory
 	candidate.player_dead = raw.player_dead
+	var expected: Dictionary = candidate._terminal_event()
+	if raw.v == 1:
+		# The P0-a format had no cross-file receipt. Old completed saves are
+		# retained as history, never retroactively issued permanent rewards.
+		candidate.meta_outbox = {"status": "legacy"} if not expected.is_empty() else {}
+	else:
+		if not TX.valid_outbox(raw.get("meta_outbox"), expected):
+			return null
+		candidate.meta_outbox = raw.meta_outbox.duplicate(true)
 	if candidate._can_rewind() and not candidate.player_dead:
 		var opener: Dictionary = candidate._restore_frame(defs, raw.opener, true)
 		if opener.is_empty() or opener.run.cicada_uses != candidate.run.cicada_uses or opener.run.char_id != candidate.run.char_id or opener.run.rng.seed != candidate.run.rng.seed:
