@@ -115,6 +115,9 @@ var chapter := 1
 var room := 1
 var arena_id := "qingmao"
 var room_type := "gu_room"
+# Distinguish actual rooms/battles from the 20-wave difficulty mapping.
+var expedition_id := ""
+var battle_serial := 0
 var rooms_cleared := 0
 var room_cleared := false
 var victory := false
@@ -127,6 +130,8 @@ func init_expedition(start_arena_id: String, _rng: RandomNumberGenerator) -> voi
 	var first_arenas: Array = CHAPTERS[0]["arenas"]
 	arena_id = start_arena_id if first_arenas.has(start_arena_id) else str(first_arenas[0])
 	room_type = "gu_room"
+	expedition_id = Crypto.new().generate_random_bytes(16).hex_encode()
+	battle_serial = 0
 	rooms_cleared = 0
 	room_cleared = false
 	victory = false
@@ -147,8 +152,12 @@ func is_safe_room() -> bool:
 	return not bool(room_info().get("is_combat", true))
 
 
+func room_index() -> int:
+	return (chapter - 1) * ROOMS_PER_CHAPTER + room
+
+
 func effective_wave_index() -> int:
-	var progress: int = (chapter - 1) * ROOMS_PER_CHAPTER + room
+	var progress: int = room_index()
 	return clampi(int(ceil(float(progress) * 0.5)), 1, 20)
 
 
@@ -318,3 +327,92 @@ func advance_by_portal(portal: Dictionary) -> void:
 	room_type = str(portal.get("room_type", "gu_room"))
 	room_cleared = false
 	next_portals.clear()
+
+
+func snapshot() -> Dictionary:
+	return {
+		"expedition_id": expedition_id, "chapter": chapter, "room": room,
+		"arena_id": arena_id, "room_type": room_type, "battle_serial": battle_serial,
+		"rooms_cleared": rooms_cleared, "room_cleared": room_cleared, "victory": victory,
+		"next_portals": next_portals.duplicate(true),
+	}
+
+
+# Strict new-format save: do not clamp impossible routes into a valid room.
+func restore(raw: Variant, defs) -> bool:
+	if not raw is Dictionary:
+		return false
+	for key in ["chapter", "room", "battle_serial", "rooms_cleared"]:
+		if not raw.get(key) is int:
+			return false
+	for key in ["expedition_id", "arena_id", "room_type"]:
+		if not raw.get(key) is String:
+			return false
+	if not raw.get("room_cleared") is bool or not raw.get("victory") is bool or not raw.get("next_portals") is Array:
+		return false
+	if raw.expedition_id.length() != 32 or not raw.expedition_id.is_valid_hex_number(false):
+		return false
+	if raw.chapter < 1 or raw.chapter > MAX_CHAPTERS or raw.room < 1 or raw.room > ROOMS_PER_CHAPTER:
+		return false
+	if raw.arena_id not in CHAPTERS[raw.chapter - 1]["arenas"] or not defs.arenas_by_id.has(raw.arena_id):
+		return false
+	if not ROOM_TYPES.has(raw.room_type) or (raw.room == ROOMS_PER_CHAPTER) != (raw.room_type == "boss_room"):
+		return false
+	var idx: int = (raw.chapter - 1) * ROOMS_PER_CHAPTER + raw.room
+	if raw.rooms_cleared != idx - (0 if raw.room_cleared else 1):
+		return false
+	if raw.battle_serial < 1 or raw.battle_serial > idx:
+		return false
+	if raw.victory != (raw.room_cleared and idx == MAX_CHAPTERS * ROOMS_PER_CHAPTER):
+		return false
+	if raw.room_type in SAFE_POOL and not raw.room_cleared:
+		return false
+	var doors: Array = raw.next_portals
+	if not raw.room_cleared or raw.victory:
+		if not doors.is_empty():
+			return false
+	elif raw.room == ROOMS_PER_CHAPTER - 1:
+		if doors.size() != 1:
+			return false
+	elif raw.room == ROOMS_PER_CHAPTER:
+		if doors.size() != CHAPTERS[raw.chapter]["arenas"].size():
+			return false
+	elif doors.size() < 2 or doors.size() > 3:
+		return false
+	var ids: Dictionary = {}
+	var destinations: Dictionary = {}
+	for i in doors.size():
+		var door: Variant = doors[i]
+		if not door is Dictionary:
+			return false
+		for key in ["id", "room_type", "target_arena_id", "title", "subtitle", "accent", "portal_tex"]:
+			if not door.get(key) is String:
+				return false
+		if not door.get("target_chapter") is int or not door.get("target_room") is int or not door.get("is_next_chapter") is bool or not door.get("pos") is Vector2:
+			return false
+		if ids.has(door.id) or door.pos != Vector2(_portal_xs(doors.size())[i], PORTAL_Y):
+			return false
+		ids[door.id] = true
+		if raw.room == ROOMS_PER_CHAPTER:
+			if door.target_chapter != raw.chapter + 1 or door.target_room != 1 or not door.is_next_chapter or door.room_type != "gu_room":
+				return false
+			if door.target_arena_id not in CHAPTERS[raw.chapter]["arenas"] or destinations.has(door.target_arena_id) or not defs.arenas_by_id.has(door.target_arena_id):
+				return false
+			destinations[door.target_arena_id] = true
+		else:
+			if door.target_chapter != raw.chapter or door.target_room != raw.room + 1 or door.target_arena_id != raw.arena_id or door.is_next_chapter:
+				return false
+			if not ROOM_TYPES.has(door.room_type) or (raw.room == ROOMS_PER_CHAPTER - 1) != (door.room_type == "boss_room") or destinations.has(door.room_type):
+				return false
+			destinations[door.room_type] = true
+	expedition_id = raw.expedition_id
+	chapter = raw.chapter
+	room = raw.room
+	arena_id = raw.arena_id
+	room_type = raw.room_type
+	battle_serial = raw.battle_serial
+	rooms_cleared = raw.rooms_cleared
+	room_cleared = raw.room_cleared
+	victory = raw.victory
+	next_portals.assign(doors.duplicate(true))
+	return true
