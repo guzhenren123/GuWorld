@@ -1,5 +1,7 @@
 extends RefCounted
 
+signal wave_cleared(arena)
+
 const MOD_CATALOG = preload("res://rules/brotato/mod_catalog.gd")
 const RUN_STATE = preload("res://rules/brotato/run_state.gd")
 const DIFFICULTY = RUN_STATE.DIFFICULTY
@@ -27,6 +29,7 @@ const ICE_BLADE_ART = preload("res://app/ice_blade_art.gd")
 const EXTREME_ART = preload("res://app/extreme_art.gd")
 const DISPLAY_SETTINGS = preload("res://app/display_settings.gd")
 const DEPTH_CAMERA = preload("res://app/depth_camera.gd")
+const WAVE_OUTRO = preload("res://app/wave_outro.gd")
 
 const PICKUP_ATLAS := "res://art/mod/ui/battle_pickups.png"
 const PICKUP_GRADES := ["mixed", "lower", "middle", "higher", "special"]
@@ -95,9 +98,26 @@ var hud_controls_open := false
 
 var run
 var combat_audio
+var wave_outro: WAVE_OUTRO
+var transition_epoch := 0
+# Only the five lists removed at wave end need a presentation copy.
+var battle_objects:
+	get:
+		return wave_outro if wave_outro != null else sim
+# Keep the same lighting and bar budgets as the frozen frame while the
+# number of targets drops. Otherwise distant bars and effects can pop in.
+var battle_enemy_count: int:
+	get:
+		return wave_outro.bodies.size() if wave_outro != null else sim.enemies.size()
+var battle_pressure: float:
+	get:
+		return wave_outro.pressure if wave_outro != null else float(run.cult.get("yali", 0.0))
 var sim:
 	set(value):
+		if sim != null:
+			sim.wave_cleared.disconnect(wave_cleared.emit)
 		sim = value
+		wave_outro = null
 		hud_controls_open = false
 		motion = BATTLE_ART.MOTION.new()
 		battle_art.motion = motion
@@ -107,6 +127,7 @@ var sim:
 		_frame_cache_ready = false
 		if sim != null:
 			sim.visual_fx_enabled = show_fx
+			sim.wave_cleared.connect(wave_cleared.emit)
 			# The first input may arrive before the next draw sets up the camera.
 			motion.sync_if_needed(sim)
 			if combat_audio != null:
@@ -288,6 +309,12 @@ func step_wave(desk) -> void:
 
 func render(desk) -> void:
 	ensure_loaded()
+	if wave_outro != null:
+		# Neither the frozen HUD nor the unseen destination has live buttons.
+		desk.buttons.clear()
+		_draw_wave(desk, desk.art, desk.vp_size())
+		hits.clear()
+		return
 	if heroes.opened:
 		desk.buttons.clear()
 		heroes.render(desk, defs.characters)
@@ -389,6 +416,7 @@ func open_save(raw: Variant) -> bool:
 	phase = next_phase
 	if raw.has("orbit"):
 		ref_ui.open_session(raw["orbit"].duplicate(true))
+	transition_epoch += 1
 	return true
 
 
@@ -473,6 +501,7 @@ func tick(dt: float, move_vec: Vector2, lmb_held: bool, mouse_screen: Vector2, d
 		var rewound = sim.rewind_with_cicada()
 		if rewound != null:
 			sim = rewound
+			transition_epoch += 1
 			return ""
 		phase = Phase.DEFEAT
 		return "defeat"
@@ -811,9 +840,9 @@ func _world_offset(vp: Vector2) -> Vector2:
 
 func _combat_fx_pressure() -> float:
 	var effects: int = sim.fx_rings.size() + sim.fx_rays.size() + sim.fx_slashes.size() + sim.fx_ten_paths.size()
-	var crowd := 0.72 * smoothstep(76.0, 144.0, float(sim.enemies.size()))
+	var crowd := 0.72 * smoothstep(76.0, 144.0, float(battle_enemy_count))
 	return maxf(crowd, maxf(smoothstep(12.0, 36.0, float(effects)),
-		smoothstep(30.0, 78.0, float(sim.projectiles.size()))))
+		smoothstep(30.0, 78.0, float(battle_objects.projectiles.size()))))
 
 
 func _compute_scene_light() -> void:
@@ -828,9 +857,9 @@ func _compute_scene_light() -> void:
 		_frame_light_wp = ak.get("pos", motion.player)
 		_frame_light_h = 30.0
 		_frame_light_e = 1.28 * lerpf(1.0, 0.42, pressure)
-	elif not sim.projectiles.is_empty():
+	elif not battle_objects.projectiles.is_empty():
 		# Pick the newest flying projectile for vibrant dynamic rim/floor light.
-		var pr: Dictionary = sim.projectiles[sim.projectiles.size() - 1]
+		var pr: Dictionary = battle_objects.projectiles.back()
 		_frame_light_wp = motion.position(pr)
 		_frame_light_h = 36.0
 		_frame_light_e = 1.12 * (1.0 - pressure)
@@ -919,7 +948,7 @@ func prepare_25d_layers(paint, vp: Vector2, ground_node: Node2D, telegraph_node:
 
 func _build_frame_scene_cache(vp: Vector2) -> void:
 	var view := Rect2(Vector2.ZERO, vp)
-	_frame_vis_enemies = battle_art.collect_visible_enemies(sim, view, depth_cam)
+	_frame_vis_enemies = battle_art.collect_visible_enemies(sim, view, depth_cam, wave_outro)
 	var pillars_arr: Array = sim.event_state.get("pillars", [])
 	var p_world: Vector2 = motion.player
 	var pscr := depth_cam.project(p_world, 0.0)
@@ -943,7 +972,7 @@ func _build_frame_scene_cache(vp: Vector2) -> void:
 			occ = true
 			_frame_player_occluded = true
 		for ve in _frame_vis_enemies:
-			if float(ve.enemy.get("attack_windup", 0.0)) > 0.0 and pwp.y > ve.world.y:
+			if ve.death < 0.0 and float(ve.enemy.get("attack_windup", 0.0)) > 0.0 and pwp.y > ve.world.y:
 				var er := Rect2(ve.center + Vector2(-24.0 * ve.scale, -44.0 * ve.scale), Vector2(48.0 * ve.scale, 52.0 * ve.scale))
 				if prect.intersects(er):
 					occ = true
@@ -956,7 +985,7 @@ func _build_frame_scene_cache(vp: Vector2) -> void:
 		if view.grow(52.0 * depth_cam.scale_at(awp)).has_point(asp):
 			_frame_scene_objects.append({"kind": "ally", "y": awp.y, "uid": int(a.get("uid", 8000)), "data": a, "wp": awp, "sp": asp})
 
-	for pickup in sim.pickups:
+	for pickup in battle_objects.pickups:
 		var kw: Vector2 = motion.position(pickup)
 		var kp := depth_cam.project(kw, 0.0)
 		if view.grow(52.0 * depth_cam.scale_at(kw)).has_point(kp):
@@ -1604,7 +1633,7 @@ func _draw_ground_events(ui: CanvasItem, paint, view: Rect2) -> void:
 			th.txt_center(ui, "bold", Rect2(bsp.x - 86, bsp.y - br * depth_cam.scale_at(bwp) * depth_cam.slope - 22, 172, 20),
 				"聚灵阵眼 · %.0fs" % maxf(0.0, ceilf(float(b.get("left", 0.0)))), 12, Color("a6f6e5"))
 		elif bkind == "bounty_elite":
-			for e in sim.enemies:
+			for e in battle_objects.enemies:
 				if bool(e.get("bounty", false)):
 					var ewp: Vector2 = motion.position(e)
 					_draw_ground_zone(ui, ewp, float(e.get("radius", 26.0)) + 14.0, Color("ffd86b"), 0.22, 2.8)
@@ -1716,7 +1745,7 @@ func _draw_wave(ui: CanvasItem, paint, vp: Vector2) -> void:
 	var p_sc := depth_cam.scale_at(p_world)
 	var player_occluded := false
 	var occluded_windups: Array = []
-	var reduce_bars: bool = sim.enemies.size() >= 90
+	var reduce_bars := battle_enemy_count >= 90
 	var aim_world: Vector2 = sim.aim_world_pos if sim.manual_aim_active else Vector2.INF
 
 	if is_25d:
@@ -1804,10 +1833,11 @@ func _draw_wave(ui: CanvasItem, paint, vp: Vector2) -> void:
 	var pressure := _combat_fx_pressure()
 	_draw_transient_fx(ui, paint, view, depth_cam, pressure)
 
-	var density := smoothstep(12.0, 60.0, float(sim.projectiles.size()))
-	var trail_opacity := BATTLE_ART.MOTION.projectile_trail_opacity(sim.projectiles.size()) if detail > 0 else 0.0
+	var projectiles: Array = battle_objects.projectiles
+	var density := smoothstep(12.0, 60.0, float(projectiles.size()))
+	var trail_opacity := BATTLE_ART.MOTION.projectile_trail_opacity(projectiles.size()) if detail > 0 else 0.0
 	var proj_elev := 36.0 if is_25d else 0.0
-	for p in sim.projectiles:
+	for p in projectiles:
 		var pwp: Vector2 = motion.position(p)
 		var pp := depth_cam.project(pwp, proj_elev)
 		var psc_pr := depth_cam.scale_at(pwp)
@@ -1836,7 +1866,7 @@ func _draw_wave(ui: CanvasItem, paint, vp: Vector2) -> void:
 		battle_art.draw_impacts(ui, paint, sim.fx_impacts, view, depth_cam, impact_detail)
 
 	var shot_elev := 20.0 if is_25d else 0.0
-	for shot in sim.enemy_shots:
+	for shot in battle_objects.enemy_shots:
 		var swp: Vector2 = motion.position(shot)
 		var p := depth_cam.project(swp, shot_elev)
 		var ssc := depth_cam.scale_at(swp)
@@ -1916,7 +1946,7 @@ func _draw_wave(ui: CanvasItem, paint, vp: Vector2) -> void:
 	paint.smooth_motion = false
 
 	# Pass 6: Occlusion outline overlays & manual aim reticle (never hidden by foreground props)
-	battle_art.draw_enemy_shockwaves(ui, sim, depth_cam, view)
+	battle_art.draw_enemy_shockwaves(ui, battle_objects, depth_cam, view)
 	battle_art.draw_enemy_telegraphs(ui, depth_cam, detail, true)
 	if player_occluded:
 		var p_ring := depth_cam.project_ground_circle(p_world, 22.0, 24)
@@ -1926,7 +1956,7 @@ func _draw_wave(ui: CanvasItem, paint, vp: Vector2) -> void:
 		ui.draw_polyline(e_ring, Color(BATTLE_ART.DANGER, 0.92), 2.4, true)
 
 	if sim.manual_aim_active and sim.aim_world_pos != Vector2.ZERO:
-		var ap: Vector2 = ui.get_local_mouse_position()
+		var ap: Vector2 = wave_outro.aim if wave_outro != null else ui.get_local_mouse_position()
 		var rcol := HUD_AQUA
 		ui.draw_arc(ap, 14.0, 0.0, TAU, 24, rcol, 1.6)
 		ui.draw_line(ap + Vector2(-20, 0), ap + Vector2(-8, 0), rcol, 1.6)
@@ -1971,7 +2001,7 @@ func _draw_battle_hero(ui: CanvasItem, paint, anchor: Vector2, tint: Color, sc: 
 	var key := EXTREME.get_physique_key(run.cult)
 	var profile := EXTREME.get_profile(key)
 	var foot := anchor + Vector2(0.0, 4.0 * sc)
-	var pressure := clampf(float(run.cult.get("yali", 0.0)) / 100.0, 0.0, 1.0)
+	var pressure := clampf(battle_pressure / 100.0, 0.0, 1.0)
 	var vivid := (0.78 + 0.22 * pressure) * tint.a
 	EXTREME_ART.body_mark(ui, paint, key, foot, pose, motion.left, tilt, sc,
 		run.path_color(str(profile.get("path", ""))), motion.time, vivid)
@@ -2146,7 +2176,7 @@ func _draw_offscreen_indicators(ui: CanvasItem, vp: Vector2) -> void:
 	if sim == null or not depth_cam.valid:
 		return
 	var targets: Array = []
-	for e in sim.enemies:
+	for e in battle_objects.enemies:
 		if bool(e.get("is_boss", false)):
 			targets.append({"pos": motion.position(e), "label": "首领", "color": Color("ff726a"), "prio": 0})
 			break

@@ -24,6 +24,7 @@ class VisibleEnemy:
 	var world: Vector2
 	var center: Vector2
 	var scale := 1.0
+	var death := -1.0
 	var row: Dictionary
 	var pose_ready := false
 	var wing := false
@@ -123,11 +124,14 @@ func _init() -> void:
 
 # A07: Enemy visibility collection is decoupled from shadow/FX drawing.
 # Turning off shadows, effects, or detail never drops or alters this set.
-func collect_visible_enemies(sim, view: Rect2, cam) -> Array[VisibleEnemy]:
+func collect_visible_enemies(sim, view: Rect2, cam, outro = null) -> Array[VisibleEnemy]:
 	motion.sync_if_needed(sim)
 	var count := 0
 	var is_cam: bool = cam is Object
-	for enemy in sim.enemies:
+	for enemy in (outro.bodies if outro != null else sim.enemies):
+		var death: float = outro.death_progress(enemy.uid) if outro != null else -1.0
+		if death >= 1.0:
+			continue
 		var wp: Vector2 = motion.position(enemy)
 		var sp: Vector2 = cam.project(wp, 0.0) if is_cam else (wp + cam)
 		var sc: float = cam.scale_at(wp) if is_cam else 1.0
@@ -142,6 +146,7 @@ func collect_visible_enemies(sim, view: Rect2, cam) -> Array[VisibleEnemy]:
 		entry.world = wp
 		entry.center = sp
 		entry.scale = sc
+		entry.death = death
 		entry.row = _rows.get(str(enemy.get("icon", "")), {})
 		entry.pose_ready = false
 		count += 1
@@ -270,6 +275,8 @@ func draw_shadows(ui: CanvasItem, paint, sim, view: Rect2, cam, detail: int,
 	# Enemy contact + real silhouetted cast shadows (flying units offset shadow by altitude)
 	var shadow_reach := lerpf(650.0, 172.0, pressure)
 	for entry in _visible:
+		if entry.death >= 0.0:
+			continue
 		var e := entry.enemy
 		var wp := entry.world
 		var ep := entry.center
@@ -449,6 +456,22 @@ func draw_single_enemy_body(ui: CanvasItem, paint, sim, entry: VisibleEnemy, cam
 	if spawn_t > 0.0:
 		tint.a *= lerpf(1.0, 0.38, clampf((spawn_t + motion.step_lag) / 0.45, 0.0, 1.0))
 
+	var death := entry.death
+	var away := Vector2.ZERO
+	if death >= 0.0:
+		away = motion.player.direction_to(entry.world)
+		if away.is_zero_approx():
+			away = Vector2.UP
+		var kick := 1.0 - (1.0 - death) * (1.0 - death)
+		var collapse := smoothstep(0.12, 0.90, death)
+		recoil += (away * kick - Vector2.DOWN * sin(PI * death) * 0.65) * rad_s
+		tilt_hit += (0.62 if away.x >= 0.0 else -0.62) * kick
+		sx *= 1.0 + 0.18 * sin(PI * death) - 0.72 * collapse
+		sy *= 1.0 - 0.92 * collapse
+		tint = Color(1.8, 1.55, 1.15).lerp(Color("1d2025"), smoothstep(0.0, 0.42, death))
+		tint.a = 1.0 - smoothstep(0.18, 0.84, death)
+		echo_color = Color.TRANSPARENT
+
 	var row := entry.row
 	if tex and not row.is_empty():
 		var gait := str(row.get("gait", ""))
@@ -475,9 +498,26 @@ func draw_single_enemy_body(ui: CanvasItem, paint, sim, entry: VisibleEnemy, cam
 		ui.draw_set_transform(Vector2.ZERO)
 	elif not paint.draw_file(ui, str(e.get("icon", "")), p + recoil, Vector2(sx, sy) * rad_s * 3.8, tint, tilt_hit, facing_left):
 		ui.draw_set_transform(p + recoil, tilt_hit, Vector2(sx, sy))
-		ui.draw_circle(Vector2.ZERO, rad_s, Color("3e2730").lerp(Color("ff9375"), flash * 0.55))
-		ui.draw_line(Vector2.ZERO, face.normalized() * rad_s, Color("ffe1c6"), 2.0, true)
+		var body := tint if death >= 0.0 else Color("3e2730").lerp(Color("ff9375"), flash * 0.55)
+		ui.draw_circle(Vector2.ZERO, rad_s, body)
+		ui.draw_line(Vector2.ZERO, face.normalized() * rad_s, Color("ffe1c6", body.a), 2.0, true)
 		ui.draw_set_transform(Vector2.ZERO)
+	if death >= 0.0 and sim.visual_fx_enabled:
+		_draw_death_flecks(ui, p + Vector2.UP * rad_s * 0.52, away, rad_s, uid, death)
+
+
+# Short, local ink strokes follow the recoil. Variation comes from the enemy
+# identity, so re-drawing a held frame never moves a fleck or consumes RNG.
+static func _draw_death_flecks(ui: CanvasItem, center: Vector2, away: Vector2, size: float, uid: int, t: float) -> void:
+	var travel := 1.0 - (1.0 - t) * (1.0 - t)
+	var opacity := 1.0 - smoothstep(0.30, 1.0, t)
+	for i in 6:
+		var k := sin(float(uid * 19 + i * 7))
+		var dir := away.rotated((float(i) - 2.5) * 0.52 + k * 0.32)
+		var tip := center + (dir * (0.26 + travel * (1.84 + k * 0.62)) + Vector2.UP * sin(t * PI) * 0.42) * size
+		var tail := tip - dir * size * (0.12 + 0.74 * (1.0 - t))
+		var col := Color("ffe1a0") if i % 3 == 0 else Color("16181e")
+		ui.draw_line(tail, tip, Color(col, opacity), maxf(1.0, size * 0.19 * (1.0 - t)), true)
 
 
 static func enemy_health_color(enemy: Dictionary) -> Color:
@@ -488,6 +528,8 @@ static func enemy_health_color(enemy: Dictionary) -> Color:
 
 func draw_single_enemy_ui(ui: CanvasItem, paint, entry: VisibleEnemy, cam,
 		reduce_bars := false, aim_world := Vector2.INF) -> void:
+	if entry.death >= 0.0:
+		return
 	var e := entry.enemy
 	var boss := bool(e["is_boss"])
 	var elite := bool(e["is_elite"])
@@ -533,6 +575,8 @@ func draw_single_enemy_ui(ui: CanvasItem, paint, entry: VisibleEnemy, cam,
 func draw_enemy_telegraphs(ui: CanvasItem, cam, detail: int, outlines: bool) -> void:
 	var is_cam: bool = cam is Object
 	for entry in _visible:
+		if entry.death >= 0.0:
+			continue
 		var e := entry.enemy
 		var prep := float(e.get("attack_windup", 0.0))
 		if prep <= 0.0:

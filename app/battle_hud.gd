@@ -45,8 +45,9 @@ func _draw_top(ui: CanvasItem, paint, game, vp: Vector2, layout: int, rim: Color
 		"第 %d/%d 波" % [game.run.wave, game.run.max_waves], 14, TEXT)
 	th.txt_center(ui, "bold", Rect2(center - 56, 10, 112, 37), "%.1f" % float(sim.time_left),
 		27, HEALTH.lightened(0.2) if float(sim.time_left) <= 5.0 else TEXT)
+	var gold: int = game.wave_outro.gold if game.wave_outro != null else game.run.gold
 	th.txt_center(ui, "ui_bold", Rect2(top.end.x - 111, 12, 105, 36),
-		"元石 %d" % int(game.run.gold), 14, GOLD)
+		"元石 %d" % gold, 14, GOLD)
 	for offset in [-61.0, 61.0]:
 		ui.draw_line(Vector2(center + offset + 4, 23), Vector2(center + offset - 4, 37), Color(rim, 0.5), 1.0, true)
 
@@ -70,7 +71,7 @@ func _draw_top(ui: CanvasItem, paint, game, vp: Vector2, layout: int, rim: Color
 		_button(ui, game, "hud_hold_gu", Rect2(center + 10, 51, 64, 24), hold, rim, bool(sim.hold_gu_fire))
 		_button(ui, game, "hud_more", Rect2(center + 80, 51, 82, 24), more, rim, bool(game.hud_controls_open))
 
-	for enemy: Dictionary in sim.enemies:
+	for enemy: Dictionary in game.battle_objects.enemies:
 		if not bool(enemy.get("is_boss", false)):
 			continue
 		var track := Rect2(center - 198, notice_y + 19, 396, 7)
@@ -111,6 +112,7 @@ func _draw_more(ui: CanvasItem, paint, game, center: float, y: float, rim: Color
 
 func _draw_vitals(ui: CanvasItem, paint, game, vp: Vector2, layout: int, rim: Color) -> void:
 	var run = game.run
+	var stats = game.wave_outro if game.wave_outro != null else run
 	var sim = game.sim
 	var readable := layout == Layout.READABLE
 	var injured := SOUL.is_injured(run.soul)
@@ -140,12 +142,12 @@ func _draw_vitals(ui: CanvasItem, paint, game, vp: Vector2, layout: int, rim: Co
 	var stone := Vector2(121, vp.y - 98) if readable else Vector2(101, vp.y - 102)
 	var stone_size := Vector2.ONE * (25.0 if readable else 26.0)
 	var stone_cd := float(run.cult.get("stone_cooldown", 0.0))
-	var can_stone: bool = bool(sim.can_stone_absorb())
+	var can_stone: bool = game.wave_outro.can_stone if game.wave_outro != null else sim.can_stone_absorb()
 	_diamond_button(ui, game, "hud_stone", stone, stone_size, rim if can_stone else Color(rim, 0.50), can_stone)
 	paint.draw_file(ui, MINE_ICON, stone - Vector2(0, 2), Vector2.ONE * 26.0,
 		Color(1, 1, 1, 0.52) if can_stone else Color(0.65, 0.68, 0.67, 0.34))
 	_cooldown_mask(ui, stone, stone_size - Vector2.ONE * 2.0, stone_cd / ARENA.STONE_ABSORB_COOLDOWN)
-	var gold_count := str(int(run.gold))
+	var gold_count := str(int(stats.gold))
 	var status := "%.1fs" % stone_cd if stone_cd > 0.05 else "%d石" % CULT.stone_absorb_cost(run.cult)
 	game.th.txt_center(ui, "bold", Rect2(stone.x - 28, stone.y - 9, 56, 18), gold_count, 13, TEXT)
 	if not readable or stone_cd > 0.05:
@@ -158,7 +160,7 @@ func _draw_vitals(ui: CanvasItem, paint, game, vp: Vector2, layout: int, rim: Co
 	var essence := float(run.cult.get("zhenyuan", 0.0))
 	var max_hp := maxi(1, int(sim.cached_stats["max_hp"]))
 	var health := float(sim.hp)
-	var pressure := float(run.cult.get("yali", 0.0)) if EXTREME.is_active_extreme(run.cult) else -1.0
+	var pressure: float = game.battle_pressure if EXTREME.is_active_extreme(run.cult) else -1.0
 	var purified := CULT.get_purified_essence(run.cult)
 	var stamina := float(sim.stamina)
 	var bar_x := 148.0 if readable else 124.0
@@ -193,10 +195,10 @@ func _draw_vitals(ui: CanvasItem, paint, game, vp: Vector2, layout: int, rim: Co
 	_vital(ui, game.th, stamina_bar, dash_label, str(floori(stamina)) if readable else "",
 		stamina / ARENA.STAMINA_MAX, STAMINA, rim)
 	_blade(ui, Rect2(bar_x + 5, stamina_bar.end.y + 6, bar_width - 10, 1.5),
-		float(run.xp) / maxf(1.0, float(run.xp_next)), Color(GOLD, 0.8), Color.TRANSPARENT)
+		float(stats.xp) / maxf(1.0, float(stats.xp_next)), Color(GOLD, 0.8), Color.TRANSPARENT)
 	var momentum := roundi(float(sim.gu_momentum))
 	var divine_pct := roundi(divine_ratio * 100.0)
-	var footer := "等级 %d  %s  蛊意 %d%%  元潮 %d%%" % [int(run.level), str(sim.mind_label()), momentum, divine_pct]
+	var footer := "等级 %d  %s  蛊意 %d%%  元潮 %d%%" % [int(stats.level), str(sim.mind_label()), momentum, divine_pct]
 	if int(sim.combo_count) >= 3:
 		footer += "  %d连击" % int(sim.combo_count)
 	game.th.txt(ui, "ui", Vector2(bar_x + 6, stamina_bar.end.y + 21), footer, 10, GOLD)
@@ -494,6 +496,8 @@ func _skill_state(game, km: Dictionary) -> Dictionary:
 
 
 func _control_ready(game) -> bool:
+	if game.wave_outro != null:
+		return game.wave_outro.control_ready
 	var run = game.run
 	var sim = game.sim
 	for i in run.weapons.size():
@@ -512,7 +516,7 @@ func _control_ready(game) -> bool:
 func _button(ui: CanvasItem, game, id: String, rect: Rect2, label: String, rim: Color,
 		active := false, enabled := true) -> void:
 	var poly := _chamfer(rect, 7.0)
-	var focus := _highlighted(ui, id, poly, rect, enabled)
+	var focus := _highlighted(ui, game, id, poly, rect, enabled)
 	var ink := INK.lerp(rim, 0.06)
 	_plate(ui, rect, 7.0, Color(rim.lightened(0.22), 1.0) if focus else Color(rim, 0.54),
 		Color(ink.lightened(0.17), 0.91) if focus or active else Color(ink, 0.76))
@@ -525,16 +529,18 @@ func _diamond_button(ui: CanvasItem, game, id: String, center: Vector2, radius: 
 		rim: Color, enabled: bool, active := false) -> void:
 	var rect := Rect2(center - radius, radius * 2.0)
 	var poly := _diamond(center, radius)
-	var focus := _highlighted(ui, id, poly, rect, enabled)
+	var focus := _highlighted(ui, game, id, poly, rect, enabled)
 	var ink := INK.lerp(rim, 0.07)
 	var fill := Color(ink.lightened(0.11), 0.93) if focus or active else Color(ink, 0.88)
 	_jewel(ui, center, radius, fill, GOLD.lightened(0.16) if focus else rim)
 	game.hits.append({"id": id, "rect": rect, "shape": poly, "enabled": enabled})
 
 
-func _highlighted(ui: CanvasItem, id: String, shape: PackedVector2Array, rect: Rect2, enabled: bool) -> bool:
+func _highlighted(ui: CanvasItem, game, id: String, shape: PackedVector2Array, rect: Rect2, enabled: bool) -> bool:
 	if not enabled:
 		return false
+	if game.wave_outro != null:
+		return Geometry2D.is_point_in_polygon(game.wave_outro.aim, shape)
 	if "pointer" in ui and Geometry2D.is_point_in_polygon(ui.pointer, shape):
 		return true
 	if "focus" in ui and ui.focus >= 0 and ui.focus < ui.buttons.size():
