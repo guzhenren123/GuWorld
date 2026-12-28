@@ -364,6 +364,10 @@ func restore(raw: Variant, defs) -> bool:
 		return false
 	if not ROOM_TYPES.has(raw.room_type) or (raw.room == ROOMS_PER_CHAPTER) != (raw.room_type == "boss_room"):
 		return false
+	if (raw.room == 1 and raw.room_type != "gu_room") or (raw.room == 2 and raw.room_type not in COMBAT_POOL):
+		return false
+	if raw.chapter == 1 and raw.arena_id != raw.start_arena_id:
+		return false
 	var idx: int = (raw.chapter - 1) * ROOMS_PER_CHAPTER + raw.room
 	if raw.rooms_cleared != idx - (0 if raw.room_cleared else 1):
 		return false
@@ -383,7 +387,7 @@ func restore(raw: Variant, defs) -> bool:
 	elif raw.room == ROOMS_PER_CHAPTER:
 		if doors.size() != CHAPTERS[raw.chapter]["arenas"].size():
 			return false
-	elif doors.size() < 2 or doors.size() > 3:
+	elif doors.size() < 2 or doors.size() > 3 or (raw.room == 1 and doors.size() != 2):
 		return false
 	var ids: Dictionary = {}
 	var destinations: Dictionary = {}
@@ -402,7 +406,13 @@ func restore(raw: Variant, defs) -> bool:
 		if raw.room == ROOMS_PER_CHAPTER:
 			if door.target_chapter != raw.chapter + 1 or door.target_room != 1 or not door.is_next_chapter or door.room_type != "gu_room":
 				return false
-			if door.target_arena_id not in CHAPTERS[raw.chapter]["arenas"] or destinations.has(door.target_arena_id) or not defs.arenas_by_id.has(door.target_arena_id):
+			if door.target_arena_id != CHAPTERS[raw.chapter]["arenas"][i] or door.id != "chapter_%d_%s" % [int(raw.chapter) + 1, door.target_arena_id] or destinations.has(door.target_arena_id) or not defs.arenas_by_id.has(door.target_arena_id):
+				return false
+			var adef: Dictionary = defs.arenas_by_id[door.target_arena_id]
+			var cinfo: Dictionary = CHAPTERS[raw.chapter]
+			if door.title != "第 %d 章 · %s" % [int(raw.chapter) + 1, str(adef.get("name", door.target_arena_id))] or door.subtitle != "%s（%s）" % [str(cinfo.name), str(cinfo.rank_range)]:
+				return false
+			if door.accent != str(adef.get("accent", "#f5b85c")) or door.portal_tex != ("res://art/mod/hub/hub_portal_dungeon.png" if i % 2 == 1 else "res://art/mod/hub/hub_portal_survival.png"):
 				return false
 			destinations[door.target_arena_id] = true
 		else:
@@ -410,7 +420,21 @@ func restore(raw: Variant, defs) -> bool:
 				return false
 			if not ROOM_TYPES.has(door.room_type) or (raw.room == ROOMS_PER_CHAPTER - 1) != (door.room_type == "boss_room") or destinations.has(door.room_type):
 				return false
+			if raw.room == 1 and door.room_type not in COMBAT_POOL:
+				return false
+			var info: Dictionary = ROOM_TYPES[door.room_type]
+			var expected_title: String = str(info.name)
+			var expected_id := "portal_%d_%s" % [i, door.room_type]
+			if raw.room == ROOMS_PER_CHAPTER - 1:
+				expected_id = "boss_gate"
+				expected_title = "章末首领 · %s" % str(defs.arenas_by_id[raw.arena_id].get("boss", "大妖"))
+			if door.id != expected_id or door.title != expected_title or door.subtitle != info.subtitle or door.accent != info.accent or door.portal_tex != info.portal_tex:
+				return false
 			destinations[door.room_type] = true
+	if raw.room in [3, 6] and raw.room_cleared and not destinations.keys().any(func(rt): return rt in SAFE_POOL):
+		return false
+	if raw.room in [4, 7] and raw.room_cleared and not destinations.has("elite_room"):
+		return false
 	expedition_id = raw.expedition_id
 	start_arena_id = raw.start_arena_id
 	start_weapon_id = raw.start_weapon_id

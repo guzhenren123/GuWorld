@@ -871,7 +871,7 @@ def extract_recipes() -> dict:
         {"id": "white_jade", "category": "canon_fusion", "rank": 2, "path": "earth", "name": "合炼 · 白玉蛊", "gold": 22, "materials": {"mortal": 2}, "base_rate": 0.82, "prof_win": 20.0, "prof_fail": 10.0, "steps": 3, "input_weapon": "weapon_ri_white_boar_gu", "input_item": "item_ri_jade_skin_gu", "input_count": 1, "input_reward": "", "out_id": "item_ri_white_jade_gu", "out_weapon": False, "desc": "白豕蛊 + 玉皮蛊 → 二转「白玉蛊」（周期消耗真元展开+12护甲玉光环）。"},
         {"id": "moon_radiance", "category": "canon_fusion", "rank": 2, "path": "moon", "name": "合炼 · 月芒蛊", "gold": 24, "materials": {"mortal": 2}, "base_rate": 0.82, "prof_win": 20.0, "prof_fail": 10.0, "steps": 3, "input_weapon": "weapon_ri_moon_blade", "input_item": "item_ri_little_light_gu", "input_count": 2, "input_reward": "", "out_id": "weapon_ri_moon_radiance", "out_weapon": True, "desc": "月光蛊 + 2×小光蛊 → 二转月道穿透神兵「月芒蛊」。"},
         {"id": "hidden_scale", "category": "canon_fusion", "rank": 2, "path": "shadow", "name": "合炼 · 隐鳞蛊", "gold": 22, "materials": {"mortal": 2}, "base_rate": 0.82, "prof_win": 20.0, "prof_fail": 10.0, "steps": 3, "input_weapon": "", "input_item": "item_ri_fish_scale_gu", "input_count": 1, "input_reward": "item_ri_hidden_stone_gu", "out_id": "item_ri_hidden_scale_gu", "out_weapon": False, "desc": "鱼鳞蛊（或石林隐石蛊）→ 二转「隐鳞蛊」（被追击耗元隐身并留幻象误导敌群）。"},
-        {"id": "strength_qi", "category": "canon_fusion", "rank": 3, "path": "strength", "name": "逆炼 · 力气蛊", "gold": 48, "materials": {"mortal": 1, "spirit": 2, "rare": 1}, "base_rate": 0.80, "prof_win": 36.0, "prof_fail": 18.0, "steps": 4, "input_weapon": "", "input_item": "item_ri_wind_qi_gu", "input_count": 1, "input_reward": "", "out_id": "item_ri_strength_qi_gu", "out_weapon": False, "desc": "四转风气蛊逆炼为三转力气蛊，可催动力道虚影化实。"},
+        {"id": "rev_strength_qi", "category": "canon_fusion", "rank": 4, "path": "qi", "name": "复炼 · 力气返风", "gold": 48, "materials": {"mortal": 1, "spirit": 2, "rare": 1}, "base_rate": 0.8, "prof_win": 36.0, "prof_fail": 18.0, "steps": 4, "input_weapon": "", "input_item": "item_ri_strength_qi_gu", "input_count": 1, "input_reward": "", "out_id": "item_ri_wind_qi_gu", "out_weapon": False, "desc": "本作配方。将三转力气蛊合炼复炼为四转风气蛊。"},
     ]
     liquor = [
         {"id": "liquor_1", "category": "liquor", "from_rank": 0, "to_rank": 1, "rank": 1, "path": "food", "name": "炼制 · 酒虫", "gold": 12, "materials": {"mortal": 1}, "base_rate": 0.90, "prof_win": 16.0, "prof_fail": 8.0, "steps": 3, "worm_count": 0, "reagents": [], "out_id": "item_ri_liquor_worm_1", "desc": "炼出一转酒虫：可于商店将 100 普通真元提纯为 50 精元（相当于 120 突破真元）。"},
@@ -886,7 +886,7 @@ def extract_recipes() -> dict:
         "canon_fusion": canon_fusions,
         "liquor": liquor,
         "reverse": [
-            {"id": "rev_strength_qi", "input_id": "item_ri_strength_qi_gu", "output_id": "item_ri_wind_qi_gu", "gold": 12, "materials": {"spirit": 1}, "name": "复炼 · 力气返风", "desc": "本作配方。将三转力气蛊复炼为四转风气蛊，返还 1 灵材。"},
+            {"id": "strength_qi", "input_id": "item_ri_wind_qi_gu", "output_id": "item_ri_strength_qi_gu", "gold": 12, "materials": {"spirit": 1}, "name": "逆炼 · 力气蛊", "desc": "原著配方。将四转风气蛊逆炼为三转力气蛊，可催动力道虚影化实，返还 1 灵材。"},
             {"id": "rev_white_jade", "input_id": "item_ri_white_jade_gu", "output_id": "item_ri_jade_skin_gu", "gold": 8, "materials": {"mortal": 1}, "name": "逆炼 · 白玉还原", "desc": "将二转「白玉蛊」逆炼还原为「玉皮蛊」，并返还 1 凡材。"},
         ],
         "caravan": {

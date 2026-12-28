@@ -456,6 +456,10 @@ static func from_snapshot(defs, raw: Variant):
 	candidate._apply_frame(frame)
 	if candidate.sim.player_dead != raw.player_dead or (raw.player_dead and candidate.state.victory):
 		return null
+	if (candidate.run.cicada_uses == 0) != (raw.rewound_battle_serial == -1):
+		return null
+	if raw.rewound_battle_serial == 0:
+		return null
 	candidate._entered_room_index = candidate.state.room_index()
 	candidate._rewound_battle_serial = raw.rewound_battle_serial
 	candidate.campaign_won = candidate.state.victory

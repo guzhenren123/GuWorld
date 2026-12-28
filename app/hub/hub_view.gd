@@ -186,8 +186,10 @@ static func _draw_survival_portal(ctrl, ui: CanvasItem, brotato, vp: Vector2, th
 	# 底部出发栏
 	var launch_r := Rect2(box.end.x - 280, box.end.y - 68, 254, 48)
 	th.seal_btn(ui, hits, "hub_launch_survival", launch_r, "踏入秘境守擂 · 出发", true, 16)
-	th.txt(ui, "body", Vector2(box.position.x + 26, box.end.y - 40),
-		"天机种子：%d   ·   可在「天机星案」更换种子与设置" % int(brotato.setup_seed), 12, th.c("ink_muted"))
+	th.tab_btn(ui, hits, "load_dungeon", Rect2(box.position.x + 26, box.end.y - 68, 254, 48),
+		"续南疆问道 [Ctrl+F9]", false, FileAccess.file_exists(ui.dungeon_save_path), 14)
+	th.txt(ui, "body", Vector2(box.position.x + 304, box.end.y - 30),
+		"天机种子：%d" % int(brotato.setup_seed), 11, th.c("ink_muted"))
 	if not str(ctrl.notice_text).is_empty():
 		th.txt(ui, "bold", Vector2(box.position.x + 26, box.end.y - 64), str(ctrl.notice_text), 11, th.c("cinnabar"))
 
@@ -232,8 +234,10 @@ static func _draw_dungeon_portal(ctrl, ui: CanvasItem, brotato, vp: Vector2, th,
 		12, th.c("ink_muted"), 18.0, 2)
 
 	th.seal_btn(ui, hits, "hub_launch_dungeon", Rect2(box.end.x - 280, box.end.y - 68, 254, 48), "踏入问道闯关 · 出发", true, 16)
-	th.txt(ui, "body", Vector2(box.position.x + 26, box.end.y - 40),
-		"天机种子：%d   ·   可在「天机星案」更换种子与设置" % int(brotato.setup_seed), 12, th.c("ink_muted"))
+	th.tab_btn(ui, hits, "load_dungeon", Rect2(box.position.x + 26, box.end.y - 68, 254, 48),
+		"续南疆问道 [Ctrl+F9]", false, FileAccess.file_exists(ui.dungeon_save_path), 14)
+	th.txt(ui, "body", Vector2(box.position.x + 304, box.end.y - 30),
+		"天机种子：%d" % int(brotato.setup_seed), 11, th.c("ink_muted"))
 	if not str(ctrl.notice_text).is_empty():
 		th.txt(ui, "bold", Vector2(box.position.x + 26, box.end.y - 64), str(ctrl.notice_text), 11, th.c("cinnabar"))
 
