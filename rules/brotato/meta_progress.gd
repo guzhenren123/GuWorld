@@ -10,7 +10,8 @@ const DIFFICULTY = preload("res://rules/brotato/difficulty.gd")
 const EXTREME = preload("res://rules/brotato/extreme_system.gd")
 
 const DEFAULT_PATH := "user://meta_progress.v1"
-const VERSION := 1
+const VERSION := 2
+const TX = preload("res://rules/brotato/meta_transaction.gd")
 
 const INITIAL_ARENAS: Array[String] = ["qingmao", "stone_forest"]
 const INITIAL_DIFFICULTIES: Array[String] = ["easy", "standard"]
@@ -103,6 +104,10 @@ var clears: Dictionary = {}
 var codex: Dictionary = {}
 var achievements: Dictionary = {}
 var unlocked: Dictionary = {}
+var dungeon_stats: Dictionary = {}
+var applied_transactions: Dictionary = {}
+var _loaded_path := ""
+var _storage_ok := false
 
 
 func _init(p_path: String = DEFAULT_PATH) -> void:
@@ -141,6 +146,14 @@ func _reset_in_memory() -> void:
 		"arenas": {},
 	}
 	achievements = {}
+	dungeon_stats = {
+		"runs_played": 0, "runs_won": 0, "total_rooms_cleared": 0, "best_room": 0,
+		"total_kills": 0, "best_kills_run": 0, "best_rank": 1, "bosses_slain": 0,
+		"cicada_rewinds": 0, "wild_gu_refined": 0, "orbit_refined_ok": 0,
+		"orbit_extreme_ok": 0, "rough_stones_opened": 0, "killer_moves_unlocked_total": 0,
+		"character_wins": {}, "difficulty_wins": {},
+	}
+	applied_transactions = {}
 	var char_weapons := {}
 	for cid in INITIAL_CHAR_WEAPONS:
 		for wid in INITIAL_CHAR_WEAPONS[cid]:
@@ -161,17 +174,20 @@ func extra_starting_weapons(char_id: String) -> Array:
 
 
 func load_data(force: bool = false) -> bool:
-	if loaded and not force:
-		return true
+	if loaded and not force and _loaded_path == save_path:
+		return _storage_ok
 	loaded = true
+	_loaded_path = save_path
 	if not FileAccess.file_exists(save_path):
-		return false
+		_reset_in_memory()
+		_storage_ok = true
+		return true
 	var raw: Variant = SAVE.read_data(save_path)
-	if not (raw is Dictionary):
+	if not _valid_payload(raw):
+		_storage_ok = false
 		return false
+	_reset_in_memory()
 	var d: Dictionary = raw
-	if int(d.get("v", 0)) != VERSION:
-		return false
 	unlock_all = bool(d.get("unlock_all", false))
 	equipped_title = str(d.get("equipped_title", ""))
 	if d.get("stats") is Dictionary:
@@ -213,13 +229,17 @@ func load_data(force: bool = false) -> bool:
 				for wid in INITIAL_CHAR_WEAPONS[cid]:
 					cw[_wkey(str(cid), str(wid))] = true
 			unlocked["char_weapons"] = cw
+	if d.v == VERSION:
+		dungeon_stats = d.dungeon_stats.duplicate(true)
+		applied_transactions = d.applied_transactions.duplicate(true)
 	if not equipped_title.is_empty() and not available_titles().has(equipped_title):
 		equipped_title = ""
+	_storage_ok = true
 	return true
 
 
-func save() -> bool:
-	var payload := {
+func _payload() -> Dictionary:
+	return {
 		"v": VERSION,
 		"unlock_all": unlock_all,
 		"equipped_title": equipped_title,
@@ -228,19 +248,134 @@ func save() -> bool:
 		"codex": codex.duplicate(true),
 		"achievements": achievements.duplicate(true),
 		"unlocked": unlocked.duplicate(true),
+		"dungeon_stats": dungeon_stats.duplicate(true),
+		"applied_transactions": applied_transactions.duplicate(true),
 	}
-	return SAVE.write_data(payload, save_path)
+
+
+func _valid_payload(raw: Variant) -> bool:
+	if not raw is Dictionary or not raw.get("v") is int or raw.v not in [1, VERSION]:
+		return false
+	if not raw.get("unlock_all") is bool or not raw.get("equipped_title") is String:
+		return false
+	for key in ["stats", "clears", "codex", "achievements", "unlocked"]:
+		if not raw.get(key) is Dictionary:
+			return false
+	for key in stats:
+		if not raw.stats.get(key) is int or raw.stats[key] < 0:
+			return false
+	for key in ["arenas", "characters", "difficulties"]:
+		if not raw.clears.get(key) is Dictionary:
+			return false
+	for key in ["gu", "killer_moves", "physiques", "arenas"]:
+		if not raw.codex.get(key) is Dictionary:
+			return false
+	for key in ["arenas", "difficulties"]:
+		if not raw.unlocked.get(key) is Array:
+			return false
+		for value in raw.unlocked[key]:
+			if not value is String:
+				return false
+	if not raw.unlocked.get("char_weapons") is Dictionary:
+		return false
+	for key in raw.unlocked.char_weapons:
+		if not key is String or not raw.unlocked.char_weapons[key] is bool:
+			return false
+	for map_key in ["arenas", "characters"]:
+		for key in raw.clears[map_key]:
+			var entry: Variant = raw.clears[map_key][key]
+			if not key is String or not entry is Dictionary:
+				return false
+			for k in ["wins", "best_wave"]:
+				if not entry.get(k) is int or entry[k] < 0:
+					return false
+			if not entry.get("difficulties") is Array or (entry.has("arenas") and not entry.arenas is Array):
+				return false
+	for key in raw.clears.difficulties:
+		if not key is String or not raw.clears.difficulties[key] is int or raw.clears.difficulties[key] < 0:
+			return false
+	for map_key in raw.codex:
+		if map_key not in ["gu", "killer_moves", "physiques", "arenas"]:
+			continue
+		for key in raw.codex[map_key]:
+			var entry: Variant = raw.codex[map_key][key]
+			if not key is String or not entry is Dictionary or not entry.get("wins") is int or entry.wins < 0:
+				return false
+			if map_key == "gu" and (not entry.get("max_rank") is int or entry.max_rank < 1):
+				return false
+	if raw.v == VERSION:
+		if not raw.get("dungeon_stats") is Dictionary or not raw.get("applied_transactions") is Dictionary:
+			return false
+		for key in dungeon_stats:
+			if key in ["character_wins", "difficulty_wins"]:
+				if not raw.dungeon_stats.get(key) is Dictionary:
+					return false
+				for id in raw.dungeon_stats[key]:
+					if not id is String or not raw.dungeon_stats[key][id] is int or raw.dungeon_stats[key][id] < 0:
+						return false
+			elif not raw.dungeon_stats.get(key) is int or raw.dungeon_stats[key] < 0:
+				return false
+		for key in raw.applied_transactions:
+			var receipt: Variant = raw.applied_transactions[key]
+			if not key is String or not receipt is Dictionary or not receipt.get("digest") is String or receipt.digest.length() != 64 or not receipt.digest.is_valid_hex_number(false) or not receipt.get("report") is Dictionary:
+				return false
+	return true
+
+
+func _fresh_candidate():
+	var candidate = get_script().new(save_path)
+	return candidate if candidate.load_data(true) else null
+
+
+func _adopt(candidate) -> void:
+	unlock_all = candidate.unlock_all
+	equipped_title = candidate.equipped_title
+	stats = candidate.stats
+	clears = candidate.clears
+	codex = candidate.codex
+	achievements = candidate.achievements
+	unlocked = candidate.unlocked
+	dungeon_stats = candidate.dungeon_stats
+	applied_transactions = candidate.applied_transactions
+	loaded = true
+	_loaded_path = save_path
+	_storage_ok = true
+
+
+func _publish(candidate) -> bool:
+	if not SAVE.write_data(candidate._payload(), save_path):
+		return false
+	_adopt(candidate)
+	return true
+
+
+func save() -> bool:
+	# Do not overwrite corrupt metadata, or a newer ledger via a stale copy.
+	var current = _fresh_candidate()
+	if current == null or current.applied_transactions != applied_transactions:
+		return false
+	return SAVE.write_data(_payload(), save_path)
 
 
 func reset_progress() -> void:
-	_reset_in_memory()
-	loaded = true
-	save()
+	var candidate = _fresh_candidate()
+	if candidate == null:
+		return
+	var receipts: Dictionary = candidate.applied_transactions.duplicate(true)
+	candidate._reset_in_memory()
+	# Reset visible progress, not transaction identities. Old pending
+	# checkpoints cannot resurrect rewards after a deliberate reset.
+	for id in receipts:
+		receipts[id].report = {}
+	candidate.applied_transactions = receipts
+	_publish(candidate)
 
 
 func set_unlock_all(enabled: bool) -> void:
-	unlock_all = enabled
-	save()
+	var candidate = _fresh_candidate()
+	if candidate != null:
+		candidate.unlock_all = enabled
+		_publish(candidate)
 
 
 func is_arena_unlocked(arena_id: String) -> bool:
@@ -341,15 +476,11 @@ func available_titles() -> Array[String]:
 
 
 func equip_title(title: String) -> bool:
-	if title.is_empty():
-		equipped_title = ""
-		save()
-		return true
-	if not available_titles().has(title):
+	var candidate = _fresh_candidate()
+	if candidate == null or (not title.is_empty() and not candidate.available_titles().has(title)):
 		return false
-	equipped_title = title
-	save()
-	return true
+	candidate.equipped_title = title
+	return _publish(candidate)
 
 
 func achievement_def(ach_id: String) -> Dictionary:
@@ -412,13 +543,10 @@ func _record_codex_physique(pkey: String, won_inc: int, report_new: Array[String
 		entry["wins"] = int(entry.get("wins", 0)) + won_inc
 
 
-func record_discoveries(run) -> bool:
-	if run == null:
-		return false
+func _record_discoveries_in_memory(run) -> void:
 	var dummy_gu: Array[String] = []
 	var dummy_km: Array[String] = []
 	var dummy_ph: Array[String] = []
-	var before := gu_codex_count() + km_codex_count() + physique_codex_count()
 	for w in run.weapons:
 		_record_codex_gu(str(w.get("id", "")), int(run.get_weapon_gu_rank(w)), 0, dummy_gu)
 	for iid in run.items:
@@ -428,10 +556,26 @@ func record_discoveries(run) -> bool:
 		_record_codex_km(str(km.get("id", "")), 0, dummy_km)
 	if EXTREME.is_active_extreme(run.cult):
 		_record_codex_physique(EXTREME.get_physique_key(run.cult), 0, dummy_ph)
-	var changed := (gu_codex_count() + km_codex_count() + physique_codex_count()) != before
-	if changed:
-		save()
-	return changed
+
+
+func apply_discoveries(run) -> Dictionary:
+	if run == null:
+		return {"ok": false, "changed": false}
+	var candidate = _fresh_candidate()
+	if candidate == null:
+		return {"ok": false, "changed": false}
+	var before: Dictionary = candidate.codex.duplicate(true)
+	candidate._record_discoveries_in_memory(run)
+	var changed: bool = candidate.codex != before
+	if not changed:
+		_adopt(candidate)
+		return {"ok": true, "changed": false}
+	var ok := _publish(candidate)
+	return {"ok": ok, "changed": ok}
+
+
+func record_discoveries(run) -> bool:
+	return bool(apply_discoveries(run).get("changed", false))
 
 
 func _unlock_arena(aid: String, out: Array[String]) -> void:
@@ -568,15 +712,56 @@ func _evaluate_unlocks_and_achievements(run, won: bool, new_achs: Array[Dictiona
 
 
 func record_run_end(run, won: bool) -> Dictionary:
-	load_data()
+	# Compatibility helper for callers that explicitly supply a completed run.
+	# Actual UI settlement uses the run-file outbox before this meta operation.
+	var event := TX.make_event(run, run.meta_run_id, "survival", won, int(run.wave))
+	var result := apply_transaction(event)
+	return result.get("report", {})
+
+
+func lookup_receipt(event: Dictionary) -> Dictionary:
+	if not TX.valid_event(event):
+		return {"ok": false}
+	var candidate = _fresh_candidate()
+	if candidate == null:
+		return {"ok": false}
+	var receipt: Variant = candidate.applied_transactions.get(event.id)
+	if not receipt is Dictionary or receipt.digest != TX.digest(event):
+		return {"ok": false}
+	_adopt(candidate)
+	return {"ok": true, "report": receipt.report.duplicate(true), "already_applied": true}
+
+
+func apply_transaction(event: Dictionary) -> Dictionary:
+	if not TX.valid_event(event):
+		return {"ok": false}
+	var candidate = _fresh_candidate()
+	if candidate == null:
+		return {"ok": false}
+	var hash_value := TX.digest(event)
+	if candidate.applied_transactions.has(event.id):
+		var receipt: Dictionary = candidate.applied_transactions[event.id]
+		if receipt.digest != hash_value:
+			return {"ok": false}
+		_adopt(candidate)
+		return {"ok": true, "report": receipt.report.duplicate(true), "already_applied": true}
+	var report: Dictionary = candidate._apply_survival(event) if event.mode == "survival" else candidate._apply_dungeon(event)
+	candidate.applied_transactions[event.id] = {"digest": hash_value, "report": report.duplicate(true)}
+	if not _publish(candidate):
+		return {"ok": false}
+	return {"ok": true, "report": report, "already_applied": false}
+
+
+func _apply_survival(event: Dictionary) -> Dictionary:
+	var won: bool = event.won
 	var prev_best_wave := int(stats["best_wave"])
 	var prev_best_kills := int(stats["best_kills_run"])
-	var run_wave := int(run.wave)
-	var run_kills := int(run.kills_total)
-	var run_rank := clampi(int(run.cult.get("zhuanshu", 1)), 1, 5)
-	var cid := str(run.char_id)
-	var aid := str(run.arena_id)
-	var did := DIFFICULTY.normalize(str(run.difficulty_id))
+	var run_wave: int = event.progress
+	var run_kills: int = event.kills
+	var run_rank: int = event.rank
+	var cid: String = event.char_id
+	var aid: String = event.arena_id
+	var did: String = event.difficulty_id
 
 	stats["runs_played"] = int(stats["runs_played"]) + 1
 	if won:
@@ -586,13 +771,13 @@ func record_run_end(run, won: bool) -> Dictionary:
 	stats["best_wave"] = maxi(prev_best_wave, run_wave)
 	stats["best_kills_run"] = maxi(prev_best_kills, run_kills)
 	stats["best_rank"] = maxi(int(stats["best_rank"]), run_rank)
-	stats["wild_gu_refined"] = int(stats["wild_gu_refined"]) + int(run.meta_wild_gu_refined)
-	stats["orbit_refined_ok"] = int(stats["orbit_refined_ok"]) + int(run.meta_orbit_refined)
-	stats["orbit_extreme_ok"] = int(stats["orbit_extreme_ok"]) + int(run.meta_orbit_extreme)
-	stats["rough_stones_opened"] = int(stats["rough_stones_opened"]) + int(run.meta_rough_opened)
-	stats["killer_moves_unlocked_total"] = int(stats["killer_moves_unlocked_total"]) + (run.killer_moves as Array).size()
-	stats["cicada_rewinds"] = int(stats["cicada_rewinds"]) + int(run.cicada_uses)
-	stats["bosses_slain"] = int(stats["bosses_slain"]) + int(run.meta_bosses_slain)
+	stats["wild_gu_refined"] = int(stats["wild_gu_refined"]) + int(event.wild)
+	stats["orbit_refined_ok"] = int(stats["orbit_refined_ok"]) + int(event.refines)
+	stats["orbit_extreme_ok"] = int(stats["orbit_extreme_ok"]) + int(event.extreme_refines)
+	stats["rough_stones_opened"] = int(stats["rough_stones_opened"]) + int(event.stones)
+	stats["killer_moves_unlocked_total"] = int(stats["killer_moves_unlocked_total"]) + event.kms.size()
+	stats["cicada_rewinds"] = int(stats["cicada_rewinds"]) + int(event.rewinds)
+	stats["bosses_slain"] = int(stats["bosses_slain"]) + int(event.bosses)
 
 	# Arena & character clear records
 	var a_map: Dictionary = clears["arenas"]
@@ -630,15 +815,11 @@ func record_run_end(run, won: bool) -> Dictionary:
 	var new_km: Array[String] = []
 	var new_ph: Array[String] = []
 	var won_inc := 1 if won else 0
-	for w in run.weapons:
-		_record_codex_gu(str(w.get("id", "")), int(run.get_weapon_gu_rank(w)), won_inc, new_gu)
-	for iid in run.items:
-		if int(run.items[iid]) > 0 and bool(run.is_utility_gu(str(iid))):
-			_record_codex_gu(str(iid), 1, won_inc, new_gu)
-	for km in run.killer_moves:
-		_record_codex_km(str(km.get("id", "")), won_inc, new_km)
-	if EXTREME.is_active_extreme(run.cult):
-		_record_codex_physique(EXTREME.get_physique_key(run.cult), won_inc, new_ph)
+	for id in event.gu:
+		_record_codex_gu(str(id), int(event.gu[id]), won_inc, new_gu)
+	for id in event.kms:
+		_record_codex_km(str(id), won_inc, new_km)
+	_record_codex_physique(str(event.physique), won_inc, new_ph)
 	var ax_map: Dictionary = codex["arenas"]
 	var ax_rec: Dictionary = ax_map.get(aid, {"wins": 0})
 	ax_rec["wins"] = int(ax_rec.get("wins", 0)) + won_inc
@@ -646,7 +827,7 @@ func record_run_end(run, won: bool) -> Dictionary:
 
 	var new_achs: Array[Dictionary] = []
 	var new_unlocks: Array[String] = []
-	_evaluate_unlocks_and_achievements(run, won, new_achs, new_unlocks)
+	_evaluate_unlocks_and_achievements(null, won, new_achs, new_unlocks)
 
 	var new_records: Array[String] = []
 	if run_wave > prev_best_wave and prev_best_wave > 0:
@@ -654,7 +835,6 @@ func record_run_end(run, won: bool) -> Dictionary:
 	if run_kills > prev_best_kills and prev_best_kills > 0:
 		new_records.append("单局击杀 %d" % run_kills)
 
-	save()
 	return {
 		"won": won,
 		"new_achievements": new_achs,
@@ -664,3 +844,36 @@ func record_run_end(run, won: bool) -> Dictionary:
 		"new_physiques": new_ph,
 		"new_records": new_records,
 	}
+
+
+func _apply_dungeon(event: Dictionary) -> Dictionary:
+	# Dungeon wins/rooms NEVER masquerade as survival clears or difficulty
+	# unlocks. The shared codex may discover entries, but gains no survival wins.
+	var d := dungeon_stats
+	d.runs_played += 1
+	if event.won:
+		d.runs_won += 1
+		for key in ["character_wins", "difficulty_wins"]:
+			var id: String = event.char_id if key == "character_wins" else event.difficulty_id
+			d[key][id] = int(d[key].get(id, 0)) + 1
+	d.total_rooms_cleared += event.progress
+	d.best_room = maxi(d.best_room, event.progress)
+	d.total_kills += event.kills
+	d.best_kills_run = maxi(d.best_kills_run, event.kills)
+	d.best_rank = maxi(d.best_rank, event.rank)
+	d.bosses_slain += event.bosses
+	d.cicada_rewinds += event.rewinds
+	d.wild_gu_refined += event.wild
+	d.orbit_refined_ok += event.refines
+	d.orbit_extreme_ok += event.extreme_refines
+	d.rough_stones_opened += event.stones
+	d.killer_moves_unlocked_total += event.kms.size()
+	var new_gu: Array[String] = []
+	var new_km: Array[String] = []
+	var new_ph: Array[String] = []
+	for id in event.gu:
+		_record_codex_gu(str(id), int(event.gu[id]), 0, new_gu)
+	for id in event.kms:
+		_record_codex_km(str(id), 0, new_km)
+	_record_codex_physique(str(event.physique), 0, new_ph)
+	return {"won": event.won, "mode": "dungeon", "new_gu": new_gu, "new_km": new_km, "new_physiques": new_ph}

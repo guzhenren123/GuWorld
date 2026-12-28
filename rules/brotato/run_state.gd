@@ -134,6 +134,7 @@ var auto_cast_km := true
 var shop_offers: Array = []
 var shop_locked: Array = []
 
+var meta_run_id := Crypto.new().generate_random_bytes(16).hex_encode()
 var cicada_uses := 0
 var cicada_last_wave := -1
 var awakening_pending := true
