@@ -91,6 +91,10 @@ static func valid_event(raw: Variant) -> bool:
 	return true
 
 
+static func has_outbox_data(raw: Dictionary) -> bool:
+	return raw.has("meta_outbox") and (not raw.meta_outbox is Dictionary or not raw.meta_outbox.is_empty())
+
+
 static func make_outbox(event: Dictionary) -> Dictionary:
 	return {"status": "pending", "event": event.duplicate(true), "report": {}}
 

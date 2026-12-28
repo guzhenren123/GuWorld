@@ -162,7 +162,7 @@ func _draw_overview(ui: CanvasItem, _paint, th, meta, defs, heroes, hits: Array,
 	# 1. Career stat cards (2 x 4)
 	var stat_items := [
 		["守擂出征", "%d 局" % int(st["runs_played"]), "通关 %d 局" % int(st["runs_won"])],
-		["累计斩敌", "%d" % int(st["total_kills"]), "单局最高 %d" % int(st["best_kills_run"])],
+		["守擂斩敌", "%d" % int(st["total_kills"]), "单局最高 %d" % int(st["best_kills_run"])],
 		["最高波次", "第 %d 波" % int(st["best_wave"]), "共破 %d 波" % int(st["total_waves_cleared"])],
 		["最高境界", "%d 转" % int(st["best_rank"]), "首领斩杀 %d" % int(st["bosses_slain"])],
 		["野蛊炼化", "%d 只" % int(st["wild_gu_refined"]), "春秋回溯 %d 次" % int(st["cicada_rewinds"])],
@@ -184,7 +184,7 @@ func _draw_overview(ui: CanvasItem, _paint, th, meta, defs, heroes, hits: Array,
 	y += 22.0
 
 	# 2. Three Hero Clear Badges
-	th.txt(ui, "bold", Vector2(x, y + 14), "三位蛊师战绩", 14, th.c("ink_title"))
+	th.txt(ui, "bold", Vector2(x, y + 14), "三位蛊师守擂战绩", 14, th.c("ink_title"))
 	y += 22.0
 	var hw := (w - 20.0) / 3.0
 	for hi in range(mini(3, defs.characters.size())):

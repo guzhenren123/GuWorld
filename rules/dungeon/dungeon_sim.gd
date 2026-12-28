@@ -506,18 +506,24 @@ static func recover_pending(defs, path: String, meta, current_event := {}, stric
 	if not FileAccess.file_exists(path):
 		return true
 	var raw: Variant = SAVE.read_data(path)
-	if not raw is Dictionary or not raw.get("mode") is String or raw.mode != "dungeon" or not raw.get("v") is int or raw.v not in [1, 2]:
-		return not strict
+	if not raw is Dictionary:
+		# Cannot tell whether an unreadable file contained a pending receipt.
+		return false
+	var suspect := TX.has_outbox_data(raw)
+	if not raw.get("mode") is String or raw.mode != "dungeon" or not raw.get("v") is int or raw.v not in [1, 2]:
+		return not strict and not suspect
 	if raw.v == 1:
-		return true
+		return not suspect
 	if not raw.get("meta_outbox") is Dictionary:
 		return false
 	var box: Dictionary = raw.meta_outbox
-	if box.is_empty() or (box.get("status") is String and box.status == "legacy"):
+	if box.is_empty():
 		return true
 	var previous = from_snapshot(defs, raw)
 	if previous == null:
 		return false
+	if box.status == "legacy":
+		return true
 	if not current_id.is_empty() and previous.state.expedition_id == current_id:
 		# The same run cannot replace an existing terminal event with a
 		# different payload or a live frame. Identical retry remains allowed.
@@ -557,6 +563,8 @@ static func from_snapshot(defs, raw: Variant):
 	candidate.player_dead = raw.player_dead
 	var expected: Dictionary = candidate._terminal_event()
 	if raw.v == 1:
+		if TX.has_outbox_data(raw):
+			return null
 		# The P0-a format had no cross-file receipt. Old completed saves are
 		# retained as history, never retroactively issued permanent rewards.
 		candidate.meta_outbox = {"status": "legacy"} if not expected.is_empty() else {}

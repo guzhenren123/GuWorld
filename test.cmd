@@ -6,7 +6,7 @@ if not exist "%G%" set "G=godot"
 set "APPDATA=%CD%\.tools\testdata"
 if not exist "%APPDATA%" mkdir "%APPDATA%"
 set "LOG=%APPDATA%\test-%RANDOM%.log"
-for %%S in (brotato gu_combat save_resume heroes enemy_art depth_25d transitions hub_lobby dungeon_core dungeon_p0 meta_progression android_mobile) do (
+for %%S in (brotato gu_combat save_resume heroes enemy_art depth_25d transitions hub_lobby dungeon_core dungeon_p0 meta_transactions meta_progression android_mobile) do (
   echo Testing %%S
   "%G%" --headless --path . --script res://tests/%%S.gd --quit-after 360 >"%LOG%" 2>&1
   if errorlevel 1 goto failed

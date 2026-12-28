@@ -65,6 +65,7 @@ var meta: META_PROGRESS
 var meta_ui: META_UI
 var run_meta_settled := false
 var meta_outbox: Dictionary = {}
+var discovery_pending := false
 var save_blocked := false
 var load_error := ""
 var last_run_meta_report: Dictionary = {}
@@ -233,6 +234,7 @@ func _save_payload() -> Dictionary:
 		"run": run.snapshot(),
 		"run_id": run.meta_run_id,
 		"meta_outbox": meta_outbox.duplicate(true),
+		"discovery_pending": discovery_pending,
 		"setup_weapon": setup_weapon,
 		"guigu_mode": guigu_mode,
 	}
@@ -259,14 +261,20 @@ func save_run(path: String, writer := Callable()) -> bool:
 	if not meta_outbox.is_empty() and _parse_save(_save_payload()).is_empty():
 		save_blocked = true
 		return false
+	# A safe-phase discovery is a monotonic codex update, but must also be
+	# recoverable if the process exits after the run write and before meta.
+	discovery_pending = phase in [Phase.SHOP, Phase.LEVELUP]
 	var write_run := func() -> bool:
 		var data := _save_payload()
 		return not data.is_empty() and (bool(writer.call(data, path)) if writer.is_valid() else SAVE.write_data(data, path))
 	var ok := META_TX.flush(meta, meta_outbox, write_run)
-	# Discoveries are monotonic (no win/count increments); only apply after the
-	# current shop/wave-end checkpoint is durable, never during rewindable combat.
-	if ok and phase in [Phase.SHOP, Phase.LEVELUP]:
+	if ok and discovery_pending:
 		ok = bool(meta.apply_discoveries(run).get("ok", false))
+		if ok:
+			discovery_pending = false
+			ok = bool(write_run.call())
+			if not ok:
+				discovery_pending = true
 	save_blocked = not ok
 	if save_blocked:
 		clear_input()
@@ -290,21 +298,29 @@ func recover_pending_save(path: String, current_event := {}, strict := true, cur
 		return true
 	var raw: Variant = _read_save(path)
 	if not raw is Dictionary:
-		return not strict
+		return false
+	var suspect: bool = META_TX.has_outbox_data(raw) or (raw.has("discovery_pending") and (not raw.discovery_pending is bool or raw.discovery_pending))
 	if not raw.has("resume_version"):
-		return not strict or not _parse_save(raw).is_empty()
+		return not suspect and (not strict or not _parse_save(raw).is_empty())
 	if not raw.resume_version is int or raw.resume_version not in [1, 2]:
-		return not strict
+		return not strict and not suspect
 	if raw.resume_version == 1:
-		return true
+		return not suspect
 	if not raw.get("meta_outbox") is Dictionary:
 		return false
 	var box: Dictionary = raw.meta_outbox
-	if box.is_empty() or (box.get("status") is String and box.status == "legacy"):
-		return true
+	if box.is_empty() and not bool(raw.get("discovery_pending", false)):
+		return not raw.has("discovery_pending") or raw.discovery_pending is bool
 	var candidate := _parse_save(raw)
 	if candidate.is_empty():
 		return false
+	if candidate.discovery_pending:
+		if not bool(meta.apply_discoveries(candidate.run).get("ok", false)):
+			return false
+		raw.discovery_pending = false
+		return SAVE.write_data(raw, path)
+	if box.status == "legacy":
+		return true
 	if not current_id.is_empty() and candidate.run.meta_run_id == current_id:
 		return not current_event.is_empty() and candidate.outbox.get("event") == current_event
 	if box.status == "applied":
@@ -543,6 +559,7 @@ func start_setup() -> void:
 	sim = null
 	run_meta_settled = false
 	meta_outbox = {}
+	discovery_pending = false
 	save_blocked = false
 	last_run_meta_report = {}
 	_ensure_valid_setup_selection()
@@ -557,6 +574,8 @@ func _parse_save(raw: Variant) -> Dictionary:
 			or saved_phase not in ["awaken", "wave", "levelup", "shop", "victory", "defeat"]):
 		return {}
 	var v2: bool = modern and raw.resume_version == 2
+	if not v2 and (META_TX.has_outbox_data(raw) or (raw.has("discovery_pending") and (not raw.discovery_pending is bool or raw.discovery_pending))):
+		return {}
 	if v2 and (not raw.get("brotato_save") is bool or not raw.brotato_save or not META_TX.valid_id(raw.get("run_id"))):
 		return {}
 	var tmp_run := RUN_STATE.new(defs, "character_ri_fang_yuan_proto", "", "qingmao", 42)
@@ -581,13 +600,19 @@ func _parse_save(raw: Variant) -> Dictionary:
 	var terminal: bool = next_phase in [Phase.VICTORY, Phase.DEFEAT]
 	var expected := META_TX.make_event(tmp_run, tmp_run.meta_run_id, "survival", next_phase == Phase.VICTORY, int(tmp_run.wave)) if terminal else {}
 	var box: Dictionary = {}
+	var pending_discovery := false
 	if v2:
 		if (saved_phase in ["victory", "defeat"]) != terminal or not META_TX.valid_outbox(raw.get("meta_outbox"), expected):
+			return {}
+		if raw.has("discovery_pending") and not raw.discovery_pending is bool:
+			return {}
+		pending_discovery = bool(raw.get("discovery_pending", false))
+		if pending_discovery and next_phase not in [Phase.SHOP, Phase.LEVELUP]:
 			return {}
 		box = raw.meta_outbox.duplicate(true)
 	elif terminal:
 		box = {"status": "legacy"}
-	return {"run": tmp_run, "sim": next_sim, "phase": next_phase, "outbox": box}
+	return {"run": tmp_run, "sim": next_sim, "phase": next_phase, "outbox": box, "discovery_pending": pending_discovery}
 
 
 func open_save(raw: Variant, path := "") -> bool:
@@ -611,9 +636,16 @@ func open_save(raw: Variant, path := "") -> bool:
 				load_error = "守擂结算凭证无法核对，当前局未变"
 				return false
 			box.report = receipt.get("report", {}).duplicate(true)
-		if next_phase in [Phase.SHOP, Phase.LEVELUP] and not bool(meta.apply_discoveries(tmp_run).get("ok", false)):
-			load_error = "蛊界志存档未能同步，当前局未变"
-			return false
+		if candidate.discovery_pending:
+			if not bool(meta.apply_discoveries(tmp_run).get("ok", false)):
+				load_error = "蛊界志存档未能同步，当前局未变"
+				return false
+			var saved: Dictionary = raw.duplicate(true)
+			saved.discovery_pending = false
+			if not SAVE.write_data(saved, path):
+				load_error = "图鉴确认写入失败，当前局未变"
+				return false
+			candidate.discovery_pending = false
 	# Commit only after all saved sections have been checked against the candidate run.
 	run = tmp_run
 	setup_char = maxi(0, defs.characters.find(run.char_def))
@@ -626,9 +658,10 @@ func open_save(raw: Variant, path := "") -> bool:
 	heroes.opened = false
 	meta_ui.close()
 	meta_outbox = box
+	discovery_pending = candidate.discovery_pending
 	run_meta_settled = box.get("status") in ["applied", "legacy"]
 	last_run_meta_report = box.get("report", {}).duplicate(true)
-	save_blocked = box.get("status") == "pending"
+	save_blocked = box.get("status") == "pending" or discovery_pending
 	load_error = ""
 	tut_ui.settings_open = false
 	tut_ui.tutorial_open = false
@@ -681,6 +714,7 @@ func start_new_run(char_idx: int = -1, weapon_idx: int = -1, arena_idx: int = -1
 	run = RUN_STATE.new(defs, str(ch["id"]), str(sws[setup_weapon]), str(ar["id"]), setup_seed, setup_difficulty)
 	run_meta_settled = false
 	meta_outbox = {}
+	discovery_pending = false
 	save_blocked = false
 	last_run_meta_report = {}
 	meta_ui.close()
