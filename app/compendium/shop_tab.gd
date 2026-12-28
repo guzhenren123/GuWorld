@@ -1,6 +1,9 @@
 extends RefCounted
 
 const REFINE = preload("res://rules/brotato/refinement_system.gd")
+const BOOK = preload("res://app/compendium/character_book.gd")
+const PRACTICE = preload("res://app/compendium/aperture_soul_tab.gd")
+const SOUL = preload("res://rules/brotato/soul_system.gd")
 
 
 static func can_combine_slot(run: Object, slot: int) -> bool:
@@ -216,10 +219,9 @@ static func draw(comp, ui: CanvasItem, paint, th, run: Object, hits: Array, r: R
 				paint.draw_file(ui, str(wd.get("icon", "")), i_box.get_center(), Vector2.ONE * (box_sz - 6.0))
 
 			var short_wn: String = str(wd.get("name", "")).split("（")[0].split("(")[0]
-			if compact:
-				short_wn = short_wn.left(4)
-			th.txt(ui, "ui_bold", wr.position + Vector2(text_x, 24), short_wn, 11 if compact else 13, th.c("ink_title"))
-			var r_pill := Rect2(wr.end.x - (24 if compact else 32), wr.position.y + 7, 20 if compact else 26, 15)
+			th.txt(ui, "ui_bold", wr.position + Vector2(text_x, 24), short_wn, 12 if compact else 13, th.c("ink_title"))
+			# Seven slots leave enough room for the full Gu name when the role sits beside its rank.
+			var r_pill := Rect2(wr.end.x - (24 if compact else 32), wr.position.y + (28 if compact else 7), 20 if compact else 26, 15)
 			ui.draw_rect(r_pill, th.c("pill_bg"), true)
 			ui.draw_rect(r_pill, th.c("border_warm"), false, 1.0)
 			th.txt_center(ui, "bold", r_pill, role_name, 9 if compact else 10, th.c("accent"))
@@ -338,31 +340,46 @@ static func draw(comp, ui: CanvasItem, paint, th, run: Object, hits: Array, r: R
 	else:
 		th.txt_center(ui, "body", det_r, "暂无辅助蛊", 12, th.c("ink_muted"))
 
-	var stats_panel := Rect2(r.end.x - 306, r.position.y, 306, r.size.y)
-	ui.draw_rect(stats_panel, th.c("bg_card"))
-	var sx: float = stats_panel.position.x + 16.0
-	var sy: float = stats_panel.position.y
-	var stats_open: bool = bool(comp.shop_stats_open)
-	th.txt(ui, "ui_bold", Vector2(sx, sy + 26), "蛊师属性", 17, th.c("ink_title"))
-	th.quiet_btn(ui, hits, "shop_stats", Rect2(stats_panel.end.x - 104, sy + 9, 90, 27),
-		"收起" if stats_open else "全部属性", stats_open, true, false, 11)
-	var shown: Array = run.STAT_ORDER if stats_open else [
-		"stat_max_hp", "stat_percent_damage", "stat_attack_speed", "stat_armor", "stat_speed", "stat_luck"
+	_draw_record(comp, ui, paint, th, run, hits, Rect2(r.end.x - 306, r.position.y, 306, r.size.y), st)
+
+
+static func _draw_record(comp, ui: CanvasItem, paint, th, run: Object, hits: Array, r: Rect2, stats: Dictionary) -> void:
+	th.panel(ui, r, "bg_card", "border_gold", 1.0)
+	th.frame(ui, r)
+	var page := r.grow(-18)
+	var x := page.position.x
+	var y := page.position.y
+	var w := page.size.x
+	var cult: Dictionary = run.cult
+	th.txt(ui, "brush", Vector2(x, y + 26), run.char_def.name, 24, th.c("ink_title"))
+	th.txt_right(ui, "bold", Vector2(page.end.x, y + 24), "%d 级  ·  %s" % [run.level, run.aptitude_label()], 14, th.c("ink_muted"))
+	th.txt(ui, "body", Vector2(x, y + 56), "本命蛊  %s" % run.natal_gu_profile().name, 14, th.c("ink_primary"))
+	th.txt_right(ui, "body", Vector2(page.end.x, y + 56), "真元 %.0f / %.0f" % [cult.zhenyuan, cult.zuida_zhenyuan], 14, th.ui_text_color("essence"))
+	th.bar(ui, Rect2(x, y + 67, w, 6), cult.zhenyuan / maxf(1.0, cult.zuida_zhenyuan), run.essence_color())
+	th.txt(ui, "brush", Vector2(x, y + 109), "本领", 21, th.c("ink_title"))
+	th.txt_right(ui, "body", Vector2(page.end.x, y + 107), "点选查看来源", 13, th.c("ink_muted"))
+	var shown := ["stat_max_hp", "stat_percent_damage", "stat_attack_speed", "stat_armor", "stat_speed", "stat_luck"]
+	for i in shown.size():
+		BOOK.stat_row(ui, th, hits, run, Rect2(x, y + 119 + i * 32, w, 31), stats, shown[i], false, 15)
+	var next: Dictionary = run.next_attack_slot_soul_req()
+	var soul := float(run.soul.value)
+	var soul_goal := "攻槽全开" if next.is_empty() else "距第%d攻槽差 %d 魂" % [next.slot, ceili(next.min - soul)]
+	if SOUL.is_injured(run.soul):
+		soul_goal = "重伤 · 攻伐 -%d%%" % SOUL.INJURY_DAMAGE_PENALTY
+	var main := str(cult.get("main_path", ""))
+	var steps := [
+		["go_cultivate", "修炼", run.essence_stage_label(), PRACTICE.next_step(run)],
+		["go_soul", "魂修", "%s · %.0f 魂" % [SOUL.get_tier(soul).name, soul], soul_goal],
+		["go_path", "悟道", "主修 " + run.path_name(main) if main != "" else "未定主修", "余 %d 悟道点" % run.dao_talent_total_available()],
 	]
-	sy += 43.0
-	for key in shown:
-		var val := int(st.get(key, 0))
-		var ink: Color = th.c("cinnabar") if val < 0 else (th.c("accent") if val > 0 else th.c("ink_muted"))
-		th.txt(ui, "ui", Vector2(sx, sy + 14), str(run.STAT_NAMES[key]), 14, th.c("ink_primary"))
-		th.txt_center(ui, "ui_bold", Rect2(stats_panel.end.x - 72, sy, 58, 18), run.format_stat_value(key, val, true), 15, ink)
-		sy += 21.0
-	sy += 12.0
-	ui.draw_rect(Rect2(sx, sy, stats_panel.size.x - 32, 1.0), th.c("border_warm"))
-	th.txt(ui, "bold", Vector2(sx, sy + 26), "炼蛊精材", 13, th.c("ink_title"))
-	comp._draw_material_stock(ui, paint, th, run.refinement, Rect2(sx, sy + 34, stats_panel.size.x - 32, 24))
-	th.txt(ui, "body", Vector2(sx, sy + 74), "道痕精材 %d  ·  蛊胚 %d" % [REFINE.total_dao_materials(run.refinement), (run.refinement.get("embryos", []) as Array).size()], 11, th.c("ink_muted"))
-	sy += 96.0
-	ui.draw_rect(Rect2(sx, sy, stats_panel.size.x - 32, 1.0), th.c("border_warm"))
-	th.txt(ui, "body", Vector2(sx, sy + 24), run.essence_stage_label(), 13, th.c("ink_primary"))
-	th.txt(ui, "body", Vector2(sx, sy + 46), "等级 %d   ·   真元 %.0f / %.0f" % [run.level, float(run.cult.get("zhenyuan", 0.0)), float(run.cult.get("zuida_zhenyuan", 440.0))], 12, th.c("ink_muted"))
-	th.txt(ui, "body", Vector2(sx, sy + 68), "本命蛊  %s" % str(run.natal_gu_profile()["name"]), 12, th.c("ink_muted"))
+	for i in steps.size():
+		var row := Vector2(x, y + 329 + i * 69)
+		var entry: Array = steps[i]
+		th.txt(ui, "bold", row + Vector2(0, 16), entry[2], 14, th.c("ink_primary"))
+		th.txt(ui, "body", row + Vector2(0, 39), entry[3], 13, th.accent_ink() if i != 1 or not SOUL.is_injured(run.soul) else th.ui_text_color("health"))
+		th.tab_btn(ui, hits, entry[0], Rect2(row + Vector2(w - 86, 3), Vector2(86, 38)), entry[1], false, true, 14)
+	y = page.end.y - 100
+	th.divider(ui, x, x + w, y)
+	th.txt(ui, "brush", Vector2(x, y + 30), "炼蛊精材", 19, th.c("ink_title"))
+	comp._draw_material_stock(ui, paint, th, run.refinement, Rect2(x, y + 40, w, 24))
+	th.txt(ui, "body", Vector2(x, y + 88), "道痕精材 %d  ·  蛊胚 %d" % [REFINE.total_dao_materials(run.refinement), (run.refinement.get("embryos", []) as Array).size()], 14, th.c("ink_muted"))

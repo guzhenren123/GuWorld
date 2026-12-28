@@ -257,6 +257,9 @@ func _input(event: InputEvent) -> void:
 			queue_redraw()
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
+		if event.pressed and brotato.has_study_overlay() and not _has_system_overlay():
+			_act("study_close")
+			return
 		if event.pressed and _battle_active():
 			if brotato.depth_cam.valid and not brotato.depth_cam.is_screen_in_viewport(event.position):
 				return
@@ -320,6 +323,8 @@ func _input(event: InputEvent) -> void:
 	if k == KEY_F1:
 		if brotato.is_active():
 			brotato.handle_key(self, k)
+			buttons.clear()
+			focus = -1
 			queue_redraw()
 		else:
 			_act("help")
@@ -335,25 +340,30 @@ func _input(event: InputEvent) -> void:
 		_load()
 		return
 	# A combat hotkey (1–4 or R) must not choose a hidden upgrade or retry.
-	if _destination_hidden() and k in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_R]:
+	if _destination_hidden() and k in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_R, KEY_N, KEY_Q, KEY_E, KEY_P, KEY_LEFT, KEY_RIGHT]:
 		return
 	if k == KEY_TAB and not buttons.is_empty():
 		pointer = Vector2(-1, -1)
 		var direction := -1 if event.shift_pressed else 1
+		# Camp hit tests are front to back. Read the pages in draw order.
+		if brotato.phase in [BrotatoUI.Phase.LEVELUP, BrotatoUI.Phase.SHOP] or brotato.has_study_overlay():
+			direction *= -1
 		if focus < 0 and direction < 0:
 			focus = 0
 		for i in buttons.size():
 			focus = posmod(focus + direction, buttons.size())
 			if bool(buttons[focus].get("enabled", true)):
-				break
+				queue_redraw()
+				return
+		focus = -1
 		queue_redraw()
 		return
-	if k == KEY_ENTER and focus >= 0 and focus < buttons.size():
+	if k in [KEY_ENTER, KEY_KP_ENTER] and focus >= 0 and focus < buttons.size():
 		if bool(buttons[focus].get("enabled", true)):
 			_act(buttons[focus].action)
 		return
 	if brotato.is_active():
-		if paused and brotato.phase_tag() == "wave" and k != KEY_ESCAPE:
+		if paused and brotato.phase_tag() == "wave" and k not in [KEY_ESCAPE, KEY_P] and not brotato.has_study_overlay():
 			return
 		if brotato.handle_key(self, k):
 			buttons.clear()
@@ -546,8 +556,12 @@ func _transition_info(from_tag: String, to_tag: String) -> Dictionary:
 	return info_data
 
 
-func _has_wave_overlay() -> bool:
+func _has_system_overlay() -> bool:
 	return brotato.tut_ui != null and (brotato.tut_ui.tutorial_open or brotato.tut_ui.theme_picker_open or brotato.tut_ui.settings_open)
+
+
+func _has_wave_overlay() -> bool:
+	return brotato.has_study_overlay() or _has_system_overlay()
 
 
 func _draw() -> void:
@@ -586,7 +600,10 @@ func _draw() -> void:
 			brotato.render_overlay(self)
 	if help_open:
 		Menus.help(self)
-	if wave_visible and not info.is_empty() and Time.get_ticks_msec() <= info_until:
+	if (brotato.phase in [BrotatoUI.Phase.LEVELUP, BrotatoUI.Phase.SHOP] or brotato.has_study_overlay()) and focus >= 0 and focus < buttons.size():
+		var area: Rect2 = buttons[focus].rect
+		brotato.th.corner_ticks(self, area.grow(5), brotato.th.c("accent"), 10)
+	if wave_visible and not brotato.has_study_overlay() and not info.is_empty() and Time.get_ticks_msec() <= info_until:
 		var vp := vp_size()
 		var banner := Rect2((vp.x - 380.0) * 0.5, vp.y - 128.0, 380.0, 38.0)
 		if brotato.th != null and brotato.th.is_mcs() and brotato.th.ui_tex("jade_tab") != null:

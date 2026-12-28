@@ -431,16 +431,20 @@ static func get_breakthrough_efficiency(cult: Dictionary, luck_stat: int = 0) ->
 	return 1.0 + clampf(float(luck_stat) * 0.005 + float(cult.get("pity", 0.0)) + float(cult.get("stabilize_bonus", 0.0)), 0.0, 0.35)
 
 
+static func is_peak_complete(cult: Dictionary) -> bool:
+	return int(cult.get("jieduan", 1)) >= 4 and float(cult.get("xiulian_current", 0.0)) >= float(cult.get("xiulian_target", 1.0)) - 0.01
+
+
 static func can_invest_breakthrough(cult: Dictionary) -> bool:
 	var z: int = int(cult.get("zhuanshu", 1))
 	var req: float = get_breakthrough_required(z)
-	return z < 5 and int(cult.get("jieduan", 1)) >= 4 and float(cult.get("xiulian_current", 0.0)) >= float(cult.get("xiulian_target", 1.0)) - 0.01 and float(cult.get("breakthrough_invested", 0.0)) < req - 0.01 and float(cult.get("zhenyuan", 0.0)) > 0.01
+	return z < 5 and is_peak_complete(cult) and float(cult.get("breakthrough_invested", 0.0)) < req - 0.01 and float(cult.get("zhenyuan", 0.0)) > 0.01
 
 
 static func invest_breakthrough_essence(cult: Dictionary, max_equiv: float = -1.0, luck_stat: int = 0) -> Dictionary:
 	var z: int = int(cult.get("zhuanshu", 1))
 	var req: float = get_breakthrough_required(z)
-	if z >= 5 or int(cult.get("jieduan", 1)) < 4 or float(cult.get("xiulian_current", 0.0)) < float(cult.get("xiulian_target", 1.0)) - 0.01:
+	if z >= 5 or not is_peak_complete(cult):
 		return {"ok": false}
 	var eff: float = get_breakthrough_efficiency(cult, luck_stat)
 	var needed_prog: float = maxf(0.0, req - float(cult.get("breakthrough_invested", 0.0)))
@@ -453,6 +457,8 @@ static func invest_breakthrough_essence(cult: Dictionary, max_equiv: float = -1.
 	cult["breakthrough_invested"] = minf(req, float(cult.get("breakthrough_invested", 0.0)) + gained)
 	return {
 		"ok": float(spent["equiv_spent"]) > 0.0,
+		"normal_used": spent.normal_used,
+		"purified_used": spent.purified_used,
 		"equiv_spent": float(spent["equiv_spent"]),
 		"progress_gained": gained,
 		"invested": float(cult["breakthrough_invested"]),
@@ -464,7 +470,7 @@ static func invest_breakthrough_essence(cult: Dictionary, max_equiv: float = -1.
 static func can_breakthrough(cult: Dictionary) -> bool:
 	var z: int = int(cult.get("zhuanshu", 1))
 	var req: float = get_breakthrough_required(z)
-	return z < 5 and int(cult.get("jieduan", 1)) >= 4 and float(cult.get("xiulian_current", 0.0)) >= float(cult.get("xiulian_target", 1.0)) - 0.01 and float(cult.get("breakthrough_invested", 0.0)) >= req - 0.01
+	return z < 5 and is_peak_complete(cult) and float(cult.get("breakthrough_invested", 0.0)) >= req - 0.01
 
 
 static func attempt_rank_breakthrough(cult: Dictionary) -> Dictionary:

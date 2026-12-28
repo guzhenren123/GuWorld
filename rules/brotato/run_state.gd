@@ -277,7 +277,10 @@ func weapon_role(id: String) -> String:
 
 
 func attack_slot_cap() -> int:
-	var tier_idx := SOUL.get_tier_index(float(soul.get("value", 10.0)))
+	return attack_slots_for_tier(SOUL.get_tier_index(float(soul.get("value", 10.0))))
+
+
+static func attack_slots_for_tier(tier_idx: int) -> int:
 	if tier_idx >= 5:
 		return 4
 	if tier_idx >= 3:
@@ -539,31 +542,64 @@ func diverse_path_count() -> int:
 	return seen.size()
 
 
-func compute_stats(trait_temp_stats: Dictionary = {}, added_weapon_path := "") -> Dictionary:
+# Record the actual deltas, including rounding from aperture pressure. Only the
+# open character book needs a ledger; normal simulation doesn't allocate one.
+class StatLedger:
+	var key: String
+	var sources := {}
+	var total := 0
+
+	func _init(stat: String) -> void:
+		key = stat
+
+	func record(source: String, stats: Dictionary) -> void:
+		var value := int(stats.get(key, 0))
+		if value != total:
+			sources[source] = int(sources.get(source, 0)) + value - total
+			total = value
+
+
+func compute_stats(trait_temp_stats: Dictionary = {}, added_weapon_path := "",
+		upgrade: Dictionary = {}, ledger: StatLedger = null) -> Dictionary:
 	var out := {}
 	for s in STAT_ORDER:
 		out[s] = 0
 	out["stat_max_hp"] = 15
+	if ledger:
+		ledger.record("根基", out)
 
 	var cstats: Dictionary = char_def.get("stats", {})
 	for k in cstats.keys():
 		out[str(k)] = int(out.get(str(k), 0)) + int(round(float(cstats[k])))
+	if ledger:
+		ledger.record("蛊师禀赋", out)
 
 	for iid in items.keys():
 		if is_utility_gu(str(iid)):
 			continue
 		var cnt: int = int(items[iid])
-		var istats: Dictionary = (defs.items_by_id.get(iid, {}) as Dictionary).get("stats", {})
+		var item: Dictionary = defs.items_by_id.get(iid, {})
+		var istats: Dictionary = item.get("stats", {})
 		for k in istats.keys():
 			out[str(k)] = int(out.get(str(k), 0)) + int(round(float(istats[k]))) * cnt
+		if ledger and istats.has(ledger.key):
+			ledger.record(str(item.name) + (" ×%d" % cnt if cnt > 1 else ""), out)
 
 	for k in stats_bonus.keys():
 		out[str(k)] = int(out.get(str(k), 0)) + int(stats_bonus[k])
+	if not upgrade.is_empty():
+		var key := str(upgrade["stat"])
+		out[key] = int(out[key]) + int(upgrade["value"])
+	if ledger:
+		# stats_bonus includes both level-up choices and permanent food-path gains.
+		ledger.record("本局成长", out)
 
 	if not dao_talents.is_empty():
 		var t_stats := DAO_TALENT.aggregate_stats(dao_talents, defs.paths)
 		for tk in t_stats.keys():
 			out[str(tk)] = int(out.get(str(tk), 0)) + int(t_stats[tk])
+		if ledger:
+			ledger.record("流派天赋", out)
 
 	var path_counts := {}
 	for w in weapons:
@@ -580,28 +616,42 @@ func compute_stats(trait_temp_stats: Dictionary = {}, added_weapon_path := "") -
 			for sk in sb.keys():
 				if sk != "color":
 					out[str(sk)] = int(out.get(str(sk), 0)) + int(sb[sk]) * mult
+			if ledger and sb.has(ledger.key):
+				ledger.record("%s同道 ×%d" % [path_name(p), mult * 2], out)
 
 	if EXTREME.is_active_extreme(cult):
 		var prof := EXTREME.get_profile(EXTREME.get_physique_key(cult))
 		var sb: Dictionary = prof.get("stat_bonuses", {})
 		for sk in sb.keys():
 			out[str(sk)] = int(out.get(str(sk), 0)) + int(sb[sk])
+		if ledger:
+			ledger.record(aptitude_label(), out)
 		var pmod := EXTREME.get_pressure_modifiers(cult)
 		out["stat_percent_damage"] = int(out["stat_percent_damage"]) + int(pmod.get("damage_bonus", 0))
 		var hp_pen: float = float(pmod.get("hp_penalty_ratio", 0.0))
 		if hp_pen > 0.0:
 			out["stat_max_hp"] = maxi(1, int(round(float(out["stat_max_hp"]) * (1.0 - hp_pen))))
+		if ledger:
+			ledger.record("窍壁压力", out)
 
 	var s_tier := SOUL.get_tier(float(soul.get("value", 10.0)))
 	out["stat_max_hp"] = int(out["stat_max_hp"]) + int(s_tier.get("max_hp", 0))
 	out["stat_percent_damage"] = int(out["stat_percent_damage"]) + int(s_tier.get("pct", 0))
+	if ledger:
+		ledger.record(str(s_tier.name), out)
 	if SOUL.is_injured(soul):
-		out["stat_percent_damage"] = int(out["stat_percent_damage"]) - 15
+		out["stat_percent_damage"] = int(out["stat_percent_damage"]) - SOUL.INJURY_DAMAGE_PENALTY
+		if ledger:
+			ledger.record("魂魄重伤", out)
 
 	for tk in trait_temp_stats.keys():
 		out[str(tk)] = int(out.get(str(tk), 0)) + int(trait_temp_stats[tk])
+	if ledger:
+		ledger.record("战中临时", out)
 
 	out["stat_luck"] = int(out["stat_luck"]) - cicada_uses * CICADA_LUCK_COST
+	if ledger:
+		ledger.record("春秋蝉回溯", out)
 	var max_hp := maxi(5, int(out["stat_max_hp"]))
 	var move_spd := clampf(215.0 * (1.0 + float(out["stat_speed"]) / 100.0), 110.0, 440.0)
 	out["max_hp"] = max_hp
@@ -1358,37 +1408,58 @@ func apply_breakthrough_perk(perk_id: String) -> bool:
 	return true
 
 
+const CULTIVATION_COST := 12
+const CULTIVATION_GAIN := 0.35
+const ESSENCE_RESTORE_COST := 10
+const ESSENCE_RESTORE_GAIN := 100.0
+
+
 func can_push_cultivation() -> bool:
-	return not bool(cult.get("shop_cultivation_push_wave", false)) and gold >= 12 and (int(cult["jieduan"]) < 4 or float(cult["xiulian_current"]) < float(cult["xiulian_target"]))
+	return not bool(cult.get("shop_cultivation_push_wave", false)) and gold >= CULTIVATION_COST and not CULT_V2.is_peak_complete(cult)
 
 
 func shop_push_cultivation() -> bool:
 	if not can_push_cultivation():
 		return false
-	gold -= 12
+	gold -= CULTIVATION_COST
 	cult["shop_cultivation_push_wave"] = true
-	CULT_V2.add_xiulian(cult, float(cult["xiulian_target"]) * 0.35)
+	CULT_V2.add_xiulian(cult, float(cult["xiulian_target"]) * CULTIVATION_GAIN)
 	return true
 
 
+func wall_stabilization_quote() -> Dictionary:
+	var cost := maxi(14, 14 * int(cult["zhuanshu"]))
+	var bonus := float(cult.get("stabilize_bonus", 0.0))
+	var reason := ""
+	if int(cult["zhuanshu"]) >= 5:
+		reason = "五转无需温壁"
+	elif CULT_V2.can_breakthrough(cult):
+		reason = "蓄元已满，无需再温壁"
+	elif bonus >= 0.30:
+		reason = "温壁增益已满"
+	elif int(cult.get("stabilize_uses_wave", 0)) >= 2:
+		reason = "本波已温壁两次"
+	elif gold < cost:
+		reason = "还缺 %d 元石" % (cost - gold)
+	return {"cost": cost, "reason": reason, "after": minf(0.30, bonus + 0.10)}
+
+
 func shop_stabilize_wall() -> bool:
-	if int(cult["zhuanshu"]) >= 5 or int(cult.get("stabilize_uses_wave", 0)) >= 2 or float(cult.get("stabilize_bonus", 0.0)) >= 0.30:
+	var quote := wall_stabilization_quote()
+	if not str(quote.reason).is_empty():
 		return false
-	var cost: int = maxi(14, 14 * int(cult["zhuanshu"]))
-	if gold < cost:
-		return false
-	gold -= cost
+	gold -= int(quote.cost)
 	cult["stabilize_uses_wave"] = int(cult.get("stabilize_uses_wave", 0)) + 1
-	cult["stabilize_bonus"] = minf(0.30, float(cult.get("stabilize_bonus", 0.0)) + 0.10)
+	cult["stabilize_bonus"] = float(quote.after)
 	return true
 
 
 func shop_buy_essence_restore() -> bool:
 	var cap: float = float(cult.get("zuida_zhenyuan", 0.0))
-	if float(cult.get("zhenyuan", 0.0)) >= cap - 0.1 or gold < 10:
+	if float(cult.get("zhenyuan", 0.0)) >= cap - 0.1 or gold < ESSENCE_RESTORE_COST:
 		return false
-	gold -= 10
-	cult["zhenyuan"] = minf(cap, float(cult["zhenyuan"]) + 100.0)
+	gold -= ESSENCE_RESTORE_COST
+	cult["zhenyuan"] = minf(cap, float(cult["zhenyuan"]) + ESSENCE_RESTORE_GAIN)
 	cult["essence_restore_uses_wave"] = int(cult.get("essence_restore_uses_wave", 0)) + 1
 	return true
 

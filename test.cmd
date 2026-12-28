@@ -6,7 +6,7 @@ if not exist "%G%" set "G=godot"
 set "APPDATA=%CD%\.tools\testdata"
 if not exist "%APPDATA%" mkdir "%APPDATA%"
 set "LOG=%APPDATA%\test-%RANDOM%.log"
-for %%S in (brotato save_resume heroes enemy_art depth_25d transitions) do (
+for %%S in (brotato save_resume heroes enemy_art cultivation_ui depth_25d transitions) do (
   echo Testing %%S
   "%G%" --headless --path . --script res://tests/%%S.gd --quit-after 360 >"%LOG%" 2>&1
   if errorlevel 1 goto failed
@@ -19,7 +19,7 @@ if errorlevel 1 goto failed
 type "%LOG%"
 findstr /C:"ERROR:" "%LOG%" >nul && exit /b 1
 if /I "%~1"=="--capture" (
-  for %%S in (save_resume depth_25d transitions) do (
+  for %%S in (save_resume cultivation_ui depth_25d transitions) do (
     echo Testing rendered %%S captures
     if "%%S"=="transitions" (
       "%G%" --path . --script res://tests/%%S.gd -- --capture >"%LOG%" 2>&1

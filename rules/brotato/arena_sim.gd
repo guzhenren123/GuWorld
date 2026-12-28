@@ -31,6 +31,7 @@ const AUTO_STONE_RESTORE_SECONDS := 1.2
 const STONE_ABSORB_COOLDOWN := 6.0
 const ESSENCE_RECOVERY_DELAY := 0.85
 const ESSENCE_ACTIVE_REGEN_RATIO := 0.50
+const HP_REGEN_TICK := 1.8
 const ESSENCE_LOW_REGEN_RATIO := 0.75
 const ENEMY_DECAY_TIMERS := [
 	"spawn_t", "flash_t", "slow_t", "law_mark_t", "haunted_t", "star_mark_t", "dream_mark_t", "wisdom_mark_t",
@@ -475,11 +476,11 @@ func step(dt: float, move_vec: Vector2 = Vector2.ZERO, manual_aim: bool = false,
 	player_pos.y = clampf(player_pos.y, 28.0, arena_rect.size.y - 28.0)
 
 	# 3. HP Regeneration & Essence Regen / Depletion / Auto Stone
-	var hreg := float(cached_stats.get("hp_regeneration", 0))
-	if hreg > 0.0 and hp < mhp:
-		regen_acc += sdt * (1.0 + hreg * 0.25)
-		if regen_acc >= 1.8:
-			regen_acc -= 1.8
+	var regen_rate := hp_regen_rate(cached_stats)
+	if regen_rate > 0.0 and hp < mhp:
+		regen_acc += sdt * regen_rate
+		if regen_acc >= HP_REGEN_TICK:
+			regen_acc -= HP_REGEN_TICK
 			_heal_player(1)
 
 	_tick_essence(sdt)
@@ -1436,8 +1437,28 @@ func _tick_zone_hazards(dt: float) -> void:
 	PROJECTILES.tick_zone_hazards(self, dt)
 
 
+# Shared with the character book and the wave-end upgrade preview.
+static func hp_regen_rate(stats: Dictionary) -> float:
+	var regen := float(stats.get("hp_regeneration", 0))
+	return 1.0 + regen * 0.25 if regen > 0.0 else 0.0
+
+
+static func pickup_radius(stats: Dictionary) -> float:
+	return 135.0 + float(stats.get("harvesting", 0)) * 2.2
+
+
+static func lifesteal_chance(stats: Dictionary, weapon: Dictionary) -> float:
+	var chance := float(int(stats.get("lifesteal", 0))) * 0.015 + float(weapon.get("lifesteal", 0.0))
+	return clampf(chance, 0.0, 0.65)
+
+
+static func armor_damage_multiplier(stats: Dictionary) -> float:
+	var armor := float(stats.get("armor", 0))
+	return 1.0 - armor / (armor + 18.0) if armor >= 0.0 else 1.0 + absf(armor) * 0.04
+
+
 func _tick_pickups(dt: float) -> void:
-	var pull_r := 135.0 + float(cached_stats.get("harvesting", 0)) * 2.2
+	var pull_r := pickup_radius(cached_stats)
 	for i in range(pickups.size() - 1, -1, -1):
 		var pk: Dictionary = pickups[i]
 		var pvel: Vector2 = pk.get("vel", Vector2.ZERO)
@@ -1601,8 +1622,8 @@ func _damage_enemy(e: Dictionary, raw_dmg: float, allow_crit: bool, trigger_trai
 		divine_charge = minf(100.0, divine_charge + 3.5)
 
 	# Lifesteal (global stat + weapon independent lifesteal!)
-	var ls_prob := float(int(cached_stats.get("lifesteal", 0))) * 0.015 + float(weapon_opts.get("lifesteal", 0.0))
-	if ls_prob > 0.0 and run.rng.randf() < clampf(ls_prob, 0.0, 0.65):
+	var ls_prob := lifesteal_chance(cached_stats, weapon_opts)
+	if ls_prob > 0.0 and run.rng.randf() < ls_prob:
 		_heal_player(1)
 
 	if float(e["hp"]) <= 0.0:
@@ -1816,9 +1837,7 @@ func _hurt_player(raw_dmg: int, from_pos: Vector2, is_projectile: bool = false) 
 		_spawn_float(player_pos + Vector2(0, -28), "道果护盾挡伤!", run.path_color(ap))
 		return
 
-	var armor := float(cached_stats.get("armor", 0))
-	var red := 1.0 - armor / (armor + 18.0) if armor >= 0.0 else 1.0 + absf(armor) * 0.04
-	var actual_f := float(raw_dmg) * red
+	var actual_f := float(raw_dmg) * armor_damage_multiplier(cached_stats)
 
 	var rear_hit := (from_pos - player_pos).dot(facing_dir) < 0.0
 	if elapsed >= utility_guard_until or (utility_guard_rear_only and not rear_hit):

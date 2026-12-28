@@ -440,6 +440,18 @@ func ui_text_color(role: String) -> Color:
 	return c("ink_primary") if pair.is_empty() else pair[0 if is_light() else 1]
 
 
+func accent_ink() -> Color:
+	# The button fill can be dark even on a dark theme (e.g. obsidian gold).
+	var ink := c("accent_pressed" if is_light() else "accent")
+	var paper := c("bg_card").srgb_to_linear().get_luminance() + 0.05
+	for i in 4:
+		var lum := ink.srgb_to_linear().get_luminance() + 0.05
+		if maxf(lum, paper) >= 4.5 * minf(lum, paper):
+			return ink
+		ink = ink.lerp(c("ink_primary"), 0.3)
+	return c("ink_primary")
+
+
 func readable_accent(col: Color) -> Color:
 	if is_light():
 		var l := _lum(col)
@@ -548,11 +560,16 @@ func txt(ui: CanvasItem, kind: String, pos: Vector2, s: String, fsize: int, col:
 	ui.draw_string(font(kind), pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, col)
 
 
+func txt_right(ui: CanvasItem, kind: String, end: Vector2, s: String, fsize: int, col: Color) -> void:
+	var width := font(kind).get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x
+	txt(ui, kind, end - Vector2(width, 0), s, fsize, col)
+
+
 func txt_center(ui: CanvasItem, kind: String, r: Rect2, s: String, fsize: int, col: Color) -> void:
 	var fnt := font(kind)
 	var sz := fnt.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize)
 	var pos := Vector2(r.position.x + (r.size.x - sz.x) * 0.5, r.position.y + r.size.y * 0.5 + float(fsize) * 0.35)
-	ui.draw_string(fnt, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, col)
+	txt(ui, kind, pos, s, fsize, col)
 
 
 func _tokenize_wrap(para: String) -> Array[String]:
@@ -593,9 +610,9 @@ func draw_wrapped(ui: CanvasItem, kind: String, pos: Vector2, max_w: float, text
 			var test := line + tok
 			if line != "" and fnt.get_string_size(test, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x > max_w:
 				if drawn + 1 >= max_lines:
-					ui.draw_string(fnt, Vector2(pos.x, y), line + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, col)
+					txt(ui, kind, Vector2(pos.x, y), line + "…", fsize, col)
 					return y + line_h
-				ui.draw_string(fnt, Vector2(pos.x, y), line, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, col)
+				txt(ui, kind, Vector2(pos.x, y), line, fsize, col)
 				y += line_h
 				drawn += 1
 				line = tok
@@ -603,9 +620,9 @@ func draw_wrapped(ui: CanvasItem, kind: String, pos: Vector2, max_w: float, text
 				line = test
 		if line != "":
 			if drawn + 1 >= max_lines and para != text_str.split("\n")[-1]:
-				ui.draw_string(fnt, Vector2(pos.x, y), line + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, col)
+				txt(ui, kind, Vector2(pos.x, y), line + "…", fsize, col)
 				return y + line_h
-			ui.draw_string(fnt, Vector2(pos.x, y), line, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, col)
+			txt(ui, kind, Vector2(pos.x, y), line, fsize, col)
 			y += line_h
 			drawn += 1
 			if drawn >= max_lines:

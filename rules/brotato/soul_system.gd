@@ -13,6 +13,7 @@ const REFINE_RAW_INJURY_V2 := 14.0
 const SOOTHE_PRICE_V2 := 16
 const SOOTHE_HEAL_V2 := 35.0
 const INJURY_THRESHOLD := 60.0
+const INJURY_DAMAGE_PENALTY := 15
 
 const TIERS := [
 	{"name": "常人魂", "min": 0.0, "max_hp": 0, "pct": 0, "resist": 0.00, "summon_cap": 1, "portrait": 0},
@@ -55,6 +56,14 @@ static func get_tier(val: float) -> Dictionary:
 
 static func is_injured(soul: Dictionary) -> bool:
 	return float(soul.get("injury", 0.0)) >= INJURY_THRESHOLD
+
+
+static func injury_label(soul: Dictionary) -> String:
+	var injury := float(soul.get("injury", 0.0))
+	# Resistance can leave a fraction just below the threshold. Never round it into a heavy injury.
+	if injury < INJURY_THRESHOLD and injury >= INJURY_THRESHOLD - 0.05:
+		return "<%.0f%%" % INJURY_THRESHOLD
+	return "%.1f%%" % injury
 
 
 static func impurity_efficiency(impurity: float) -> float:
