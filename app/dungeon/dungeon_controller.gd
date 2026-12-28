@@ -1,0 +1,261 @@
+extends RefCounted
+
+# 南疆问道 · 闯关模式独立控制器（与秘境守擂、青茅大厅完全解耦）
+
+const DUNGEON_SIM = preload("res://rules/dungeon/dungeon_sim.gd")
+const DUNGEON_RENDERER = preload("res://app/dungeon/dungeon_renderer.gd")
+const DUNGEON_VIEW = preload("res://app/dungeon/dungeon_view.gd")
+const DEPTH_CAMERA = preload("res://app/depth_camera.gd")
+const BATTLE_MOTION = preload("res://app/battle_motion.gd")
+const BATTLE_ART = preload("res://app/battle_art.gd")
+const DISPLAY_SETTINGS = preload("res://app/display_settings.gd")
+
+var active := false
+var paused := false
+var phase := "play" # "play" | "victory" | "defeat"
+var dsim := DUNGEON_SIM.new()
+var depth_cam := DEPTH_CAMERA.new()
+var motion := BATTLE_MOTION.new()
+var battle_art := BATTLE_ART.new()
+var hits: Array = []
+var last_vp := Vector2(1280, 800)
+
+var pending_dash := false
+var pending_aim := Vector2.INF
+var pending_right_skill := Vector2.INF
+var show_fx := true
+var detail := 1
+var last_start_arena := "qingmao"
+
+# 每帧渲染缓存（供 2.5D 四层复用）
+var _frame_light_wp := Vector2(1110.0, 705.0)
+var _frame_light_h := 38.0
+var _frame_light_e := 0.0
+var _frame_draw_list: Array = []
+var _frame_scene_objects: Array[Dictionary] = []
+var _frame_vis_enemies: Array = []
+var _frame_player_occluded := false
+var _frame_occluded_windups: Array = []
+var _frame_cache_ready := false
+var _scene_item_pool: Array[Dictionary] = []
+
+
+func _sync_from_adapter(adapter) -> void:
+	_frame_light_wp = adapter._frame_light_wp
+	_frame_light_h = adapter._frame_light_h
+	_frame_light_e = adapter._frame_light_e
+	_frame_draw_list = adapter._frame_draw_list
+	_frame_scene_objects = adapter._frame_scene_objects
+	_frame_vis_enemies = adapter._frame_vis_enemies
+	_frame_player_occluded = adapter._frame_player_occluded
+	_frame_occluded_windups = adapter._frame_occluded_windups
+	_frame_cache_ready = adapter._frame_cache_ready
+	_scene_item_pool = adapter._scene_item_pool
+
+
+func start(brotato, start_arena_id: String, combat_audio) -> void:
+	brotato.ensure_loaded()
+	brotato._ensure_valid_setup_selection()
+	last_start_arena = start_arena_id
+	show_fx = bool(brotato.show_fx)
+	detail = int(brotato.detail)
+	var ch: Dictionary = brotato.defs.characters[clampi(int(brotato.setup_char), 0, brotato.defs.characters.size() - 1)]
+	var sws: Array = brotato._starting_weapons_for(ch)
+	var wid := str(sws[clampi(int(brotato.setup_weapon), 0, maxi(0, sws.size() - 1))]) if not sws.is_empty() else "weapon_ri_moon_blade"
+	dsim.start_expedition(brotato.defs, str(ch["id"]), wid, start_arena_id, str(brotato.setup_difficulty), int(brotato.setup_seed), combat_audio)
+	motion = BATTLE_MOTION.new()
+	battle_art.motion = motion
+	motion.sync_if_needed(dsim.sim)
+	_frame_cache_ready = false
+	active = true
+	paused = false
+	phase = "play"
+	clear_input()
+
+
+func exit() -> void:
+	active = false
+	paused = false
+	phase = "play"
+	clear_input()
+	hits.clear()
+	_frame_cache_ready = false
+
+
+func clear_input() -> void:
+	pending_dash = false
+	pending_aim = Vector2.INF
+	pending_right_skill = Vector2.INF
+
+
+func is_live(brotato) -> bool:
+	if not active or paused or phase != "play":
+		return false
+	if brotato.heroes.opened:
+		return false
+	if brotato.meta_ui != null and brotato.meta_ui.opened:
+		return false
+	if brotato.tut_ui != null and (brotato.tut_ui.tutorial_open or brotato.tut_ui.theme_picker_open or brotato.tut_ui.settings_open):
+		return false
+	return dsim.sim != null
+
+
+func step(desk, brotato) -> void:
+	if not is_live(brotato):
+		clear_input()
+		return
+	show_fx = bool(brotato.show_fx)
+	detail = int(brotato.detail)
+	var dt := float(desk.get_physics_process_delta_time())
+	var mx := 0.0
+	var my := 0.0
+	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT): mx -= 1.0
+	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT): mx += 1.0
+	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP): my -= 1.0
+	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN): my += 1.0
+	var mv := Vector2(mx, my)
+
+	var touch_on := false
+	var touch_aim_held := false
+	var touch_aim_pos := Vector2.INF
+	if "touch_controls" in desk and desk.touch_controls != null:
+		touch_on = desk.touch_controls.is_active()
+		var tmv: Vector2 = desk.touch_controls.move_vec
+		if tmv.length_squared() > 0.001:
+			mv = tmv
+		touch_aim_held = touch_on and bool(desk.touch_controls.aim_held)
+		touch_aim_pos = desk.touch_controls.aim_pos
+
+	var held := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	if touch_on and not touch_aim_held and (desk.touch_controls.move_touch_id != -1 or DISPLAY_SETTINGS.is_mobile()):
+		held = false
+	var tapped := pending_aim.is_finite()
+	var lmb := (held or tapped or touch_aim_held) and not bool(desk.mouse_blocked)
+	var screen_pos: Vector2
+	if touch_aim_held and touch_aim_pos.is_finite():
+		screen_pos = touch_aim_pos
+	elif tapped and not held:
+		screen_pos = pending_aim
+	else:
+		screen_pos = desk.get_local_mouse_position()
+
+	var aim_on := (bool(brotato.guigu_mode) or lmb) and Rect2(Vector2.ZERO, last_vp).has_point(screen_pos)
+	var world_aim := depth_cam.unproject(screen_pos) if (aim_on and depth_cam.valid) else Vector2.ZERO
+	var right_world := depth_cam.unproject(pending_right_skill) if (pending_right_skill.is_finite() and depth_cam.valid) else Vector2.INF
+	var dash_held := pending_dash or Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_SHIFT)
+	clear_input()
+
+	dsim.sim.combat_mode = "guigu" if bool(brotato.guigu_mode) else "auto"
+	dsim.sim.guigu_fire_held = lmb
+	motion.before_step(dsim.sim, detail > 0)
+	dsim.step(dt, mv, aim_on, world_aim, dash_held, right_world)
+	motion.after_step(dsim.sim, dt)
+
+	if dsim.campaign_won:
+		phase = "victory"
+	elif dsim.player_dead:
+		phase = "defeat"
+
+
+func handle_key(desk, brotato, keycode: int) -> bool:
+	if not active:
+		return false
+	if keycode == KEY_ESCAPE:
+		if phase == "play":
+			paused = not paused
+		return true
+	if paused or phase != "play":
+		return true
+	match keycode:
+		KEY_F, KEY_E:
+			return handle_action(desk, brotato, "dg_enter_portal") if dsim.near_portal_idx >= 0 else false
+		KEY_M:
+			return handle_action(desk, brotato, "dg_toggle_aim")
+		KEY_SPACE, KEY_SHIFT:
+			pending_dash = true
+			return true
+	return false
+
+
+func handle_action(desk, brotato, action: String) -> bool:
+	match action:
+		"dg_enter_portal":
+			if dsim.interact_near_portal(desk.combat_audio if desk != null else null):
+				motion = BATTLE_MOTION.new()
+				battle_art.motion = motion
+				motion.sync_if_needed(dsim.sim)
+				_frame_cache_ready = false
+				clear_input()
+			return true
+		"dg_pause":
+			paused = true
+			return true
+		"dg_resume":
+			paused = false
+			return true
+		"dg_dash":
+			pending_dash = true
+			return true
+		"dg_right_skill":
+			if dsim.sim != null:
+				dsim.sim.trigger_right_skill(dsim.sim.player_pos + dsim.sim.facing_dir * 260.0)
+			return true
+		"dg_toggle_aim":
+			brotato.guigu_mode = not bool(brotato.guigu_mode)
+			if dsim.sim != null:
+				dsim.sim.combat_mode = "guigu" if bool(brotato.guigu_mode) else "auto"
+			return true
+		"dg_retry":
+			start(brotato, last_start_arena, desk.combat_audio if desk != null else null)
+			return true
+		"dg_to_title":
+			exit()
+			brotato.phase = brotato.Phase.NONE
+			return true
+		"dg_to_hub":
+			exit()
+			if desk != null:
+				desk._act("bt_hub")
+			return true
+	return false
+
+
+func current_arena_id() -> String:
+	return str(dsim.state.arena_id) if active else "qingmao"
+
+
+func prepare_25d_layers(brotato, paint, vp: Vector2, ground_node: Node2D,
+		telegraph_node: Node2D, shadow_node: Node2D, actors_node: Node2D) -> Dictionary:
+	return DUNGEON_RENDERER.prepare_layers(self, brotato, paint, vp, ground_node, telegraph_node, shadow_node, actors_node)
+
+
+func draw_telegraphs(brotato, ui: CanvasItem, paint, vp: Vector2) -> void:
+	DUNGEON_RENDERER.draw_telegraphs(self, brotato, ui, paint, vp)
+
+
+func draw_shadows(brotato, ui: CanvasItem, paint, vp: Vector2) -> void:
+	DUNGEON_RENDERER.draw_shadows(self, brotato, ui, paint, vp)
+
+
+func draw_actors(brotato, ui: CanvasItem, paint, vp: Vector2) -> void:
+	DUNGEON_RENDERER.draw_actors(self, brotato, ui, paint, vp)
+
+
+func render_ui(desk, brotato) -> void:
+	var vp: Vector2 = desk.get_viewport_rect().size
+	last_vp = vp
+	hits.clear()
+	if phase == "play":
+		DUNGEON_RENDERER.draw_overlay(self, brotato, desk, desk.art, vp)
+		DUNGEON_VIEW.draw_hud(self, desk, brotato, vp, bool(brotato.touch_ui_active))
+		if bool(brotato.touch_ui_active) and "touch_controls" in desk and desk.touch_controls != null and not paused:
+			var rim: Color = brotato.th.c("accent").lerp(Color("f3d7a1"), 0.46)
+			desk.touch_controls.draw(desk, brotato.th, vp, Color(rim, 0.80), bool(brotato.guigu_mode))
+		if paused:
+			DUNGEON_VIEW.draw_pause(self, desk, brotato, vp)
+	else:
+		DUNGEON_VIEW.draw_end(self, desk, brotato, vp)
+	desk.buttons.clear()
+	for i in range(hits.size() - 1, -1, -1):
+		var h: Dictionary = hits[i]
+		desk.buttons.append({"rect": h["rect"], "action": str(h["id"]), "enabled": bool(h.get("enabled", true))})

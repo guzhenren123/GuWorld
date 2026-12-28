@@ -55,6 +55,7 @@ func play_run(catalog: Catalog, character: Dictionary, arena: Dictionary, seed: 
 	for wave in range(1, run.max_waves + 1):
 		run.wave = wave
 		var sim := Arena.new(run)
+		sim.km_channel_enabled = true
 		sim.visual_fx_enabled = false
 		var boss_seen := false
 		var boss_killed := false
@@ -70,6 +71,8 @@ func play_run(catalog: Catalog, character: Dictionary, arena: Dictionary, seed: 
 				var controls := choose_movement(sim, policy, seed)
 				movement = controls[0]
 				dash = controls[1]
+				if Arena.WILD_GU.nearest(sim) >= 0 and not Arena.WILD_GU.refining(sim):
+					Arena.WILD_GU.try_refine(sim)
 				if sim.gu_momentum >= 60.0 and sim.right_skill_cd <= 0.0 and not sim.enemies.is_empty():
 					var nearest: Dictionary = sim.enemies[0]
 					var best_d := (nearest["pos"] as Vector2).distance_squared_to(sim.player_pos)

@@ -373,7 +373,7 @@ static func trigger_drop(session: Dictionary) -> Dictionary:
 	return {"ok": true, "grade": grade, "done": done, "bonus": float(slot["bonus_gain"])}
 
 
-static func finalize_orbit(session: Dictionary, cult: Dictionary, rng: RandomNumberGenerator, forced_roll: float = -1.0) -> Dictionary:
+static func finalize_orbit(session: Dictionary, cult: Dictionary, rng: RandomNumberGenerator, forced_roll: float = -1.0, prof_mult: float = 1.0) -> Dictionary:
 	if str(session.get("phase", "")) == "orbiting":
 		# Quick finish remaining slots as good if called headless
 		var slots: Array = session["slots"]
@@ -399,7 +399,7 @@ static func finalize_orbit(session: Dictionary, cult: Dictionary, rng: RandomNum
 		rf.erase(recipe_id)
 		ref["pity"] = 0.0
 		ref["success_count"] = int(ref.get("success_count", 0)) + 1
-		var prof_win: float = float(recipe.get("prof_win", 20.0))
+		var prof_win: float = float(recipe.get("prof_win", 20.0)) * maxf(0.0, prof_mult)
 		ref["proficiency"] = clampf(float(ref.get("proficiency", 0.0)) + prof_win, 0.0, PROFICIENCY_CAP)
 		var qgrade := "normal"
 		var p_cnt: int = int(session.get("perfect_count", 0))
@@ -415,7 +415,7 @@ static func finalize_orbit(session: Dictionary, cult: Dictionary, rng: RandomNum
 		ref["pity"] = minf(0.60, float(ref.get("pity", 0.0)) + 0.15)
 		ref["fail_count"] = int(ref.get("fail_count", 0)) + 1
 		ref["next_wave_essence_ratio"] = minf(float(ref.get("next_wave_essence_ratio", 1.0)), 0.70)
-		var prof_fail: float = float(recipe.get("prof_fail", 10.0))
+		var prof_fail: float = float(recipe.get("prof_fail", 10.0)) * maxf(0.0, prof_mult)
 		ref["proficiency"] = clampf(float(ref.get("proficiency", 0.0)) + prof_fail, 0.0, PROFICIENCY_CAP)
 		if str(cult.get("grade", "")) == "extreme":
 			cult["yali"] = minf(100.0, float(cult.get("yali", 0.0)) + 6.0)

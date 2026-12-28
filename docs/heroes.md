@@ -16,7 +16,7 @@
 
 | 角色与时期 | 采用的文字线索 | 主要出处 |
 | --- | --- | --- |
-| 古月方源 · 青茅少年 | 清瘦、黑发黑眸，宝蓝额带、深蓝武服、铜扣腰带和竹片绑腿 | 卷一第 37、65、87 节，服装见《态度就是心的面具》 |
+| 古月方源 · 玄袍方源 | 黑发披肩无束带、冷白面庞与幽深黑眸，素净玄黑交领长袍（按用户提供参考图重绘） | 用户参考图设计 · 卷一魔心初成 |
 | 古月方源 · 前世魔修 | 开篇陷入绝境，长发散乱，碧袍残破，神情镇定 | 卷一第 1 节《纵身亡魔心仍不悔》 |
 | 白凝冰 · 白家少年 | 白衣白发、蓝眸，手执冰刃，神态好战 | 卷一第 134、135、140 节，交锋见《古月青书VS白凝冰（上）》 |
 | 白凝冰 · 阴蛊转身 | 阴蛊重塑女身，延续银发蓝眸和白袍，眉目更冷 | 卷一第 199 节《走向各自的命运》及卷二第 18、113 节 |
@@ -33,7 +33,7 @@
 
 | 角色 | 两幅头像 | 默认动作 | 另一时期的动作 |
 | --- | --- | --- | --- |
-| 古月方源 | [头像](../art/pixel/heroes/fang_yuan/portraits.png) | [青茅少年](../art/pixel/heroes/ink/academy.png) | [前世魔修](../art/pixel/heroes/ink/past.png) |
+| 古月方源 | [头像](../art/pixel/heroes/fang_yuan/portraits.png) | [玄袍方源](../art/pixel/heroes/ink/academy.png) | [前世魔修](../art/pixel/heroes/ink/past.png) |
 | 白凝冰 | [头像](../art/pixel/heroes/bai_ning_bing/portraits.png) | [白家少年](../art/pixel/heroes/ink/bai_clan.png) | [阴蛊转身](../art/pixel/heroes/ink/yin.png) |
 | 黑楼兰 | [头像](../art/pixel/heroes/hei_lou_lan/portraits.png) | [暗渡解封](../art/pixel/heroes/ink/unsealed.png) | [暴熊伪装](../art/pixel/heroes/ink/bear.png) |
 

@@ -29,6 +29,7 @@ var ref_style := "human"
 var use_dao_mat := false
 var use_sub_mat := false
 var notice := ""
+var _seen_km_count := -1
 const STONE_REVEAL_TIME := 2.0
 var stone_anim_active := false
 var stone_anim_time := 0.0
@@ -58,6 +59,8 @@ func handle_action(act: String, run: Object, ref_ui, tut_ui) -> String:
 		return "stay"
 	if act.begins_with("tab:"):
 		tab = clampi(int(act.substr(4)), 0, TAB_NAMES.size() - 1)
+		if tab == 5:
+			_seen_km_count = (run.killer_moves as Array).size()
 		return "stay"
 	if act.begins_with("km_page:"):
 		var last_page := maxi(0, ceili(float(run.defs.killer_moves.size()) / 14.0) - 1)
@@ -404,6 +407,18 @@ func handle_action(act: String, run: Object, ref_ui, tut_ui) -> String:
 	return "none"
 
 
+func _tab_has_badge(run: Object, idx: int) -> bool:
+	match idx:
+		0:
+			return int(run.cult.get("gu_feed_due", 0)) > 0 or int(run.free_rerolls) > 0
+		1:
+			return CULT_V2.can_breakthrough(run.cult)
+		5:
+			var cur := (run.killer_moves as Array).size()
+			return _seen_km_count >= 0 and cur > _seen_km_count
+	return false
+
+
 func _find_recipe(run: Object, rid: String) -> Dictionary:
 	for cat in REFINE.ORBIT_CATEGORIES:
 		for r in run.ext.recipes_full.get(cat, []):
@@ -439,11 +454,15 @@ func draw(ui: CanvasItem, paint, th, run: Object, hits: Array, vp: Vector2) -> v
 	var tab_area := Rect2(mx, 67, top.size.x, 34)
 	ui.draw_rect(tab_area, Color(th.c("bg_card"), 0.94))
 	var tw := tab_area.size.x / TAB_NAMES.size()
+	if _seen_km_count < 0:
+		_seen_km_count = (run.killer_moves as Array).size()
 	var points: int = run.dao_talent_total_available()
 	for i in range(TAB_NAMES.size()):
 		var tr := Rect2(mx + i * tw, tab_area.position.y, tw, tab_area.size.y)
 		var label := TAB_NAMES[i] + ("  +%d" % points if i == 3 and points > 0 else "")
 		th.quiet_btn(ui, hits, "tab:%d" % i, tr, label, tab == i, true, false, 15)
+		if _tab_has_badge(run, i):
+			ui.draw_circle(Vector2(tr.end.x - 12.0, tr.position.y + 9.0), 4.0, Color("f0c45a"))
 
 	if notice != "":
 		var nb := Rect2(mx, 106, top.size.x, 26)

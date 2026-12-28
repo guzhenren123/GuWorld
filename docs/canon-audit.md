@@ -4,11 +4,22 @@
 
 下表记录核对时发现的差异。随后已校正狡电狈、百家追兵、魅蓝电影、荒兽泥沼蟹的名称，以及毛民天地流、力气蛊逆炼和方源开窍的说明。石猴王奖励的说明已改为当前的商铺解锁规则，三才截锋阵已注明同人模组来源。其余剧情与战斗规则仍按表中所述的游戏版本运行。
 
+## 战斗取材与游戏规则
+
+以下节号按本地《蛊真人》文本的分卷目录记录。每次可选的蛊虫、触发波次、凝聚时长和战斗数值均为适配 20 波生存玩法的设计。
+
+| 原著情节 | 在战斗中的用法 |
+| --- | --- |
+| 卷一第 114 节《洞中有猴王》、第 150 节《我只是帮自己》、第 167 节《第四头？！》中，蛊虫帮助宿主作战。雷冠头狼身上的野蛊逃散后，方源追上雷盾蛊，借春秋蝉的气息镇伏，再消耗真元炼化。 | [野蛊寄生](../rules/brotato/wild_gu.gd)使宿主减伤，寄有移动蛊时还会提速。宿主残血或死亡时双蛊逃散。每次只可炼一只，方源的镇伏不消耗回溯次数。青茅山第一波提前提供雷盾、雷翼两种选择，其他战场按当地敌人与物产配蛊。 |
+| 卷一第 25 节《春光正明媚》有连续两发月刃，第 63 节《月下赠玉皮，地花藏白豕》写到小光蛊辅助月光蛊。 | [月刃散手](../rules/brotato/weapon_and_km.gd)沿起手方向连续出刃。第三刃以蛊意为条件，小光蛊的增益只计一次。 |
+| 卷一第 71 节《力可扛猪思低调》与第 111 节《元石不过身外物》写到白豕蛊增长肉身力量，有一猪之力的上限。 | 局内通过近身命中逐波淬体，力量记在蛊师身上。换下白豕蛊仍可受益。 |
+| 卷二第 115 节《胜和败》写到冰刃风暴逐渐壮大。卷五第 290 节《好尴尬啊》写到催动仙道杀招失败的风险。 | 冰刃风暴逐渐扩大并增伤。将催招失败的风险借用到[凡人杀招](../rules/brotato/canon_combat.gd)，按配方显示当前蛊虫，越接近成招，受击反噬损失的真元越多。 |
+
 ## 人物和十绝体
 
 | 项目 | 游戏与原著的差异 | 依据 |
 | --- | --- | --- |
-| 方源开窍 | 游戏普通开局随机给资质，部分战场套用预设，还允许在开窍界面选十绝体。原著青茅山开窍是丙等四成四，甲等九成是后来借血颅蛊等剧情变化得到的。角色数据还提到「可选择原著资质」，当前开窍界面没有固定四成四的对应入口。 | [开局规则](../rules/brotato/run_state.gd#L179) · [觉醒界面](../app/brotato_ui.gd#L1405) · [角色数据](../content/mod/characters.json#L19) · [卷一《压着你打！》](https://www.sobqg.com/read/guzhenren/18153004.html) · [卷一《杀人放血心狠，因祸得福手辣！》](https://www.hetushu.com/book/7640/5345437.html) |
+| 方源开窍 | 游戏普通开局随机给资质，部分战场套用预设，还允许在开窍界面选十绝体。原著青茅山开窍是丙等四成四，甲等九成是后来借血颅蛊等剧情变化得到的。方源在未选十绝体时可点「原著开窍」固定为丙等四成四。 | [开局规则](../rules/brotato/run_state.gd#L179) · [觉醒界面](../app/ui/setup_awaken_view.gd) · [角色数据](../content/mod/characters.json#L19) · [卷一《压着你打！》](https://www.sobqg.com/read/guzhenren/18153004.html) · [卷一《杀人放血心狠，因祸得福手辣！》](https://www.hetushu.com/book/7640/5345437.html) |
 | 春秋蝉 | 六转、本命、回到过去都有依据。游戏改成受到致死伤害自动回到本波开场，扣元海上限 20% 的真元和 10 气运，每波最多一次、每局最多两次。原著方源要付出性命，把自身修为等作为推动回溯的代价，成败存在风险，回溯时间也随情境变化。 | [回溯规则](../rules/brotato/arena_sim.gd#L176) · [阅文英文版第 2 章](https://www.webnovel.com/book/7996858406002505/21533591984989882) · [阅文英文版第 19 章](https://www.webnovel.com/book/reverend-insanity_7996858406002505/rank-six-vital-gu-the-spring-autumn-cicada%21_21567889714767824) · [卷三《不犯同样的错误（上）》](https://www.95kxs.net/reader/41/41972/17681124.html) |
 | 白凝冰 | 游戏两套形貌都以十成北冥冰魄开局。原著白家最初测出甲等九成九，修行后达到十绝。阴蛊转身后资质降至九成，再随修行逐步回到十成。游戏的形貌切换和列传都写明这是共用战斗数值的造型选择。 | [角色数据](../content/mod/characters.json#L28) · [游戏列传](heroes.md#造型与原著) · [卷一《白相仙蛇》](https://www.piaotia.com/html/3/3355/1919857.html) · [卷一《走向各自的命运》](https://www.wkzw.org/book/1489/1135357.html) |
 | 黑楼兰 | 大力真武体、暴熊外貌和暗渡解封有原著依据。原著王庭福地篇的黑楼兰已是五转巅峰，能以力道杀招打出人力虚影。游戏可以选暴熊形貌从低阶战场起步，十次命中冲击波、固定减伤和压力霸体属于战斗设计。 | [角色数据](../content/mod/characters.json#L55) · [卷三《大力真武体》](https://cn.shubaoc.com/novel/85u/3cw3c_2.html) · [卷三《双魔》](https://www.95kxs.net/reader/41/41972/17699623.html) |
@@ -19,7 +30,7 @@
 
 | 项目 | 游戏与原著的差异 | 依据 |
 | --- | --- | --- |
-| 白豕蛊 | 游戏装入主战槽作为反复催动的近战攻击，还能触发兽影。原著的白豕蛊用来养出永久的一猪之力，方源把它炼成白玉蛊后，体内积累的力量仍留着。兽力虚影有原著依据，但小说中有全力以赴蛊等单独的催动手段。 | [白豕蛊数据](../content/mod/weapons.json#L3896) · [卷一《白玉蛊》](https://www.sobqg.com/read/guzhenren/18153070.html) · [卷二《撕了童子》](https://www.sobqg.com/read/guzhenren/18153338.html) |
+| 白豕蛊 | 游戏保留近战攻击，每波近身命中六次可增加 1 点贴身攻伐，本局最多增加 3 点。普通挥击每两次显影一次，持有全力以赴蛊时每击显影。原著的白豕蛊用来养出永久的一猪之力，方源把它炼成白玉蛊后，体内积累的力量仍留着。兽力虚影有原著依据，但小说中有全力以赴蛊等单独的催动手段。 | [白豕蛊数据](../content/mod/weapons.json#L3896) · [卷一《白玉蛊》](https://www.sobqg.com/read/guzhenren/18153070.html) · [卷二《撕了童子》](https://www.sobqg.com/read/guzhenren/18153338.html) |
 | 血颅夺资术 | 游戏做成标为三转、消耗灵材和珍材的洗髓配方，真元上限增加 120，另加血道道痕，配方把后者写作心得。原著借的是四转血颅蛊，关键条件是以亲族血液炼成血泉，灌溉空窍提升资质。 | [血颅夺资术配方](../content/mod/recipes_full.json#L175) · [结算规则](../rules/brotato/run_state.gd#L975) · [卷一《血幕天华》](https://www.hetushu.com/book/7640/5345433.html) · [卷一《杀人放血心狠，因祸得福手辣！》](https://www.hetushu.com/book/7640/5345437.html) |
 | 胆识蛊 | 游戏里可以在商铺买到并长期持有，击杀摄魂目标会积累伤害层数、触发残魂爆裂并回血。原著的胆识蛊从荡魂山的胆石取得，使用后壮魂，后来才借气囊蛊将其带出荡魂山用于交易。 | [胆识蛊数据](../content/mod/items.json#L444) · [击杀逻辑](../rules/brotato/arena_sim.gd#L1705) · [《战力激增》](https://m.51read.org/xiaoshuo/366720/zhangjie/10203746) · [《三转气囊蛊》](https://www.95kxs.net/reader/41/41972/17843558.html) |
 | 商铺通用二合一 | 游戏将相同蛊虫的同转副本直接合成高一转的同名蛊，炼蛊台也提供通用的升转配方。原著有同种蛊作为材料的配方，比如两只一转酒虫搭配四酒才能炼成二转四味酒虫。月光蛊则可加入不同辅蛊，走向不同蛊方。 | [二合一规则](../rules/brotato/run_state.gd#L1393) · [通用升转与原著配方](../content/mod/recipes_full.json#L2) · [原著《半生积累成泡影，唯有本命长久存》](https://www.hetushu.com/book/7640/5345345.html) · [原著《我会输得很惨》](https://www.hetushu.com/book/7640/5345344.html) |
@@ -35,7 +46,7 @@
 | 项目 | 游戏与原著的差异 | 依据 |
 | --- | --- | --- |
 | 青茅山狼潮 | 电狼和雷冠头狼有原著出处。游戏另有一只「雷冠狈」，对应的原著兽名是「狡电狈」。游戏把狼潮压缩成波次，并加入站灵泉回血、引狼进落雷区等战斗规则。原著中的灵泉还关系到古月家族存续和天元宝莲生长。 | [雷冠狈数据](../content/mod/arenas.json#L53) · [青茅山事件](../rules/brotato/arena_events.gd#L93) · [卷一《雷冠头狼》](https://www.hetushu.com/book/7640/5345402.html) · [阅文英文版第 168 章与译注](https://www.webnovel.com/book/reverend-insanity_7996858406002505/lightning-lycan_25930076470178817) |
-| 石林秘洞 | 原著方源杀玉眼石猴王后亲手捉到隐石蛊，游戏只把它加入后续商店的候选货品。游戏 README 所写的「掉落」也与当前逻辑有出入。原著隐石蛊只能隐去身体，游戏改成冲刺时短暂隐身并留下幻影。 | [石猴王奖励](../rules/brotato/arena_events.gd#L372) · [隐石蛊冲刺](../content/mod/utility_gu.json#L18) · [README 战场说明](../README.md#已迁入的纯-mod-内容) · [阅文英文版第 116 章](https://www.webnovel.com/book/reverend-insanity_7996858406002505/killing-the-monkey-king-and-getting-new-gu_24776381950910637) · [中文同章](https://www.hetushu.com/book/7640/5345355.html) |
+| 石林秘洞 | 原著方源杀玉眼石猴王后亲手捉到隐石蛊，游戏只把它加入后续商店的候选货品。原著隐石蛊只能隐去身体，游戏改成冲刺时短暂隐身并留下幻影。 | [石猴王奖励](../rules/brotato/arena_events.gd#L510) · [隐石蛊冲刺](../content/mod/utility_gu.json#L18) · [README 战场说明](../README.md#已迁入的纯-mod-内容) · [阅文英文版第 116 章](https://www.webnovel.com/book/reverend-insanity_7996858406002505/killing-the-monkey-king-and-getting-new-gu_24776381950910637) · [中文同章](https://www.hetushu.com/book/7640/5345355.html) |
 | 黄龙江 | 渡江竹筏、六足鳄和轩辕神鸡均有情节依据。原著竹筏翻覆后需要脱险，轩辕神鸡是随后山谷中的遭遇。游戏把它们合在一张地图，又把竹筏改成停留打捞奖励的据点。「熔岩鳄王」暂未核到原文章回。 | [黄龙江地图](../content/mod/arenas.json#L137) · [阅文英文版第 200 章](https://www.webnovel.com/book/reverend-insanity_7996858406002505/the-raft-overturns-along-the-yellow-dragon-river_26802979734607448) · [《夜宿树冠》](https://www.luocsa.com/0/284/169162.html) · [阅文英文版第 207 章](https://www.webnovel.com/book/reverend-insanity_7996858406002505/xuan-yuan-divine-pheasant_27026810881499452) |
 | 白骨山 | 奶泉是原著里可饮用的地方物产，骨枪蛊出自传承机关。游戏里站奶泉即可领或升骨枪。游戏屏幕写「白家追兵」，原著追击方源和白凝冰的是百家，百战温也为百家家老，曾在二人借无足鸟逃离时以火人蛊追击，游戏改做地面波次首领。 | [奶泉事件](../rules/brotato/arena_events.gd#L63) · [追兵和百战温](../content/mod/arenas.json#L277) · [阅文英文版第 222 章](https://www.webnovel.com/book/7996858406002505/27821746245659760) · [卷二《白骨传承（中）》](https://www.sobqg.com/read/guzhenren/18153193.html) · [阅文英文版第 227 章](https://www.webnovel.com/book/reverend-insanity_7996858406002505/footless-bird-spread-your-wings-and-fly%21_27918811952901875) |
 | 商家城演武场 | 原著写的是蛊师之间的擂台交锋，如方源对巨开碑。游戏变成 12 秒在圈内击杀 5 敌得 15 元石。切石与全力以赴蛊有剧情依据，原著关联李然与特定的星辰石，游戏把它放进波次和商铺货品机制。 | [赏金擂台](../rules/brotato/arena_events.gd#L245) · [阅文英文版第 317 章](https://www.webnovel.com/book/reverend-insanity_7996858406002505/fang-yuan-vs-ju-kai-bei-%281%29_29151569857528957) · [阅文英文版第 285 章](https://www.webnovel.com/book/reverend-insanity_7996858406002505/all-out-effort-gu_28895511943637176) |

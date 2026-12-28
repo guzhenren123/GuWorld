@@ -227,7 +227,8 @@ func _draw_cast_silhouette(ui: CanvasItem, tex: Texture2D, src: Rect2, size: Vec
 func draw_shadows(ui: CanvasItem, paint, sim, view: Rect2, cam, detail: int,
 		pillars: Array = [], arena: Dictionary = {}, heroes_ref = null,
 		char_def: Dictionary = {}, hero_left: bool = false, hero_pose: String = "idle",
-		light_world: Vector2 = Vector2(-9999.0, -9999.0), light_energy: float = 0.0, pressure := 0.0) -> void:
+		light_world: Vector2 = Vector2(-9999.0, -9999.0), light_energy: float = 0.0, pressure := 0.0,
+		mobile_fast: bool = false) -> void:
 	# Read-only consumer: fallback collect only if caller skipped collect_visible_enemies.
 	if not _visible_collected:
 		collect_visible_enemies(sim, view, cam)
@@ -266,7 +267,7 @@ func draw_shadows(ui: CanvasItem, paint, sim, view: Rect2, cam, detail: int,
 			var strength := 0.46 * (1.0 - 0.42 * local)
 			var pivot := 0.864 if ore else 0.94
 			_draw_cast_silhouette(ui, ptex, Rect2(Vector2.ZERO, isz), psize, pivot, foot, false, sc, SUN_DIR, slope, strength)
-			if local > 0.06:
+			if not mobile_fast and local > 0.06:
 				var cast_l := toward.limit_length(115.0) / 130.0
 				if absf(cast_l.y) > 0.04:
 					_draw_cast_silhouette(ui, ptex, Rect2(Vector2.ZERO, isz), psize, pivot, foot, false, sc,
@@ -305,6 +306,8 @@ func draw_shadows(ui: CanvasItem, paint, sim, view: Rect2, cam, detail: int,
 				continue
 			shadow_opacity = 1.0 - smoothstep(shadow_reach - 48.0, shadow_reach, sqrt(distance_sq))
 		if not row.is_empty():
+			if mobile_fast and detail <= 1 and not boss:
+				continue
 			_prepare_enemy_pose(entry, true)
 			var src: Rect2 = row["frames"][entry.frame]
 			var fit := r * (4.0 if boss else 3.88) / maxf(src.size.x, src.size.y)
@@ -315,7 +318,7 @@ func draw_shadows(ui: CanvasItem, paint, sim, view: Rect2, cam, detail: int,
 			var local := light_energy * (1.0 - smoothstep(25.0, 210.0, toward.length()))
 			var strength := shadow_opacity * 0.40 * (1.0 - 0.44 * local)
 			_draw_cast_silhouette(ui, tex, src, size, foot_ratio, foot, flip, sc, SUN_DIR, slope, strength)
-			if local > 0.06:
+			if not mobile_fast and local > 0.06:
 				var cast_l := toward.limit_length(110.0) / 124.0
 				if absf(cast_l.y) > 0.03:
 					_draw_cast_silhouette(ui, tex, src, size, foot_ratio, foot, flip, sc,
@@ -332,7 +335,7 @@ func draw_shadows(ui: CanvasItem, paint, sim, view: Rect2, cam, detail: int,
 		var toward := hero_wp - light_world
 		var local := light_energy * (1.0 - smoothstep(25.0, 200.0, toward.length()))
 		heroes_ref.cast_shadow(ui, char_def, hero_foot, hero_left, hero_pose, hsc, SUN_DIR, slope, 0.40 * (1.0 - 0.42 * local))
-		if local > 0.06:
+		if not mobile_fast and local > 0.06:
 			var cast_l := toward.limit_length(110.0) / 124.0
 			if absf(cast_l.y) > 0.03:
 				heroes_ref.cast_shadow(ui, char_def, hero_foot, hero_left, hero_pose, hsc, cast_l, slope, minf(0.30, local * 0.24))
@@ -979,7 +982,7 @@ func border_decor_for(arena_id: String, arena_rect: Rect2) -> Array:
 	return _border_decor
 
 
-func draw_border_shadows(ui: CanvasItem, paint, arena_id: String, arena_rect: Rect2, view: Rect2, cam, detail: int) -> void:
+func draw_border_shadows(ui: CanvasItem, paint, arena_id: String, arena_rect: Rect2, view: Rect2, cam, detail: int, mobile_fast: bool = false) -> void:
 	if detail <= 0 or not paint.enabled:
 		return
 	var tex: Texture2D = paint._texture(ATLAS + ".png")
@@ -997,7 +1000,7 @@ func draw_border_shadows(ui: CanvasItem, paint, arena_id: String, arena_rect: Re
 		var w := float(item["size"]) * 0.86 * sc
 		ui.draw_texture_rect_region(tex, Rect2(foot + Vector2(-w * 0.62, -w * 0.19), Vector2(w * 1.24, w * 0.38)),
 			_shadow, Color(0.014, 0.028, 0.032, 0.72))
-		if is_25d:
+		if is_25d and not mobile_fast:
 			var cast_off := SUN_DIR * (w * 0.34)
 			ui.draw_texture_rect_region(tex, Rect2(foot + cast_off + Vector2(-w * 0.56, -w * 0.17), Vector2(w * 1.12, w * 0.34)),
 				_shadow, Color(0.014, 0.028, 0.032, 0.28))

@@ -91,6 +91,10 @@ func _run() -> void:
 	_test_canon_hardcore_combat()
 	_test_soul_attack_slot_unlock()
 	_test_snapshot_persistence()
+	_test_p0_fixes()
+	_test_p1_fang_yuan_rebalance()
+	_test_p2_feedback_and_badges()
+	_test_p3_boss_phase2()
 	await _test_ui_and_screenshots()
 	print("BROTATO checks=", checks, " failures=", failures)
 	quit(int(failures > 0))
@@ -2966,6 +2970,190 @@ func _test_dao_talent_tree() -> void:
 	check(DaoTalent.spent_points(run.dao_talents, "blood") == 0 and run.dao_talent_points_available("blood") == 2, "reconcile resets blood talents when marks drop below spent threshold")
 
 
+func _test_p0_fixes() -> void:
+	var cat := ModCatalog.new()
+	check(cat.load_all(), "p0 load catalog")
+	for ch in cat.characters:
+		var desc := str(ch.get("description", ""))
+		check(not desc.contains("effect_"), "p0 no raw effect_ key in character desc: " + str(ch.get("id", "")))
+
+	var run := RunState.new(cat, "character_ri_fang_yuan_proto", "", "qingmao", 77)
+	CultV2.convert_opening_to_canon_c44(run.cult)
+	check(int(run.cult.get("kongqiao", 0)) == 5 and str(run.cult.get("grade", "")) == "bing" and absf(float(run.cult.get("zuida_zhenyuan", 0.0)) - 440.0) < 0.01 and absf(float(run.cult.get("zhenyuan", 0.0)) - 440.0) < 0.01, "p0 canon_c44 opening sets Bing grade 440")
+	var snap := run.snapshot()
+	var run2 := RunState.new(cat, "character_ri_fang_yuan_proto", "", "qingmao", 77)
+	check(run2.restore(snap) and int(run2.cult.get("kongqiao", 0)) == 5 and str(run2.cult.get("grade", "")) == "bing" and absf(float(run2.cult.get("zuida_zhenyuan", 0.0)) - 440.0) < 0.01, "p0 canon_c44 persists through snapshot")
+
+	# Reverse: wind_qi_gu -> strength_qi_gu
+	var rev_list: Array = run.ext.recipes_full.get("reverse", [])
+	var found_sq_rev := false
+	for r in rev_list:
+		if str(r.get("id", "")) == "strength_qi":
+			found_sq_rev = str(r.get("input_id", "")) == "item_ri_wind_qi_gu" and str(r.get("output_id", "")) == "item_ri_strength_qi_gu"
+	check(found_sq_rev, "p0 strength_qi moved to reverse recipes")
+	run.gold = 200
+	run.add_item("item_ri_wind_qi_gu", 1)
+	check(bool(run.perform_reverse_refine("strength_qi").get("ok", false)) and int(run.items.get("item_ri_strength_qi_gu", 0)) == 1 and int(run.items.get("item_ri_wind_qi_gu", 0)) == 0, "p0 strength_qi reverse refinement works")
+
+	# Fusion: strength_qi_gu -> wind_qi_gu
+	var fus_list: Array = run.ext.recipes_full.get("canon_fusion", [])
+	var rev_sq_rec := {}
+	for r in fus_list:
+		if str(r.get("id", "")) == "rev_strength_qi":
+			rev_sq_rec = r
+	check(not rev_sq_rec.is_empty() and str(rev_sq_rec.get("input_item", "")) == "item_ri_strength_qi_gu" and str(rev_sq_rec.get("out_id", "")) == "item_ri_wind_qi_gu", "p0 rev_strength_qi moved to canon_fusion")
+	run.refinement["materials"]["mortal"] = 5
+	run.refinement["materials"]["spirit"] = 5
+	run.refinement["materials"]["rare"] = 5
+	check(bool(run.preview_recipe_check(rev_sq_rec, {"style": "human", "weapon_slot": 0}).get("ok", false)), "p0 rev_strength_qi canon_fusion preview ok")
+
+
+func _test_p1_fang_yuan_rebalance() -> void:
+	var cat := ModCatalog.new()
+	check(cat.load_all(), "p1 load catalog")
+	var fy_def: Dictionary = cat.characters_by_id.get("character_ri_fang_yuan_proto", {})
+	var fy_stats: Dictionary = fy_def.get("stats", {})
+	check(absf(float(fy_stats.get("stat_max_hp", -99.0))) < 0.001, "p1 fang yuan stat_max_hp is 0")
+	check(absf(float(fy_stats.get("stat_percent_damage", -99.0))) < 0.001, "p1 fang yuan stat_percent_damage is 0")
+	check(absf(float(fy_def.get("refinement_prof_mult", 0.0)) - 1.25) < 0.001, "p1 fang yuan refinement_prof_mult is 1.25")
+
+	var fy := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 11)
+	var bnb := RunState.new(cat, "character_ri_bai_ning_bing", "weapon_ri_ice_blade", "qingmao", 11)
+	for r in [fy, bnb]:
+		r.gold = 500
+		r.refinement["materials"]["mortal"] = 10
+		r.refinement["materials"]["spirit"] = 10
+		r.refinement["materials"]["rare"] = 10
+		r.refinement["proficiency"] = 0.0
+		r.cult["proficiency"]["refinement"] = 0.0
+	var rec: Dictionary = fy.ext.recipes_full.get("weapon_upgrade", [])[0]
+	var fy_s := fy.begin_orbit_refinement(rec, {"style": "human", "weapon_slot": 0})
+	var bnb_s := bnb.begin_orbit_refinement(rec, {"style": "human", "weapon_slot": 0})
+	var fy_out := fy.finish_orbit_refinement(fy_s, 0.0)
+	var bnb_out := bnb.finish_orbit_refinement(bnb_s, 0.0)
+	check(str(fy_out.get("status", "")) == "success" and str(bnb_out.get("status", "")) == "success", "p1 both refine succeed with forced roll 0.0")
+	var fy_rp := float(fy.refinement.get("proficiency", 0.0))
+	var bnb_rp := float(bnb.refinement.get("proficiency", 0.0))
+	check(bnb_rp > 0.0 and absf(fy_rp - bnb_rp * 1.25) < 0.01, "p1 fang yuan gets 1.25x refinement proficiency (fy=%.2f bnb=%.2f)" % [fy_rp, bnb_rp])
+	var fy_cp := float(fy.cult["proficiency"].get("refinement", 0.0)) - 1.6
+	var bnb_cp := float(bnb.cult["proficiency"].get("refinement", 0.0)) - 1.6
+	check(bnb_cp > 0.0 and absf(fy_cp - bnb_cp * 1.25) < 0.01, "p1 fang yuan gets 1.25x cult refinement proficiency (fy=%.2f bnb=%.2f)" % [fy_cp, bnb_cp])
+
+
+func _test_p2_feedback_and_badges() -> void:
+	var cat := ModCatalog.new()
+	check(cat.load_all(), "p2 load catalog")
+	var run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 22)
+	var sim := ArenaSim.new(run)
+	var hud = load("res://app/battle_hud.gd").new()
+	var comp = load("res://app/compendium_ui.gd").new()
+
+	var fake_game := {"run": run, "sim": sim}
+	check(hud._slot_block_tag(fake_game, 0, 0.0) == "", "p2 slot block empty when ready")
+	check(hud._slot_block_tag(fake_game, 0, 1.2) == "冷却", "p2 slot block shows cooldown")
+	run.cult["zhenyuan"] = 0.0
+	check(hud._slot_block_tag(fake_game, 0, 0.0) == "缺元", "p2 slot block shows low essence")
+	run.cult["zhenyuan"] = float(run.cult["zuida_zhenyuan"])
+	run.cult["gu_feed_due"] = 5
+	check(hud._slot_block_tag(fake_game, 0, 0.0) == "欠粮", "p2 slot block shows upkeep due")
+	run.cult["gu_feed_due"] = 0
+	run.weapons[0]["tier"] = 2
+	run.cult["zhuanshu"] = 1
+	check(hud._slot_block_tag(fake_game, 0, 0.0) == "越阶", "p2 slot block shows over-rank")
+	run.weapons[0]["tier"] = 0
+
+	# Low essence pulse timer accumulates when < 25% and resets when recovered
+	run.cult["zhenyuan"] = float(run.cult["zuida_zhenyuan"]) * 0.1
+	sim.elapsed = 0.0
+	hud._health_trail(sim)
+	for _i in range(35):
+		sim.elapsed += 0.1
+		hud._health_trail(sim)
+	check(hud._low_essence_t >= 3.0, "p2 low essence timer reaches 3s pulse threshold")
+	run.cult["zhenyuan"] = float(run.cult["zuida_zhenyuan"]) * 0.6
+	sim.elapsed += 0.1
+	hud._health_trail(sim)
+	check(hud._low_essence_t == 0.0, "p2 low essence timer resets above 25%")
+
+	# Fail hint debounce on active skill buttons
+	sim.fx_floats.clear()
+	sim._fail_hint_cd = 0.0
+	check(not sim.trigger_control_gu() and sim.fx_floats.size() == 1 and str(sim.fx_floats[0]["text"]) == "未装辅蛊", "p2 control gu fail hint pops")
+	check(not sim.trigger_divine_skill(-1) and sim.fx_floats.size() == 1, "p2 fail hint debounce prevents spam")
+	for _i in range(13):
+		sim.step(0.05)
+	sim.fx_floats.clear()
+	check(not sim.trigger_divine_skill(-1) and sim.fx_floats.size() == 1 and str(sim.fx_floats[0]["text"]) == "元潮未满", "p2 divine fail hint pops after debounce")
+
+	# Compendium tab badges
+	comp._seen_km_count = run.killer_moves.size()
+	run.cult["gu_feed_due"] = 0
+	run.free_rerolls = 0
+	check(not comp._tab_has_badge(run, 0) and not comp._tab_has_badge(run, 5), "p2 badges hidden when clean")
+	run.free_rerolls = 1
+	check(comp._tab_has_badge(run, 0), "p2 shop badge lit on free reroll")
+	run.free_rerolls = 0
+	run.cult["gu_feed_due"] = 3
+	check(comp._tab_has_badge(run, 0), "p2 shop badge lit on upkeep debt")
+	run.cult["zhuanshu"] = 1
+	run.cult["jieduan"] = 4
+	run.cult["xiulian_current"] = float(run.cult["xiulian_target"])
+	run.cult["breakthrough_invested"] = float(CultV2.get_breakthrough_required(1))
+	check(comp._tab_has_badge(run, 1), "p2 aperture badge lit when breakthrough ready")
+	run.killer_moves.append({"id": "dummy_km"})
+	check(comp._tab_has_badge(run, 5), "p2 killer move badge lit on new km")
+	comp.handle_action("tab:5", run, null, null)
+	check(not comp._tab_has_badge(run, 5), "p2 killer move badge clears on visiting tab 5")
+
+
+func _test_p3_boss_phase2() -> void:
+	var cat := ModCatalog.new()
+	check(cat.load_all(), "p3 load catalog")
+	var ai := preload("res://rules/brotato/enemy_ai.gd")
+	var arena_ids := ["qingmao", "stone_forest", "huanglong", "white_bone", "shang_arena", "sancha", "hu_immortal"]
+	for aid in arena_ids:
+		var run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", aid, 99)
+		run.wave = 5
+		var sim := ArenaSim.new(run)
+		sim.enemies.clear()
+		sim.enemy_shots.clear()
+		sim.enemy_shockwaves.clear()
+		sim.zone_hazards.clear()
+		sim._spawn_enemy({"name": str(run.arena.get("boss", "首领")), "hp": 1000.0, "speed": 90.0, "kind": "boss"}, true)
+		var b: Dictionary = sim.enemies[0]
+		check(int(b.get("phase", 0)) == 1 and str(b.get("boss_arena_id", "")) == aid, "p3 boss starts in phase 1 for " + aid)
+
+		# Drop HP below 50% -> enters phase 2 with 0.35s guard transition
+		b["hp"] = 490.0
+		b["spawn_t"] = 0.0
+		sim._tick_enemies(0.05)
+		check(int(b.get("phase", 0)) == 2 and bool(b.get("boss_enraged", false)) and float(b.get("phase_transition_t", 0.0)) > 0.0, "p3 boss enters phase 2 with guard for " + aid)
+
+		# Transition damage reduction (70% cut) & knockback immunity
+		if aid == "qingmao":
+			var hp_pre := float(b["hp"])
+			var kb_pre: Vector2 = b.get("kb_vel", Vector2.ZERO)
+			sim._damage_enemy(b, 100.0, false, false, "moon", 0.0, 0.0, sim.player_pos, 300.0)
+			var taken := hp_pre - float(b["hp"])
+			check(taken >= 28.0 and taken <= 32.0, "p3 boss phase transition takes 30%% damage (%.1f)" % taken)
+			check((b.get("kb_vel", Vector2.ZERO) as Vector2).is_equal_approx(kb_pre), "p3 boss phase transition ignores knockback")
+
+		# Signature skill triggers tangible arena effect for all 7 bosses
+		var before_shots := sim.enemy_shots.size()
+		var before_waves := sim.enemy_shockwaves.size()
+		var before_haz := sim.zone_hazards.size()
+		var before_en := sim.enemies.size()
+		var before_ch := float(b.get("charge_t", 0.0))
+		ai.trigger_boss_phase2_signature(sim, b, sim.player_pos)
+		var any_effect := (sim.enemy_shots.size() > before_shots or sim.enemy_shockwaves.size() > before_waves
+			or sim.zone_hazards.size() > before_haz or sim.enemies.size() > before_en
+			or float(b.get("charge_t", 0.0)) > before_ch)
+		check(any_effect, "p3 boss phase 2 signature produces effect for " + aid)
+		if sim.zone_hazards.size() > before_haz:
+			var hz: Dictionary = sim.zone_hazards.back()
+			check(bool(hz.get("enemy_hazard", false)), "p3 boss phase 2 hazard flagged enemy_hazard for " + aid)
+
+
 func _test_ui_and_screenshots() -> void:
 	ui = Main.instantiate()
 	root.add_child(ui)
@@ -2977,6 +3165,8 @@ func _test_ui_and_screenshots() -> void:
 
 	await _frame("title")
 	_key(KEY_ENTER)
+	var prev_unlock_all: bool = bt.meta.unlock_all
+	bt.meta.set_unlock_all(true)
 	await _frame("setup")
 	check(bt.phase == bt.Phase.SETUP, "Enter opens Brotato setup")
 	var shown_difficulties := 0
@@ -2990,6 +3180,7 @@ func _test_ui_and_screenshots() -> void:
 	check(bt.setup_difficulty == "hard", "setup difficulty can be selected by keyboard")
 	bt.on_action("start_run")
 	check(bt.run != null and bt.run.difficulty_id == "hard", "the selected difficulty enters the actual run")
+	bt.meta.set_unlock_all(prev_unlock_all)
 	bt.start_setup()
 	_key(KEY_2)
 	await _frame()
@@ -3075,11 +3266,20 @@ func _test_ui_and_screenshots() -> void:
 	bt.on_action("open_help")
 	await _frame("tutorial")
 	check(bt.tut_ui.tutorial_open, "7-chapter tutorial opens")
-	bt.on_action("tut_close")
+	var f1_ev := InputEventKey.new()
+	f1_ev.pressed = true
+	f1_ev.keycode = KEY_F1
+	check(bt.on_key(f1_ev) == "ui" and not bt.tut_ui.tutorial_open, "F1 closes tutorial via unified action")
+	check(bt.on_key(f1_ev) == "ui" and bt.tut_ui.tutorial_open, "F1 opens tutorial via unified action")
+	var esc_ev := InputEventKey.new()
+	esc_ev.pressed = true
+	esc_ev.keycode = KEY_ESCAPE
+	check(bt.on_key(esc_ev) == "ui" and not bt.tut_ui.tutorial_open, "Esc closes tutorial via unified action")
 
 	bt.on_action("start_run")
 	await _frame("awaken")
 	check(bt.phase == bt.Phase.AWAKEN and bt.run != null, "Launch creates awakening state")
+	check(bt.on_action("awk_canon_c44") == "save" and str(bt.run.cult.get("grade", "")) == "bing" and absf(float(bt.run.cult.get("zuida_zhenyuan", 0.0)) - 440.0) < 0.01, "p0 UI action awk_canon_c44 sets Bing 440")
 
 	bt.on_action("awk_extreme_menu")
 	await _frame("extreme-pick")
@@ -3090,6 +3290,25 @@ func _test_ui_and_screenshots() -> void:
 	check(bt.phase == bt.Phase.WAVE and bt.sim != null, "Awaken confirm starts Wave 1")
 	check(bt.sim.enemy_hit.is_connected(ui.combat_audio.play_hit) and bt.sim.weapon_cast.is_connected(ui.combat_audio.play_cast),
 		"manual actions have audio from the first frame of the wave")
+	var key_x := InputEventKey.new()
+	key_x.pressed = true
+	key_x.keycode = KEY_X
+	var oc_before := bool(bt.run.cult.get("overcast_enabled", false))
+	bt.on_key(key_x)
+	var oc_after_key := bool(bt.run.cult.get("overcast_enabled", false))
+	bt.on_action("hud_overcast")
+	var oc_after_act := bool(bt.run.cult.get("overcast_enabled", false))
+	check(oc_after_key != oc_before and oc_after_act == oc_before, "KEY_X and hud_overcast share identical toggle")
+	var key_m := InputEventKey.new()
+	key_m.pressed = true
+	key_m.keycode = KEY_M
+	var aim_before := bool(bt.guigu_mode)
+	bt.on_key(key_m)
+	var aim_after_key := bool(bt.guigu_mode)
+	var mode_after_key := str(bt.sim.combat_mode)
+	bt.on_action("hud_aim")
+	check(aim_after_key != aim_before and mode_after_key == ("guigu" if aim_after_key else "auto") and bt.guigu_mode == aim_before and bt.sim.combat_mode == ("guigu" if aim_before else "auto"),
+		"KEY_M and hud_aim share identical mode toggle")
 	for layout in bt.BATTLE_HUD.LABELS.size():
 		ui._act("set_hud_layout:%d" % layout)
 		await _frame()

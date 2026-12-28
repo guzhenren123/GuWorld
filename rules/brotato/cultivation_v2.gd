@@ -232,6 +232,20 @@ static func awaken_character(cult: Dictionary, state: Dictionary, paths: Array, 
 		cult["zhenyuan"] = 1000.0
 		cult["awakened"] = true
 		EXTREME.apply_starting_grants(state, cult, paths, chosen)
+	elif mode == "canon_c44":
+		cult["kongqiao"] = 5
+		cult["grade"] = "bing"
+		cult["zhuanshu"] = 1
+		cult["jieduan"] = 1
+		cult["zuida_zhenyuan"] = 440.0
+		cult["zhenyuan"] = 440.0
+		cult["yali"] = 0.0
+		cult["burst_cooldown"] = 0.0
+		cult["self_destruct_used"] = false
+		cult["extreme_sealed_waves"] = 0
+		cult["physique_key"] = ""
+		cult["tizhi_path"] = ""
+		cult["awakened"] = true
 	elif mode == "arena":
 		var op: Dictionary = arena_def.get("opening", {})
 		var r: int = clampi(int(op.get("rank", 1)), 1, 5)
@@ -283,6 +297,25 @@ static func convert_opening_to_extreme(cult: Dictionary, state: Dictionary, path
 	cult["awakened"] = true
 	cult["xiulian_target"] = compute_xiulian_target(int(cult.get("zhuanshu", 1)), int(cult.get("jieduan", 1)))
 	EXTREME.apply_starting_grants(state, cult, paths, chosen)
+
+
+static func convert_opening_to_canon_c44(cult: Dictionary) -> void:
+	if EXTREME.is_active_extreme(cult):
+		return
+	cult["kongqiao"] = 5
+	cult["grade"] = "bing"
+	cult["zhuanshu"] = 1
+	cult["jieduan"] = 1
+	cult["zuida_zhenyuan"] = 440.0
+	cult["zhenyuan"] = 440.0
+	cult["yali"] = 0.0
+	cult["burst_cooldown"] = 0.0
+	cult["self_destruct_used"] = false
+	cult["extreme_sealed_waves"] = 0
+	cult["physique_key"] = ""
+	cult["tizhi_path"] = ""
+	cult["awakened"] = true
+	cult["xiulian_target"] = compute_xiulian_target(1, 1)
 
 
 static func get_purified_essence(cult: Dictionary) -> float:

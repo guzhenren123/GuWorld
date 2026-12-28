@@ -273,7 +273,11 @@ static func draw(comp, ui: CanvasItem, paint, th, run: Object, hits: Array, r: R
 		var info_r := Rect2(eq_r.position.x + 14, ws_y, eq_r.size.x - 28, 28)
 		th.panel(ui, info_r, "pill_bg", "border_warm", 1.0)
 		var info := "【%s】%s · 耗元 %.1f · 冷却 %.2f 秒" % [str(swd.get("name", "")).split("（")[0], run.path_name(sw_path), ess_c, float(sws["cooldown"])]
-		if bool(swd.get("utility", false)):
+		if sw.id == "weapon_ri_white_boar_gu":
+			info += " · 淬体 %d/3 · 每波近身命中六次增长一层" % int(run.cult.get("boar_strength", 0))
+		elif sw.id == "weapon_ri_moon_blade":
+			info += " · 右键连发月刃 · " + ("小光蛊增伤 20%" if int(run.items.get("item_ri_little_light_gu", 0)) > 0 else "可配小光蛊")
+		elif bool(swd.get("utility", false)):
 			info += " · " + str(swd["description"])
 		else:
 			info += " · 暴击 %.0f%% · 穿透 %d · 弹数 %d" % [float(sws["crit_chance"]) * 100.0, int(sws["piercing"]), int(sws["nb_projectiles"])]

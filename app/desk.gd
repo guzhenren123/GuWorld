@@ -29,7 +29,7 @@ var info_until := 0
 func init_fonts() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var system := SystemFont.new()
-	system.font_names = PackedStringArray(["Microsoft YaHei UI","Noto Sans CJK SC","SimSun"])
+	system.font_names = PackedStringArray(["Microsoft YaHei UI","Noto Sans CJK SC","Noto Sans SC","Droid Sans Fallback","SimSun","sans-serif"])
 	body = system
 	if FileAccess.file_exists(FONT_PATH):
 		var pixels := FontFile.new()
@@ -42,6 +42,14 @@ func init_fonts() -> void:
 		if pixels.has_char("山".unicode_at(0)):
 			pixels.fallbacks = [system]
 			body = pixels
+	elif ResourceLoader.exists(FONT_PATH):
+		var res_font := ResourceLoader.load(FONT_PATH) as Font
+		if res_font != null and res_font.has_char("山".unicode_at(0)):
+			body = res_font
+	elif ResourceLoader.exists("res://art/mod/fonts/ri_serif_body.otf"):
+		var fallback_font := ResourceLoader.load("res://art/mod/fonts/ri_serif_body.otf") as Font
+		if fallback_font != null:
+			body = fallback_font
 	title_face = body
 	numeric = body
 

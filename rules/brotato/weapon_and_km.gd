@@ -151,6 +151,56 @@ static func tick_items_and_allies(sim: Object, dt: float) -> void:
 	rt["sq_cd"] = maxf(0.0, float(rt.get("sq_cd", 0.0)) - dt)
 
 
+static func train_boar_strength(sim) -> void:
+	var cult: Dictionary = sim.run.cult
+	var strength := int(cult.get("boar_strength", 0))
+	var hits := int(sim.weapon_runtime.get("boar_training", 0))
+	if strength >= 3 or hits >= 6:
+		return
+	sim.weapon_runtime["boar_training"] = hits + 1
+	if hits + 1 == 6:
+		cult["boar_strength"] = strength + 1
+		var label := "一猪之力已成" if strength == 2 else "白豕淬体 %d/3" % (strength + 1)
+		sim.run.add_log(label + " · 本局贴身攻伐 +1")
+		sim._spawn_float(sim.player_pos + Vector2(0, -54), label + " · 贴身 +1", Color("ffce8e"), true)
+
+
+static func boar_strike(sim, dir: Vector2, reach: float, damage: float, opts: Dictionary, empowered := false) -> void:
+	var color := Color("ffae6e")
+	var all_out: bool = int(sim.run.items.get("item_ri_all_out_effort_gu_proto", 0)) > 0
+	var hits: int = sim._spawn_slash_arc(sim.player_pos, dir, reach, damage * 1.22, color, "strength", "", opts)
+	if hits > 0:
+		train_boar_strength(sim)
+	var strike := int(sim.weapon_runtime.get("boar_strikes", 0)) + 1
+	sim.weapon_runtime.boar_strikes = strike
+	if all_out or empowered or strike % 2 == 0:
+		var mult := 0.95 if all_out else 0.84
+		sim._fire_single_proj(sim.player_pos, dir, 720.0, damage * mult, reach * 1.45, 3 if all_out else 2,
+			color, "strength", 0.0, 0, 0.0, "res://art/mod/vfx/boar_phantom.png", false, _kb_px(opts, 165.0), 112.0, "", opts)
+
+
+static func fire_moon_cut(sim, cut: Dictionary) -> void:
+	var origin: Vector2 = sim.player_pos + cut.dir * 16.0
+	sim._fire_single_proj(origin, cut.dir, cut.speed, cut.dmg, cut.reach, cut.pierce, cut.color,
+		"moon", 0.0, cut.bounce, 0.0, cut.tex, false, 115.0, cut.size, "", cut.wopts)
+
+
+static func moon_volley(sim, weapon: Dictionary, ws: Dictionary, dir: Vector2, damage: float, empowered: bool) -> void:
+	var opts := _wopts(ws)
+	opts["gu_id"] = weapon.id
+	opts["rank"] = sim.run.get_weapon_gu_rank(weapon)
+	var bright: bool = weapon.id == "weapon_ri_moon_radiance"
+	var cut := {"kind": "moon_followup", "dir": dir, "speed": ws.projectile_speed,
+		"dmg": damage * 1.18, "reach": ws.range, "pierce": ws.piercing, "bounce": ws.bounce,
+		"color": sim.run.path_color("moon"), "wopts": opts, "size": 84.0 if bright else 74.0,
+		"tex": "res://art/mod/vfx/moon_radiance_projectile.png" if bright else "res://art/mod/vfx/moon_blade_projectile.png"}
+	fire_moon_cut(sim, cut)
+	for i in (2 if empowered else 1):
+		var follow := cut.duplicate()
+		follow.left = 0.11 * (i + 1)
+		sim.queue_delayed_effect(follow)
+
+
 static func fire_weapon(sim: Object, slot: int, w_entry: Dictionary, ws: Dictionary, target: Dictionary) -> void:
 	var wid: String = str(w_entry["id"])
 	var wd: Dictionary = sim.run.defs.weapons_by_id.get(wid, {})
@@ -219,12 +269,8 @@ static func fire_weapon(sim: Object, slot: int, w_entry: Dictionary, ws: Diction
 
 	# 3. 白豕蛊 (White Boar: heavy melee + beast phantom charge; All-Out Effort guarantees stronger phantom)
 	if wid == "weapon_ri_white_boar_gu":
-		var boar_c := Color("ffae6e")
-		var has_all_out: bool = int(sim.run.items.get("item_ri_all_out_effort_gu_proto", 0)) > 0
 		sim.on_weapon_fire(slot, melee_dir, true, 220.0)
-		sim._spawn_slash_arc(ppos, melee_dir, rng_px, base_dmg, boar_c, path, "res://art/mod/vfx/boar_phantom.png", wopts)
-		var boar_mult := 0.95 if has_all_out else 0.84
-		sim._fire_single_proj(w_orb, aim_dir, 720.0, base_dmg * boar_mult, rng_px * 1.45, 2 + (1 if has_all_out else 0), boar_c, path, 0.0, 0, 0.0, "res://art/mod/vfx/boar_phantom.png", false, _kb_px(ws, 165.0), 112.0, "", wopts)
+		boar_strike(sim, melee_dir, rng_px, base_dmg, wopts)
 		return
 
 	# 5. 冰刃蛊 (Ice Blade: spinning peri-player ice pulse hitting enemies & destructible pillars)
@@ -503,7 +549,7 @@ static func should_auto_cast_km(sim: Object, km: Dictionary) -> bool:
 	return sim.has_enemy_in_range(sim.player_pos, maxf(rad * 1.15, rng))
 
 
-static func cast_killer_move(sim: Object, km: Dictionary, momentum_mult: float = 1.0) -> Dictionary:
+static func cast_killer_move(sim: Object, km: Dictionary, momentum_mult: float = 1.0, reserved_cost: float = -1.0) -> Dictionary:
 	var run: Object = sim.run
 	var kid: String = str(km["id"])
 	var kpath: String = str(km.get("path", "moon"))
@@ -511,7 +557,7 @@ static func cast_killer_move(sim: Object, km: Dictionary, momentum_mult: float =
 	var ppos: Vector2 = sim.player_pos
 	var prof_info := CULT_V2.get_proficiency_info(run.cult, kpath)
 	var cd_save: float = float(prof_info.get("km_cd_save", 0.0))
-	var actual_cost := killer_move_cost(run.cult, km)
+	var actual_cost := reserved_cost if reserved_cost > 0.0 else killer_move_cost(run.cult, km)
 	var essence_power := CULT_V2.combat_essence_power(run.cult)
 	if not sim._spend_essence(actual_cost, kpath):
 		return {"ok": false}
@@ -575,10 +621,10 @@ static func _cast_existing_killer_move(sim: Object, kid: String, kpath: String, 
 		"ri_ice_blade_storm_mortal_v1", "ice_blade_storm":
 			sim.active_kms.append({
 				"id": "ri_ice_blade_storm_mortal_v1", "left": dur, "tick": 0.0, "interval": 0.25,
-				"radius": rad, "dmg": dmg, "path": "ice", "stage": stage,
+				"radius": rad * 0.65, "peak_radius": rad * 1.15, "duration": dur, "dmg": dmg, "path": "ice", "stage": stage,
 				"tex": "res://art/mod/vfx/vfx_ice_storm_ring.png", "color": Color("79d8ff")
 			})
-			sim._spawn_ring(ppos, rad, Color("79d8ff"), 0.5, "res://art/mod/vfx/vfx_ice_storm_ring.png")
+			sim._spawn_ring(ppos, rad * 0.65, Color("79d8ff"), 0.5, "res://art/mod/vfx/vfx_ice_storm_ring.png")
 
 		"ri_fire_sea_twin_dragons_mortal_v1", "fire_sea_twin_dragons":
 			var ctr: Vector2 = ppos
@@ -754,6 +800,12 @@ static func tick_active_kms(sim: Object, dt: float) -> void:
 		var ctr: Vector2 = ak.get("pos", sim.player_pos)
 		var rad := float(ak["radius"])
 		var kpath := str(ak.get("path", "moon"))
+		var storm_mult := 1.0
+		if ak.has("peak_radius"):
+			var growth := clampf(1.0 - float(ak.left) / float(ak.duration), 0.0, 1.0)
+			rad = float(ak.peak_radius) * lerpf(0.65 / 1.15, 1.0, growth)
+			ak.radius = rad
+			storm_mult = lerpf(0.80, 1.30, growth)
 
 		# Giant Spirit transformation buffs (+75% melee dmg equiv, +35% attack speed, +4 armor)
 		if ak_id == "ri_giant_spirit_mortal_v1" or ak_id == "giant_spirit":
@@ -765,7 +817,7 @@ static func tick_active_kms(sim: Object, dt: float) -> void:
 			ak["tick"] = 0.0
 			if ak_id == "ri_ice_blade_storm_mortal_v1" or ak_id == "ice_blade_storm":
 				var slow_r := 0.30 if stage >= 4 else 0.20
-				sim._pulse_aoe(ctr, rad, float(ak["dmg"]), Color("79d8ff"), "ice", 30.0, slow_r, 0.8, "res://art/mod/vfx/vfx_ice_storm_ring.png", KILLER_HIT)
+				sim._pulse_aoe(ctr, rad, float(ak["dmg"]) * storm_mult, Color("79d8ff"), "ice", 30.0, slow_r, 0.8, "res://art/mod/vfx/vfx_ice_storm_ring.png", KILLER_HIT)
 			elif ak_id == "ri_fire_sea_twin_dragons_mortal_v1" or ak_id == "fire_sea_twin_dragons":
 				var bdps := maxf(3.0, float(ak["dmg"]) * 0.25 + _burn_bonus_from_items(sim.run.items))
 				for e in sim.enemies.duplicate():

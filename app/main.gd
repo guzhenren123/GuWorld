@@ -6,15 +6,21 @@ const CombatAudio = preload("res://app/combat_audio.gd")
 const BgmPlayer = preload("res://app/bgm_player.gd")
 const DisplaySettings = preload("res://app/display_settings.gd")
 const PhaseTransition = preload("res://app/phase_transition.gd")
+const TouchControls = preload("res://app/touch_controls.gd")
+const HubController = preload("res://app/hub/hub_controller.gd")
+const DungeonController = preload("res://app/dungeon/dungeon_controller.gd")
 
 const SAVE_PATH := "user://brotato.v1"
 const GRAPHICS_PATH := "user://graphics.cfg"
 
 var brotato := BrotatoUI.new()
+var hub := HubController.new()
+var dungeon := DungeonController.new()
 var combat_audio := CombatAudio.new()
 var bgm_player := BgmPlayer.new()
 var display := DisplaySettings.new()
 var transition := PhaseTransition.new()
+var touch_controls := TouchControls.new()
 var seed_value: int:
 	get:
 		return brotato.setup_seed
@@ -25,6 +31,7 @@ var paused := false:
 		paused = value
 		if value:
 			brotato.clear_input()
+			touch_controls.reset()
 var help_open := false
 var fx: bool:
 	get:
@@ -36,11 +43,13 @@ var save_path := SAVE_PATH
 var transitions_enabled := true
 var _last_screen_tag := ""
 var _last_transition_epoch := 0
+var _last_back_msec := 0
 var _ground_layer: Node2D
 var _telegraph_layer: Node2D
 var _shadow_layer: Node2D
 var _actors_layer: Node2D
 var _ground_draw_info: Dictionary = {}
+var _paused_layer_drawn := false
 
 func _ready() -> void:
 	init_fonts()
@@ -54,9 +63,14 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	brotato.disp = display
+	if DisplaySettings.is_mobile():
+		brotato.guigu_mode = false
+		brotato.mobile_perf_mode = true
+		bgm_player.evict_unused_streams = true
 	_load_graphics()
 	_last_screen_tag = _screen_tag()
 	_last_transition_epoch = brotato.transition_epoch
+	brotato.touch_ui_active = touch_controls.is_active()
 	_sync_bgm()
 	brotato.prepare_menu_art(art)
 	display.apply(get_window())
@@ -72,17 +86,92 @@ func _exit_tree() -> void:
 	art.finish_loading()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_handle_back_request()
+	elif what == NOTIFICATION_APPLICATION_PAUSED:
+		_handle_app_paused()
+
+
+func _handle_back_request() -> void:
+	if help_open:
+		_act("help")
+		return
+	if brotato.tut_ui != null:
+		if brotato.tut_ui.settings_open:
+			_act("settings_close")
+			return
+		if brotato.tut_ui.theme_picker_open:
+			_act("theme_close")
+			return
+		if brotato.tut_ui.tutorial_open:
+			_act("tut_close")
+			return
+	if brotato.meta_ui != null and brotato.meta_ui.opened:
+		_act("meta_close")
+		return
+	if brotato.heroes.opened:
+		_act("bt_gallery")
+		return
+	if hub.active:
+		if not hub.modal.is_empty():
+			hub.modal = ""
+			hub.notice_text = ""
+			queue_redraw()
+		else:
+			_act("hub_back_title")
+		return
+	if dungeon.active:
+		if dungeon.phase == "play":
+			dungeon.paused = not dungeon.paused
+			queue_redraw()
+		else:
+			_act("dg_to_hub")
+		return
+	if brotato.phase_tag() == "shop" and brotato.ref_ui != null and brotato.ref_ui.is_open():
+		_act("orb_back")
+		return
+	if brotato.phase_tag() == "wave":
+		paused = not paused
+		queue_redraw()
+		return
+	if brotato.phase_tag() == "setup":
+		_act("back_title")
+		return
+	if brotato.phase_tag() == "none":
+		var now := Time.get_ticks_msec()
+		if _last_back_msec > 0 and now - _last_back_msec <= 2000:
+			get_tree().quit()
+		else:
+			_last_back_msec = now
+			notice("再按一次返回键退出游戏")
+
+
+func _handle_app_paused() -> void:
+	if brotato.run != null:
+		if brotato.phase_tag() == "wave":
+			paused = true
+			queue_redraw()
+		if brotato.phase_tag() not in ["victory", "defeat"]:
+			brotato.save_run(save_path)
+
+
 func _make_layer(z: int, shader_path: String, draw_cb: Callable) -> Node2D:
 	var node := Node2D.new()
 	node.z_index = z
 	node.visible = false
-	node.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	if not shader_path.is_empty() and FileAccess.file_exists(shader_path):
-		var sh := Shader.new()
-		sh.code = FileAccess.get_file_as_string(shader_path)
-		var mat := ShaderMaterial.new()
-		mat.shader = sh
-		node.material = mat
+	node.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	if not shader_path.is_empty():
+		var sh: Shader = null
+		if FileAccess.file_exists(shader_path):
+			sh = Shader.new()
+			sh.code = FileAccess.get_file_as_string(shader_path)
+		elif ResourceLoader.exists(shader_path):
+			sh = ResourceLoader.load(shader_path) as Shader
+		if sh != null:
+			var mat := ShaderMaterial.new()
+			mat.shader = sh
+			node.material = mat
 	add_child(node)
 	node.draw.connect(draw_cb)
 	return node
@@ -105,17 +194,29 @@ func _draw_ground_layer() -> void:
 
 
 func _draw_telegraph_layer() -> void:
-	if brotato.depth_25d and brotato.sim != null:
+	if hub.active and brotato.depth_25d and hub.hub_sim.sim != null:
+		hub.draw_telegraphs(_telegraph_layer, art, vp_size())
+	elif dungeon.active and brotato.depth_25d and dungeon.dsim.sim != null:
+		dungeon.draw_telegraphs(brotato, _telegraph_layer, art, vp_size())
+	elif brotato.depth_25d and brotato.sim != null:
 		brotato.draw_25d_telegraphs(_telegraph_layer, art, vp_size())
 
 
 func _draw_shadow_layer() -> void:
-	if brotato.depth_25d and brotato.sim != null:
+	if hub.active and brotato.depth_25d and hub.hub_sim.sim != null:
+		hub.draw_shadows(_shadow_layer, art, vp_size())
+	elif dungeon.active and brotato.depth_25d and dungeon.dsim.sim != null:
+		dungeon.draw_shadows(brotato, _shadow_layer, art, vp_size())
+	elif brotato.depth_25d and brotato.sim != null:
 		brotato.draw_25d_shadows(_shadow_layer, art, vp_size())
 
 
 func _draw_actors_layer() -> void:
-	if brotato.depth_25d and brotato.sim != null:
+	if hub.active and brotato.depth_25d and hub.hub_sim.sim != null:
+		hub.draw_actors(_actors_layer, art, vp_size(), brotato.heroes, brotato.th)
+	elif dungeon.active and brotato.depth_25d and dungeon.dsim.sim != null:
+		dungeon.draw_actors(brotato, _actors_layer, art, vp_size())
+	elif brotato.depth_25d and brotato.sim != null:
 		brotato.draw_25d_actors(_actors_layer, art, vp_size())
 
 
@@ -129,6 +230,7 @@ func _load_graphics() -> void:
 		combat_audio.enabled = bool(config.get_value("audio", "combat", true))
 		bgm_player.load_from(config)
 		transitions_enabled = bool(config.get_value("ui", "transitions", true))
+		touch_controls.load_from(config)
 	display.load_from(config, get_window())
 	transition.enabled = transitions_enabled and not OS.get_cmdline_user_args().has("--no-transitions")
 
@@ -142,6 +244,7 @@ func _save_graphics() -> void:
 	config.set_value("ui", "transitions", transitions_enabled)
 	config.set_value("audio", "combat", combat_audio.enabled)
 	bgm_player.save_to(config)
+	touch_controls.save_to(config)
 	display.save_to(config)
 	if config.save(GRAPHICS_PATH) != OK:
 		notice("当前画质与显示设置无法保存")
@@ -150,8 +253,14 @@ func _save_graphics() -> void:
 func _sync_bgm() -> void:
 	if bgm_player == null:
 		return
-	var tag := "wave" if brotato.wave_outro != null else brotato.phase_tag()
-	bgm_player.sync_state(tag, brotato.current_arena_id(), paused)
+	if brotato.wave_outro != null:
+		bgm_player.sync_state("wave", brotato.current_arena_id(), paused)
+	elif hub.active:
+		bgm_player.sync_state("hub", "qingmao", paused)
+	elif dungeon.active:
+		bgm_player.sync_state("wave", dungeon.current_arena_id(), dungeon.paused)
+	else:
+		bgm_player.sync_state(brotato.phase_tag(), brotato.current_arena_id(), paused)
 
 
 func _on_window_resized() -> void:
@@ -160,6 +269,7 @@ func _on_window_resized() -> void:
 
 func _blur() -> void:
 	mouse_blocked = false
+	touch_controls.reset()
 	if brotato.run and brotato.phase_tag() == "wave":
 		paused = true
 		queue_redraw()
@@ -194,7 +304,31 @@ func _act(action: String) -> void:
 		notice(disp_msg)
 		_save_graphics()
 		return
+	if action == "bt_hub":
+		paused = false
+		help_open = false
+		dungeon.exit()
+		brotato.phase = BrotatoUI.Phase.NONE
+		brotato.run = null
+		brotato.sim = null
+		brotato.heroes.opened = false
+		brotato.meta_ui.close()
+		hub.enter(brotato, combat_audio)
+		_paused_layer_drawn = false
+		return
+	if action.begins_with("hub_") and hub.handle_action(self, brotato, action):
+		_paused_layer_drawn = false
+		return
+	if action.begins_with("dg_") and dungeon.handle_action(self, brotato, action):
+		_paused_layer_drawn = false
+		return
+	if action == "bt_open" or action.begins_with("bt_portrait:") or action == "load":
+		if hub.active:
+			hub.exit()
+		if dungeon.active:
+			dungeon.exit()
 	if brotato.dispatch(self, action):
+		_paused_layer_drawn = false
 		return
 	match key:
 		"help":
@@ -208,10 +342,12 @@ func _act(action: String) -> void:
 		"load":
 			_load()
 		"graphics":
+			_paused_layer_drawn = false
 			brotato.detail = (brotato.detail + 1) % BrotatoUI.BATTLE_ART.DETAIL_NAMES.size()
 			notice("战斗画质 · " + BrotatoUI.BATTLE_ART.DETAIL_NAMES[brotato.detail])
 			_save_graphics()
 		"set_detail":
+			_paused_layer_drawn = false
 			brotato.detail = clampi(int(arg), 0, BrotatoUI.BATTLE_ART.DETAIL_NAMES.size() - 1)
 			notice("战斗画质 · " + BrotatoUI.BATTLE_ART.DETAIL_NAMES[brotato.detail])
 			_save_graphics()
@@ -234,12 +370,19 @@ func _act(action: String) -> void:
 			notice("背景音乐音量 · %d%%" % bgm_player.volume_percent)
 			_save_graphics()
 		"toggle_fx":
+			_paused_layer_drawn = false
 			brotato.show_fx = not brotato.show_fx
 			notice("战斗特效 · " + ("开" if brotato.show_fx else "关"))
 			_save_graphics()
 		"toggle_25d":
+			_paused_layer_drawn = false
 			brotato.depth_25d = not brotato.depth_25d
 			notice("2.5D 空间视角 · " + ("开" if brotato.depth_25d else "关（传统 2D）"))
+			_save_graphics()
+		"set_touch_mode":
+			var label := touch_controls.set_mode(arg)
+			brotato.touch_ui_active = touch_controls.is_active()
+			notice("触控摇杆 · " + label)
 			_save_graphics()
 		"pause":
 			paused = true
@@ -250,6 +393,10 @@ func _act(action: String) -> void:
 			brotato.on_action("back_title")
 
 func _input(event: InputEvent) -> void:
+	if touch_controls.handle_event(event, self, brotato):
+		brotato.touch_ui_active = touch_controls.is_active()
+		return
+	brotato.touch_ui_active = touch_controls.is_active()
 	if event is InputEventMouseMotion:
 		pointer = event.position
 		focus = -1
@@ -258,9 +405,18 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
 		if event.pressed and _battle_active():
-			if brotato.depth_cam.valid and not brotato.depth_cam.is_screen_in_viewport(event.position):
-				return
-			brotato.pending_right_skill = event.position
+			if hub.active:
+				if hub.depth_cam.valid and not hub.depth_cam.is_screen_in_viewport(event.position):
+					return
+				hub.pending_right_skill = event.position
+			elif dungeon.active:
+				if dungeon.depth_cam.valid and not dungeon.depth_cam.is_screen_in_viewport(event.position):
+					return
+				dungeon.pending_right_skill = event.position
+			else:
+				if brotato.depth_cam.valid and not brotato.depth_cam.is_screen_in_viewport(event.position):
+					return
+				brotato.pending_right_skill = event.position
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if not event.pressed:
@@ -274,15 +430,29 @@ func _input(event: InputEvent) -> void:
 						_act(entry.action)
 					return
 		if _battle_active():
-			if brotato.depth_cam.valid and not brotato.depth_cam.is_screen_in_viewport(event.position):
-				return
-			brotato.pending_aim = event.position
+			if hub.active:
+				if hub.depth_cam.valid and not hub.depth_cam.is_screen_in_viewport(event.position):
+					return
+				hub.pending_aim = event.position
+			elif dungeon.active:
+				if dungeon.depth_cam.valid and not dungeon.depth_cam.is_screen_in_viewport(event.position):
+					return
+				dungeon.pending_aim = event.position
+			else:
+				if brotato.depth_cam.valid and not brotato.depth_cam.is_screen_in_viewport(event.position):
+					return
+				brotato.pending_aim = event.position
 		return
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
 	var k: int = event.keycode
 	if (k == KEY_SHIFT or k == KEY_SPACE) and _battle_active():
-		brotato.pending_dash = true
+		if hub.active:
+			hub.pending_dash = true
+		elif dungeon.active:
+			dungeon.pending_dash = true
+		else:
+			brotato.pending_dash = true
 		return
 	if k == KEY_F11 or ((k == KEY_ENTER or k == KEY_KP_ENTER) and event.alt_pressed):
 		_act("disp_toggle_fs")
@@ -353,6 +523,10 @@ func _input(event: InputEvent) -> void:
 			_act(buttons[focus].action)
 		return
 	if brotato.is_active():
+		if brotato.meta_ui != null and brotato.meta_ui.opened:
+			if k == KEY_ESCAPE or k == KEY_G:
+				_act("meta_close")
+			return
 		if paused and brotato.phase_tag() == "wave" and k != KEY_ESCAPE:
 			return
 		if brotato.handle_key(self, k):
@@ -363,6 +537,32 @@ func _input(event: InputEvent) -> void:
 			paused = not paused
 			queue_redraw()
 		return
+	if hub.active:
+		if _has_wave_overlay():
+			if k == KEY_ESCAPE:
+				brotato.tut_ui.settings_open = false
+				brotato.tut_ui.theme_picker_open = false
+				brotato.tut_ui.tutorial_open = false
+				queue_redraw()
+			return
+		if hub.handle_key(self, brotato, k):
+			buttons.clear()
+			focus = -1
+			queue_redraw()
+		return
+	if dungeon.active:
+		if _has_wave_overlay():
+			if k == KEY_ESCAPE:
+				brotato.tut_ui.settings_open = false
+				brotato.tut_ui.theme_picker_open = false
+				brotato.tut_ui.tutorial_open = false
+				queue_redraw()
+			return
+		if dungeon.handle_key(self, brotato, k):
+			buttons.clear()
+			focus = -1
+			queue_redraw()
+		return
 	if _has_wave_overlay():
 		if k == KEY_ESCAPE:
 			brotato.tut_ui.settings_open = false
@@ -370,14 +570,18 @@ func _input(event: InputEvent) -> void:
 			brotato.tut_ui.tutorial_open = false
 			queue_redraw()
 		return
-	# Title menu shortcuts (pure Brotato mode only)
+	# Title menu shortcuts (pure Brotato mode + 青茅大厅)
 	match k:
+		KEY_E:
+			_act("bt_hub")
 		KEY_ENTER, KEY_SPACE, KEY_1:
 			_act("bt_open")
 		KEY_2:
 			_load()
 		KEY_H:
 			_act("bt_gallery")
+		KEY_G:
+			_act("open_meta")
 		KEY_LEFT:
 			_act("seed:-1")
 		KEY_RIGHT:
@@ -386,18 +590,32 @@ func _input(event: InputEvent) -> void:
 			_act("random")
 
 func _battle_active() -> bool:
+	if hub.active:
+		return not paused and not help_open and hub.is_live_movement(brotato)
+	if dungeon.active:
+		return not paused and not help_open and dungeon.is_live(brotato)
 	return brotato.phase == BrotatoUI.Phase.WAVE and brotato.sim != null and not paused \
-		and not help_open and not brotato.heroes.opened and not _has_wave_overlay()
+		and not help_open and not brotato.heroes.opened and not (brotato.meta_ui != null and brotato.meta_ui.opened) and not _has_wave_overlay()
 
 
 func _physics_process(_delta: float) -> void:
+	brotato.touch_ui_active = touch_controls.is_active()
 	if _battle_active():
-		brotato.step_wave(self)
-		# The last tick may have opened a shop, level-up or game-over panel.
-		if brotato.phase != BrotatoUI.Phase.WAVE:
-			queue_redraw()
+		if hub.active:
+			hub.step(self, brotato)
+		elif dungeon.active:
+			dungeon.step(self, brotato)
+		else:
+			brotato.step_wave(self)
+			# The last tick may have opened a shop, level-up or game-over panel.
+			if brotato.phase != BrotatoUI.Phase.WAVE:
+				touch_controls.reset()
+				queue_redraw()
 	else:
 		brotato.clear_input()
+		hub.clear_input()
+		dungeon.clear_input()
+		touch_controls.reset()
 		brotato.motion.hold()
 
 
@@ -423,7 +641,8 @@ func _advance_wave_outro(delta: float) -> bool:
 	if outro == null:
 		return false
 	queue_redraw()
-	if not transition.enabled or brotato.heroes.opened or _has_wave_overlay() \
+	if not transition.enabled or hub.active or dungeon.active or brotato.heroes.opened \
+			or (brotato.meta_ui != null and brotato.meta_ui.opened) or _has_wave_overlay() \
 			or brotato.phase_tag() not in ["levelup", "shop", "victory"]:
 		brotato.wave_outro = null
 		return false
@@ -444,7 +663,12 @@ func _process(delta: float) -> void:
 	if not is_physics_processing():
 		return
 	if _battle_active():
-		brotato.motion.sample(brotato.sim, Engine.get_physics_interpolation_fraction())
+		if hub.active:
+			hub.motion.sample(hub.hub_sim.sim, Engine.get_physics_interpolation_fraction())
+		elif dungeon.active:
+			dungeon.motion.sample(dungeon.dsim.sim, Engine.get_physics_interpolation_fraction())
+		else:
+			brotato.motion.sample(brotato.sim, Engine.get_physics_interpolation_fraction())
 		queue_redraw()
 	elif brotato.wave_outro == null and not help_open and not paused:
 		var hero_changed: bool = brotato.heroes.advance(delta)
@@ -459,14 +683,26 @@ func _process(delta: float) -> void:
 func _screen_tag() -> String:
 	if brotato.wave_outro != null:
 		return "wave"
-	var phase_tag := brotato.phase_tag()
+	var base := ""
+	if hub.active and not brotato.is_active():
+		base = "hub"
+	elif dungeon.active and not brotato.is_active():
+		base = "dungeon_" + dungeon.phase if dungeon.phase in ["victory", "defeat"] else "dungeon"
+	else:
+		base = brotato.phase_tag()
 	if brotato.heroes.opened:
-		return phase_tag + "|gallery"
-	return phase_tag
+		return base + "|gallery"
+	if brotato.meta_ui != null and brotato.meta_ui.opened:
+		return base + "|meta"
+	return base
 
 
 func _visual_screen_tag(screen_tag: String) -> String:
-	return "gallery" if screen_tag.ends_with("|gallery") else screen_tag
+	if screen_tag.ends_with("|gallery"):
+		return "gallery"
+	if screen_tag.ends_with("|meta"):
+		return "meta"
+	return screen_tag
 
 
 func _watch_phase(after_wave := false) -> void:
@@ -540,6 +776,23 @@ func _transition_info(from_tag: String, to_tag: String) -> Dictionary:
 		"gallery":
 			info_data["title"] = "蛊师列传"
 			info_data["subtitle"] = "三师六貌 · 点选定形"
+		"meta":
+			info_data["title"] = "宿命传承"
+			info_data["subtitle"] = "蛊界志 · 成就与收录"
+		"hub":
+			info_data["title"] = "青茅大厅"
+			info_data["subtitle"] = "演武试炼 · 备战秘境"
+		"dungeon":
+			info_data["title"] = "秘境地牢"
+			info_data["subtitle"] = "步步为营 · 破阵求生"
+		"dungeon_victory":
+			info_data["title"] = "秘境通关"
+			info_data["subtitle"] = "凯旋归来 · 满载而归"
+			info_data["badge"] = "胜"
+		"dungeon_defeat":
+			info_data["title"] = "折戟秘境"
+			info_data["subtitle"] = "整顿行囊 · 再入秘境"
+			info_data["badge"] = "败"
 		"none":
 			info_data["title"] = "蛊界"
 			info_data["subtitle"] = "蛊真人 · 土豆兄弟 纯 MOD 独立版"
@@ -551,31 +804,69 @@ func _has_wave_overlay() -> bool:
 
 
 func _draw() -> void:
-	var wave_visible := _screen_tag() == "wave" and brotato.sim != null
-	var in_wave := wave_visible and not paused and not _has_wave_overlay()
+	brotato.touch_ui_active = touch_controls.is_active()
+	var hub_visible := hub.active and not brotato.heroes.opened and not (brotato.meta_ui != null and brotato.meta_ui.opened) and hub.hub_sim.sim != null
+	var dungeon_visible := dungeon.active and dungeon.phase == "play" and not brotato.heroes.opened and not (brotato.meta_ui != null and brotato.meta_ui.opened) and dungeon.dsim.sim != null
+	var wave_visible := (not hub.active) and (not dungeon.active) and _screen_tag() == "wave" and brotato.sim != null
 	if _ground_layer != null:
-		if wave_visible and brotato.depth_25d:
+		if hub_visible and brotato.depth_25d:
+			var next_h_ground := hub.prepare_25d_layers(art, vp_size(),
+				_ground_layer, _telegraph_layer, _shadow_layer, _actors_layer, true)
+			var h_changed: bool = (next_h_ground.get("tex") != _ground_draw_info.get("tex")
+				or next_h_ground.get("vp") != _ground_draw_info.get("vp"))
+			_ground_draw_info = next_h_ground
+			if h_changed:
+				_ground_layer.queue_redraw()
+			_telegraph_layer.queue_redraw()
+			_shadow_layer.queue_redraw()
+			_actors_layer.queue_redraw()
+			_paused_layer_drawn = false
+		elif dungeon_visible and brotato.depth_25d:
+			var next_d_ground := dungeon.prepare_25d_layers(brotato, art, vp_size(),
+				_ground_layer, _telegraph_layer, _shadow_layer, _actors_layer)
+			var d_changed: bool = (next_d_ground.get("tex") != _ground_draw_info.get("tex")
+				or next_d_ground.get("vp") != _ground_draw_info.get("vp"))
+			_ground_draw_info = next_d_ground
+			if d_changed:
+				_ground_layer.queue_redraw()
+			_telegraph_layer.queue_redraw()
+			_shadow_layer.queue_redraw()
+			_actors_layer.queue_redraw()
+			_paused_layer_drawn = false
+		elif wave_visible and brotato.depth_25d:
 			var next_ground := brotato.prepare_25d_layers(art, vp_size(),
 				_ground_layer, _telegraph_layer, _shadow_layer, _actors_layer)
 			var ground_changed: bool = (next_ground.get("tex") != _ground_draw_info.get("tex")
 				or next_ground.get("vp") != _ground_draw_info.get("vp"))
 			_ground_draw_info = next_ground
 			# Camera movement changes uniforms on the same full-screen quad.
+			var skip_static := paused and _paused_layer_drawn and not ground_changed and _ground_layer.visible
 			if ground_changed:
 				_ground_layer.queue_redraw()
-			_telegraph_layer.queue_redraw()
-			_shadow_layer.queue_redraw()
-			_actors_layer.queue_redraw()
+			if not skip_static:
+				_telegraph_layer.queue_redraw()
+				_shadow_layer.queue_redraw()
+				_actors_layer.queue_redraw()
+			_paused_layer_drawn = paused
 		else:
+			_paused_layer_drawn = false
 			_ground_draw_info = {}
 			_ground_layer.visible = false
 			_telegraph_layer.visible = false
 			_shadow_layer.visible = false
 			_actors_layer.visible = false
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if in_wave else CanvasItem.TEXTURE_FILTER_LINEAR
-	if not wave_visible:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	if not hub_visible and not dungeon_visible and not wave_visible:
 		background()
-	if brotato.is_active():
+	if hub.active and not brotato.is_active():
+		hub.render_ui(self, brotato)
+		if _has_wave_overlay():
+			brotato.render_overlay(self)
+	elif dungeon.active and not brotato.is_active():
+		dungeon.render_ui(self, brotato)
+		if _has_wave_overlay():
+			brotato.render_overlay(self)
+	elif brotato.is_active():
 		brotato.render(self)
 		if _destination_hidden():
 			buttons.clear()

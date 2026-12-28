@@ -47,6 +47,11 @@ static func snapshot(run) -> Dictionary:
 		"auto_cast_km": run.auto_cast_km,
 		"kills_total": run.kills_total,
 		"wave_kills": run.wave_kills,
+		"meta_wild_gu_refined": run.meta_wild_gu_refined,
+		"meta_orbit_refined": run.meta_orbit_refined,
+		"meta_orbit_extreme": run.meta_orbit_extreme,
+		"meta_rough_opened": run.meta_rough_opened,
+		"meta_bosses_slain": run.meta_bosses_slain,
 		"wave_damage_paths": run.wave_damage_paths.duplicate(true),
 		"wave_summary": run.wave_summary.duplicate(true),
 		"ref_marks_wave": run.ref_marks_wave,
@@ -249,6 +254,11 @@ static func restore(run, raw: Variant, in_wave := false) -> bool:
 	run.auto_cast_km = bool(d.get("auto_cast_km", true))
 	run.kills_total = int(d.get("kills_total", 0))
 	run.wave_kills = int(d.get("wave_kills", 0))
+	run.meta_wild_gu_refined = int(d.get("meta_wild_gu_refined", 0))
+	run.meta_orbit_refined = int(d.get("meta_orbit_refined", 0))
+	run.meta_orbit_extreme = int(d.get("meta_orbit_extreme", 0))
+	run.meta_rough_opened = int(d.get("meta_rough_opened", 0))
+	run.meta_bosses_slain = int(d.get("meta_bosses_slain", 0))
 	run.wave_damage_paths = d.get("wave_damage_paths", {}).duplicate(true)
 	run.wave_summary = d.get("wave_summary", {}).duplicate(true)
 	run.ref_marks_wave = int(d.get("ref_marks_wave", 0))

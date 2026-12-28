@@ -307,11 +307,19 @@ def extract_weapons(w_path_map: dict[str, str], e_weights: dict[str, float], onl
         "weapon_ri_myriad_self": "力道终极虚影武器：约每0.25秒召出一道力道虚影，最多同场12道，造成50%武器威能的力道突袭。",
         "weapon_ri_moon_radiance": "合炼二转月道武器（月光蛊+2×小光蛊）：高穿透银白月刃，月道流派核心。",
     }
+    # These attacks have local rules the imported weapon records do not know.
+    combat_descriptions = {
+        "weapon_ri_moon_blade": "月刃直线穿敌，小光蛊增伤两成，同类不叠加。右键连发两刃，蛊意六成时连发三刃。月道心得达 100 时普攻齐发四刃。",
+        "weapon_ri_white_boar_gu": "每波近身命中六次，贴身攻伐永久 +1。本局最多 +3，换蛊仍保留。每两击显出兽影，持全力以赴蛊则每击必现。",
+        "weapon_ri_ice_blade": "贴身旋扫并减速敌群，右键扩大冰刃范围。集齐狂风蛊、旋踵蛊可领悟冰刃风暴。",
+    }
 
     result = []
     for fam_id in sorted(families.keys()):
         fam = families[fam_id]
-        if fam_id in extra_w_desc and "（" in fam["description"] and "：" not in fam["description"]:
+        if fam_id in combat_descriptions:
+            fam["description"] = combat_descriptions[fam_id]
+        elif fam_id in extra_w_desc and "（" in fam["description"] and "：" not in fam["description"]:
             fam["description"] = extra_w_desc[fam_id]
         elif fam_id in extra_w_desc and len(fam["description"]) < 24:
             fam["description"] = extra_w_desc[fam_id]
@@ -672,6 +680,8 @@ def extract_killer_moves(only: set[str] | None = None) -> list[dict]:
         description = r.get("description", "")
         if move_id == "ri_sword_three_talents_mortal_v1":
             description = "同人模组杀招。锁定方向，两侧切斩后交叉重斩。每段对每个敌人至多命中一次。"
+        elif move_id == "ri_ice_blade_storm_mortal_v1":
+            description = "冰刃蛊、狂风蛊、旋踵蛊依次催动。风暴随身旋转，基础持续 3.2 秒，每 0.25 秒伤敌并减速，半径由 208 增至 368，威力由 80% 渐增至 130%。冰道痕达到 25、50、75 时依次提升伤害、范围、持续时间与减速效果。"
         out.append({
             "id": move_id,
             "name": r["killer_move_name"],
@@ -1117,7 +1127,6 @@ def main(gu_only: bool = False):
     arenas = extract_arenas()
     recipes = extract_recipes()
     themes = extract_themes()
-    tutorial = extract_tutorial()
     copy_assets()
 
     (OUT_CONTENT / "characters.json").write_text(json.dumps(chars, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -1128,7 +1137,10 @@ def main(gu_only: bool = False):
     (OUT_CONTENT / "recipes.json").write_text(json.dumps(flat_recipes, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     (OUT_CONTENT / "recipes_full.json").write_text(json.dumps(recipes, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     (OUT_CONTENT / "themes.json").write_text(json.dumps(themes, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    (OUT_CONTENT / "tutorial.json").write_text(json.dumps(tutorial, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    # The local handbook describes the game's own controls and combat rules.
+    handbook = OUT_CONTENT / "tutorial.json"
+    if not handbook.exists():
+        handbook.write_text(json.dumps(extract_tutorial(), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     print(
         f"Migrated: {len(chars)} chars, {len(weapons)} weapon families, {len(items)} items, "

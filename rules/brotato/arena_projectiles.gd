@@ -214,6 +214,10 @@ static func tick_zone_hazards(sim, dt: float) -> void:
 			z["tick"] = 0.0
 			var zpos: Vector2 = z["pos"]
 			var zrad: float = float(z["radius"])
+			if bool(z.get("enemy_hazard", false)):
+				if not bool(sim.player_dead) and float(sim.invuln_timer) <= 0.0 and (sim.player_pos as Vector2).distance_to(zpos) <= zrad:
+					sim._hurt_player(maxi(1, int(z["dmg"])), zpos)
+				continue
 			for e in sim.enemies.duplicate():
 				if zpos.distance_to(e["pos"]) <= zrad:
 					if str(z["kind"]) == "cloud_slow":

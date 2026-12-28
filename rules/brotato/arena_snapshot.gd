@@ -59,9 +59,32 @@ static func restore(run, raw: Variant) -> Arena:
 			sim.set(key, value.duplicate(true) if value is Dictionary or value is Array else value)
 	if sim.event_state.get("arena_id") != run.arena_id or not sim.player_pos.is_finite():
 		return null
+	if not Arena.WILD_GU.valid_snapshot(sim):
+		return null
+	if sim.is_channeling_km():
+		var ch := sim.km_channel
+		if not ch.get("km") is Dictionary or not ch.get("elapsed") is float or not ch.get("duration") is float \
+				or not is_finite(ch.elapsed) or not is_finite(ch.duration) or ch.duration <= 0.0:
+			return null
+		var slot: int = run.killer_moves.find_custom(func(km): return km.id == ch.km.get("id"))
+		if slot < 0:
+			return null
+		ch.km = run.killer_moves[slot]
+		if not ch.has("cost"):
+			ch.cost = Arena.WEAPON_KM.killer_move_cost(run.cult, ch.km)
+		if not ch.cost is float or not is_finite(ch.cost) or ch.cost <= 0.0:
+			return null
 	for enemy in sim.enemies:
 		if not enemy is Dictionary or not enemy.has_all(["uid", "pos", "hp", "max_hp", "radius", "kind", "speed"]):
 			return null
+		if not enemy.has("phase"):
+			enemy["phase"] = 2 if bool(enemy.get("boss_enraged", false)) else 1
+		if not enemy.has("phase_transition_t"):
+			enemy["phase_transition_t"] = 0.0
+		if not enemy.has("phase2_cd"):
+			enemy["phase2_cd"] = 0.0
+		if bool(enemy.get("is_boss", false)) and str(enemy.get("boss_arena_id", "")) == "":
+			enemy["boss_arena_id"] = str(run.arena_id)
 		enemy.erase("_gait")
 	if not _unpack_jobs(sim):
 		return null
