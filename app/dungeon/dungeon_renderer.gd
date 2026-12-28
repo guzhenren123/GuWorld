@@ -196,6 +196,16 @@ static func draw_overlay(ctrl, brotato, ui: CanvasItem, paint, vp: Vector2) -> v
 class _DungeonGameAdapter:
 	var sim
 	var run
+	var wave_outro = null
+	var battle_objects:
+		get:
+			return sim
+	var battle_enemy_count: int:
+		get:
+			return sim.enemies.size() if sim != null else 0
+	var battle_pressure: float:
+		get:
+			return float(run.cult.get("yali", 0.0)) if run != null else 0.0
 	var th
 	var heroes
 	var battle_art
