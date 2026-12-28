@@ -281,6 +281,7 @@ func handle_action(desk, brotato, action: String) -> bool:
 		exit()
 		if desk != null and "dungeon" in desk and desk.dungeon != null:
 			desk.dungeon.start(brotato, setup_dungeon_arena, desk.combat_audio)
+			desk.dungeon._autosave(desk)
 		return true
 	return false
 

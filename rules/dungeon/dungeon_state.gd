@@ -117,6 +117,8 @@ var arena_id := "qingmao"
 var room_type := "gu_room"
 # Distinguish actual rooms/battles from the 20-wave difficulty mapping.
 var expedition_id := ""
+var start_arena_id := "qingmao"
+var start_weapon_id := ""
 var battle_serial := 0
 var rooms_cleared := 0
 var room_cleared := false
@@ -130,6 +132,7 @@ func init_expedition(start_arena_id: String, _rng: RandomNumberGenerator) -> voi
 	var first_arenas: Array = CHAPTERS[0]["arenas"]
 	arena_id = start_arena_id if first_arenas.has(start_arena_id) else str(first_arenas[0])
 	room_type = "gu_room"
+	self.start_arena_id = arena_id
 	expedition_id = Crypto.new().generate_random_bytes(16).hex_encode()
 	battle_serial = 0
 	rooms_cleared = 0
@@ -332,6 +335,7 @@ func advance_by_portal(portal: Dictionary) -> void:
 func snapshot() -> Dictionary:
 	return {
 		"expedition_id": expedition_id, "chapter": chapter, "room": room,
+		"start_arena_id": start_arena_id, "start_weapon_id": start_weapon_id,
 		"arena_id": arena_id, "room_type": room_type, "battle_serial": battle_serial,
 		"rooms_cleared": rooms_cleared, "room_cleared": room_cleared, "victory": victory,
 		"next_portals": next_portals.duplicate(true),
@@ -345,10 +349,12 @@ func restore(raw: Variant, defs) -> bool:
 	for key in ["chapter", "room", "battle_serial", "rooms_cleared"]:
 		if not raw.get(key) is int:
 			return false
-	for key in ["expedition_id", "arena_id", "room_type"]:
+	for key in ["expedition_id", "arena_id", "room_type", "start_arena_id", "start_weapon_id"]:
 		if not raw.get(key) is String:
 			return false
 	if not raw.get("room_cleared") is bool or not raw.get("victory") is bool or not raw.get("next_portals") is Array:
+		return false
+	if raw.start_arena_id not in CHAPTERS[0]["arenas"] or not defs.weapons_by_id.has(raw.start_weapon_id):
 		return false
 	if raw.expedition_id.length() != 32 or not raw.expedition_id.is_valid_hex_number(false):
 		return false
@@ -406,6 +412,8 @@ func restore(raw: Variant, defs) -> bool:
 				return false
 			destinations[door.room_type] = true
 	expedition_id = raw.expedition_id
+	start_arena_id = raw.start_arena_id
+	start_weapon_id = raw.start_weapon_id
 	chapter = raw.chapter
 	room = raw.room
 	arena_id = raw.arena_id

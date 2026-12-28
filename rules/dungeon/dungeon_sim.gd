@@ -42,6 +42,7 @@ func start_expedition(defs, char_id: String, weapon_id: String, start_arena_id: 
 	state.init_expedition(start_arena_id, rng_init)
 	run = RUN_STATE.new(defs, char_id, weapon_id, state.arena_id, seed_val, difficulty_id)
 	run.awakening_pending = false
+	state.start_weapon_id = str(run.weapons[0]["id"])
 	campaign_won = false
 	player_dead = false
 	sim = null
@@ -80,6 +81,8 @@ func enter_current_room(combat_audio = null) -> void:
 		sim._cicada_checkpoint.clear()
 		sim._cicada_rng_state = 0
 		sim._cicada_rewind_pending = false
+		if previous_hp >= 0.0:
+			sim.hp = minf(sim.hp, previous_hp)
 	sim.external_spawner = true
 	sim.km_channel_enabled = true
 	sim.player_pos = Vector2(ARENA_SIM.HALF.x, ARENA_SIM.ARENA_SIZE.y * 0.72)
@@ -152,6 +155,7 @@ func step(dt: float, move_vec: Vector2, aim_on: bool, world_aim: Vector2,
 		if _rewind_room():
 			return
 		player_dead = true
+		_room_opener.clear()
 		return
 
 	_tick_spawner(sdt)
@@ -229,6 +233,8 @@ func _settle_room(safe: bool, banner_msg: String) -> void:
 	sim.enemy_shots.clear()
 	sim.enemy_shockwaves.clear()
 	sim.projectiles.clear()
+	# No wild-host/event reward can still be collected after settlement.
+	sim.event_state = {"arena_id": run.arena_id}
 	state.room_cleared = true
 	state.rooms_cleared += 1
 	_room_opener.clear()
@@ -244,7 +250,7 @@ func _settle_room(safe: bool, banner_msg: String) -> void:
 	_update_portal_proximity_and_collision()
 
 
-func _update_portal_proximity_and_collision() -> void:
+func _update_portal_proximity_and_collision(push_player := true) -> void:
 	near_portal_idx = -1
 	if state.next_portals.is_empty() or sim == null:
 		return
@@ -257,10 +263,11 @@ func _update_portal_proximity_and_collision() -> void:
 		if d2 < min_d * min_d:
 			var push := diff.normalized() if d2 > 0.01 else Vector2.DOWN
 			p = pp + push * min_d
-	sim.player_pos = Vector2(
-		clampf(p.x, 28.0, sim.arena_rect.size.x - 28.0),
-		clampf(p.y, 28.0, sim.arena_rect.size.y - 28.0)
-	)
+	if push_player:
+		sim.player_pos = Vector2(
+			clampf(p.x, 28.0, sim.arena_rect.size.x - 28.0),
+			clampf(p.y, 28.0, sim.arena_rect.size.y - 28.0)
+		)
 	# 严格规则 A：仅记录最近门索引，绝不自动传送！
 	var best_d := 1e18
 	for i in range(state.next_portals.size()):
@@ -287,14 +294,14 @@ func interact_near_portal(combat_audio = null) -> bool:
 
 
 func _can_rewind() -> bool:
-	return not state.room_cleared and not state.is_safe_room() and not campaign_won \
+	return not player_dead and not state.room_cleared and not state.is_safe_room() and not campaign_won \
 		and (run.char_def.get("mechanisms", []) as Array).has("cicada") \
 		and run.cicada_uses < 2 and _rewound_battle_serial != state.battle_serial
 
 
 func _capture_frame() -> Dictionary:
 	return {
-		"room_index": state.room_index(), "battle_serial": state.battle_serial,
+		"expedition_id": state.expedition_id, "room_index": state.room_index(), "battle_serial": state.battle_serial,
 		"run": run.snapshot(), "arena": ARENA_SNAPSHOT.capture(sim),
 		"spawner": {
 			"spawn_left": spawn_left, "elites_left": elites_left, "boss_pending": boss_pending,
@@ -305,14 +312,18 @@ func _capture_frame() -> Dictionary:
 
 # Construct a candidate run + arena, validate before replacing any active scene.
 func _restore_frame(defs, frame: Variant, opener := false) -> Dictionary:
-	if not frame is Dictionary or frame.get("room_index") != state.room_index() or frame.get("battle_serial") != state.battle_serial:
+	if not frame is Dictionary or not frame.get("expedition_id") is String or not frame.get("room_index") is int or not frame.get("battle_serial") is int:
+		return {}
+	if frame.expedition_id != state.expedition_id or frame.room_index != state.room_index() or frame.battle_serial != state.battle_serial:
 		return {}
 	var raw: Variant = frame.get("run")
 	var battle: Variant = frame.get("arena")
 	var spawner: Variant = frame.get("spawner")
 	if not raw is Dictionary or not battle is Dictionary or not spawner is Dictionary:
 		return {}
-	if raw.get("v") != 2 or raw.get("arena_id") != state.arena_id or raw.get("wave") != state.effective_wave_index():
+	if not raw.get("v") is int or not raw.get("arena_id") is String or not raw.get("wave") is int:
+		return {}
+	if raw.v != 2 or raw.arena_id != state.arena_id or raw.wave != state.effective_wave_index():
 		return {}
 	if not raw.get("rng_seed") is int or not raw.get("rng_state") is int or not raw.get("cicada_uses") is int or raw.cicada_uses < 0 or raw.cicada_uses > 2:
 		return {}
@@ -333,16 +344,32 @@ func _restore_frame(defs, frame: Variant, opener := false) -> Dictionary:
 			or spawner.elites_left > mini(spawner.spawn_left, int(quota.elites)) or spawner.max_alive != quota.max_alive \
 			or not is_equal_approx(spawner.spawn_interval, float(quota.spawn_interval)) or (spawner.boss_pending and not quota.has_boss):
 		return {}
-	if not battle.get("_cicada_checkpoint") is Dictionary or not battle._cicada_checkpoint.is_empty() or battle.get("_cicada_rewind_pending") != false:
+	if not battle.get("v") is int or not battle.get("wave") is int or not battle.get("visual_rng_state") is int or not battle.get("elapsed") is float:
+		return {}
+	if not battle.get("_cicada_checkpoint") is Dictionary or not battle._cicada_checkpoint.is_empty() or not battle.get("_cicada_rewind_pending") is bool or battle._cicada_rewind_pending:
 		return {}
 	if not battle.get("enemies") is Array or not battle.get("player_dead") is bool or not battle.get("hp") is float or not is_finite(battle.hp):
+		return {}
+	var boss_count := 0
+	var uids := {}
+	for enemy in battle.enemies:
+		if not enemy is Dictionary or not enemy.get("uid") is int or not enemy.get("pos") is Vector2 or not enemy.pos.is_finite() or uids.has(enemy.uid):
+			return {}
+		uids[enemy.uid] = true
+		if bool(enemy.get("is_boss", false)):
+			boss_count += 1
+	if boss_count > 1 or (boss_count > 0 and (spawner.boss_pending or not quota.has_boss)):
 		return {}
 	if state.room_cleared and (spawner.spawn_left != 0 or spawner.elites_left != 0 or spawner.boss_pending or not battle.enemies.is_empty() or battle.player_dead):
 		return {}
 	if opener and (state.room_cleared or battle.player_dead or battle.hp <= 0.0 or battle.get("elapsed") != 0.0 or spawner.spawn_acc != 0.0):
 		return {}
+	if opener:
+		var initial_count := mini(int(quota.total), 4)
+		if spawner.spawn_left != quota.total - initial_count or spawner.elites_left != maxi(0, quota.elites - initial_count) or spawner.boss_pending or boss_count != (1 if quota.has_boss else 0) or battle.enemies.size() != initial_count + boss_count:
+			return {}
 	var candidate_run = RUN_STATE.new(defs, raw.char_id, "", state.arena_id, raw.rng_seed, raw.difficulty_id)
-	if not candidate_run.restore(raw, true):
+	if not _compatible_record(candidate_run.snapshot(), raw, true) or not candidate_run.restore(raw, true):
 		return {}
 	# No extra random choices are rolled on restore.
 	candidate_run.rng.state = raw.rng_state
@@ -410,7 +437,9 @@ static func load_saved(defs, path: String):
 
 
 static func from_snapshot(defs, raw: Variant):
-	if not raw is Dictionary or raw.get("mode") != "dungeon" or raw.get("v") != 1:
+	if not raw is Dictionary or not raw.get("mode") is String or not raw.get("v") is int:
+		return null
+	if raw.mode != "dungeon" or raw.v != 1:
 		return null
 	if not raw.get("opener") is Dictionary or not raw.get("rewound_battle_serial") is int or not raw.get("player_dead") is bool:
 		return null
@@ -441,5 +470,21 @@ static func from_snapshot(defs, raw: Variant):
 	candidate.room_banner = raw.room_banner
 	candidate.room_banner_timer = raw.room_banner_timer
 	if candidate.state.room_cleared:
-		candidate._update_portal_proximity_and_collision()
+		candidate._update_portal_proximity_and_collision(false)
 	return candidate
+
+
+static func _compatible_record(template: Variant, value: Variant, require_keys := false) -> bool:
+	if template is int or template is float:
+		return (value is int or value is float) and is_finite(float(value))
+	if typeof(template) != typeof(value):
+		return false
+	if template is Dictionary:
+		for key in template:
+			if not value.has(key):
+				if require_keys:
+					return false
+				continue
+			if not _compatible_record(template[key], value[key]):
+				return false
+	return true

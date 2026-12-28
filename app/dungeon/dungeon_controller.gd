@@ -11,7 +11,11 @@ const BATTLE_ART = preload("res://app/battle_art.gd")
 const DISPLAY_SETTINGS = preload("res://app/display_settings.gd")
 
 var active := false
-var paused := false
+var paused := false:
+	set(value):
+		paused = value
+		if value:
+			clear_input()
 var phase := "play" # "play" | "victory" | "defeat"
 var dsim := DUNGEON_SIM.new()
 var depth_cam := DEPTH_CAMERA.new()
@@ -63,14 +67,56 @@ func start(brotato, start_arena_id: String, combat_audio) -> void:
 	var sws: Array = brotato._starting_weapons_for(ch)
 	var wid := str(sws[clampi(int(brotato.setup_weapon), 0, maxi(0, sws.size() - 1))]) if not sws.is_empty() else "weapon_ri_moon_blade"
 	dsim.start_expedition(brotato.defs, str(ch["id"]), wid, start_arena_id, str(brotato.setup_difficulty), int(brotato.setup_seed), combat_audio)
-	motion = BATTLE_MOTION.new()
-	battle_art.motion = motion
-	motion.sync_if_needed(dsim.sim)
-	_frame_cache_ready = false
+	_reset_motion()
 	active = true
 	paused = false
 	phase = "play"
 	clear_input()
+
+
+func _reset_motion() -> void:
+	motion = BATTLE_MOTION.new()
+	battle_art.motion = motion
+	motion.sync_if_needed(dsim.sim)
+	_frame_cache_ready = false
+
+
+func save_run(path: String) -> bool:
+	return active and dsim.save(path)
+
+
+func load_run(brotato, path: String, combat_audio) -> bool:
+	if not brotato.ensure_loaded():
+		return false
+	# A failed load must not change the running expedition or presentation.
+	var candidate = DUNGEON_SIM.load_saved(brotato.defs, path)
+	if candidate == null:
+		return false
+	dsim = candidate
+	last_start_arena = dsim.state.start_arena_id
+	brotato.setup_char = maxi(0, brotato.defs.characters.find(dsim.run.char_def))
+	var starters: Array = brotato._starting_weapons_for(dsim.run.char_def)
+	brotato.setup_weapon = maxi(0, starters.find(dsim.state.start_weapon_id))
+	brotato.setup_seed = dsim.run.rng.seed
+	brotato.setup_difficulty = dsim.run.difficulty_id
+	active = true
+	phase = "victory" if dsim.campaign_won else ("defeat" if dsim.player_dead else "play")
+	paused = phase == "play"
+	brotato.guigu_mode = dsim.sim.combat_mode == "guigu"
+	show_fx = bool(brotato.show_fx)
+	detail = int(brotato.detail)
+	dsim.sim.visual_fx_enabled = show_fx
+	clear_input()
+	hits.clear()
+	_reset_motion()
+	if combat_audio != null:
+		combat_audio.bind_arena(dsim.sim)
+	return true
+
+
+func _autosave(desk) -> void:
+	if desk != null and "dungeon_save_path" in desk and not save_run(str(desk.dungeon_save_path)):
+		desk.notice("地牢自动保存失败，原存档未变")
 
 
 func exit() -> void:
@@ -147,14 +193,25 @@ func step(desk, brotato) -> void:
 
 	dsim.sim.combat_mode = "guigu" if bool(brotato.guigu_mode) else "auto"
 	dsim.sim.guigu_fire_held = lmb
+	var previous_sim = dsim.sim
+	var was_cleared: bool = dsim.state.room_cleared
 	motion.before_step(dsim.sim, detail > 0)
 	dsim.step(dt, mv, aim_on, world_aim, dash_held, right_world)
-	motion.after_step(dsim.sim, dt)
+	if previous_sim != dsim.sim:
+		# Rewind restored a different instance: never keep motion/audio bound
+		# to the dead arena.
+		_reset_motion()
+		desk.combat_audio.bind_arena(dsim.sim)
+		clear_input()
+	else:
+		motion.after_step(dsim.sim, dt)
 
 	if dsim.campaign_won:
 		phase = "victory"
 	elif dsim.player_dead:
 		phase = "defeat"
+	if previous_sim != dsim.sim or (not was_cleared and dsim.state.room_cleared) or phase != "play":
+		_autosave(desk)
 
 
 func handle_key(desk, brotato, keycode: int) -> bool:
@@ -180,12 +237,10 @@ func handle_key(desk, brotato, keycode: int) -> bool:
 func handle_action(desk, brotato, action: String) -> bool:
 	match action:
 		"dg_enter_portal":
-			if dsim.interact_near_portal(desk.combat_audio if desk != null else null):
-				motion = BATTLE_MOTION.new()
-				battle_art.motion = motion
-				motion.sync_if_needed(dsim.sim)
-				_frame_cache_ready = false
+			if not paused and phase == "play" and dsim.interact_near_portal(desk.combat_audio if desk != null else null):
+				_reset_motion()
 				clear_input()
+				_autosave(desk)
 			return true
 		"dg_pause":
 			paused = true
@@ -197,7 +252,7 @@ func handle_action(desk, brotato, action: String) -> bool:
 			pending_dash = true
 			return true
 		"dg_right_skill":
-			if dsim.sim != null:
+			if not paused and phase == "play" and not dsim.state.room_cleared and dsim.sim != null:
 				dsim.sim.trigger_right_skill(dsim.sim.player_pos + dsim.sim.facing_dir * 260.0)
 			return true
 		"dg_toggle_aim":
@@ -207,12 +262,15 @@ func handle_action(desk, brotato, action: String) -> bool:
 			return true
 		"dg_retry":
 			start(brotato, last_start_arena, desk.combat_audio if desk != null else null)
+			_autosave(desk)
 			return true
 		"dg_to_title":
+			_autosave(desk)
 			exit()
 			brotato.phase = brotato.Phase.NONE
 			return true
 		"dg_to_hub":
+			_autosave(desk)
 			exit()
 			if desk != null:
 				desk._act("bt_hub")

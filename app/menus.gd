@@ -66,6 +66,8 @@ static func _mcs_title(ui) -> void:
 	th.tab_btn(ui, hits_tmp, "bt_open", start_r, "快速备战 [Enter]", false, true, 13)
 	th.tab_btn(ui, hits_tmp, "load", load_r, "续修旧卷 [F9]" if has_save else "暂无旧卷", false, has_save, 13)
 
+	th.tab_btn(ui, hits_tmp, "load_dungeon", Rect2(ox + 266, oy + 322, 332, 28), "续南疆问道 [Ctrl+F9]", false, FileAccess.file_exists(ui.dungeon_save_path), 13)
+
 	# Seed + Settings floating gently without boxed background
 	var sy := oy + 354.0
 	th.txt(ui, "bold", Vector2(ox + 274, sy + 22), "起局天机种子", 13, ink_mute)
@@ -175,6 +177,8 @@ static func _painted_title(ui) -> void:
 
 	ui.brotato.heroes.title_cards(ui, ui.brotato.catalog.characters)
 
+	ui.button(ox + 350, oy + 532, 254, 32, "续南疆问道 [Ctrl+F9]", "load_dungeon", false, GOLD, 13)
+
 	# Seed controls
 	ui.txt(ox + 72, oy + 578, "起局种子", 16, MUTED)
 	ui.button(ox + 164, oy + 570, 40, 40, "−", "seed:-1")
@@ -212,6 +216,7 @@ static func title(ui) -> void:
 	ui.button(ox + 56, oy + 290, 260, 66, "E   青茅大厅（演武试招）", "bt_hub", true)
 	ui.button(ox + 332, oy + 290, 240, 66, "Enter   快速备战（20波）", "bt_open")
 	ui.button(ox + 588, oy + 290, 220, 66, "F9 / 2   继续上次进度", "load")
+	ui.button(ox + 824, oy + 290, 260, 66, "Ctrl+F9  继续南疆问道", "load_dungeon")
 	ui.txt(ox + 57, oy + 420, "起局种子", 16, MUTED)
 	ui.button(ox + 56, oy + 456, 48, 44, "−", "seed:-1")
 	ui.centered(ox + 104, oy + 464, 144, str(ui.seed_value), 20, INK, ui.numeric)

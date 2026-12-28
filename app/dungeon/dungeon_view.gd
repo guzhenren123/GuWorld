@@ -123,7 +123,7 @@ static func draw_pause(ctrl, ui: CanvasItem, brotato, vp: Vector2) -> void:
 	var hits: Array = ctrl.hits
 	hits.clear()
 	ui.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.015, 0.025, 0.032, 0.65), true)
-	var box := Rect2((vp - Vector2(360, 268)) * 0.5, Vector2(360, 268))
+	var box := Rect2((vp - Vector2(360, 318)) * 0.5, Vector2(360, 318))
 	th.panel(ui, box, "bg_card", "border_gold", 1.4)
 	th.txt(ui, "brush", box.position + Vector2(24, 40), "南疆问道 · 暂停", 25, th.c("ink_title"))
 	th.txt(ui, "ui", box.position + Vector2(24, 64),
@@ -134,7 +134,9 @@ static func draw_pause(ctrl, ui: CanvasItem, brotato, vp: Vector2) -> void:
 	th.seal_btn(ui, hits, "dg_resume", Rect2(x, y, 312, 42), "继续闯关 [Esc]", true, 14)
 	th.tab_btn(ui, hits, "dg_to_hub", Rect2(x, y + 54, 150, 38), "返回青茅大厅", false, true, 13)
 	th.tab_btn(ui, hits, "dg_to_title", Rect2(x + 162, y + 54, 150, 38), "返回标题", false, true, 13)
-	th.tab_btn(ui, hits, "open_settings", Rect2(x, y + 104, 312, 36), "显示与触控设置 [F10]", false, true, 12)
+	th.tab_btn(ui, hits, "save", Rect2(x, y + 104, 150, 38), "保存地牢 [F5]", false, true, 13)
+	th.tab_btn(ui, hits, "load_dungeon", Rect2(x + 162, y + 104, 150, 38), "读取地牢 [F9]", false, true, 13)
+	th.tab_btn(ui, hits, "open_settings", Rect2(x, y + 154, 312, 36), "显示与触控设置 [F10]", false, true, 12)
 
 
 static func draw_end(ctrl, ui: CanvasItem, brotato, vp: Vector2) -> void:

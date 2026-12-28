@@ -46,6 +46,7 @@ func _run() -> void:
 	desk.bgm_player.enabled = false
 	desk.combat_audio.enabled = false
 	desk.save_path = "user://dg-test-%d.tmp" % OS.get_process_id()
+	desk.dungeon_save_path = "user://dg-dungeon-test-%d.tmp" % OS.get_process_id()
 	desk.brotato.meta.save_path = "user://dg-meta-test-%d.tmp" % OS.get_process_id()
 	desk.brotato.meta.set_unlock_all(false)
 	await _frame()
@@ -168,6 +169,8 @@ func _run() -> void:
 	await _frame()
 	check(not desk.dungeon.active and desk.brotato.phase == desk.brotato.Phase.NONE, "dg_to_title returns to title")
 
+	if FileAccess.file_exists(desk.dungeon_save_path):
+		DirAccess.remove_absolute(desk.dungeon_save_path)
 	if FileAccess.file_exists(desk.save_path):
 		DirAccess.remove_absolute(desk.save_path)
 	if FileAccess.file_exists(desk.brotato.meta.save_path):

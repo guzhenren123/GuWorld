@@ -11,6 +11,7 @@ const HubController = preload("res://app/hub/hub_controller.gd")
 const DungeonController = preload("res://app/dungeon/dungeon_controller.gd")
 
 const SAVE_PATH := "user://brotato.v1"
+const DUNGEON_SAVE_PATH := "user://dungeon.v1"
 const GRAPHICS_PATH := "user://graphics.cfg"
 
 var brotato := BrotatoUI.new()
@@ -40,6 +41,7 @@ var fx: bool:
 		brotato.show_fx = value
 var mouse_blocked := false
 var save_path := SAVE_PATH
+var dungeon_save_path := DUNGEON_SAVE_PATH
 var transitions_enabled := true
 var _last_screen_tag := ""
 var _last_transition_epoch := 0
@@ -148,6 +150,14 @@ func _handle_back_request() -> void:
 
 
 func _handle_app_paused() -> void:
+	if dungeon.active:
+		if dungeon.phase == "play":
+			dungeon.paused = true
+			touch_controls.reset()
+			queue_redraw()
+		if not dungeon.save_run(dungeon_save_path):
+			notice("地牢后台保存失败，原存档未变")
+		return
 	if brotato.run != null:
 		if brotato.phase_tag() == "wave":
 			paused = true
@@ -281,7 +291,11 @@ func _save() -> void:
 		notice("当前页面无需保存")
 
 func _load() -> void:
+	if dungeon.active:
+		_load_dungeon()
+		return
 	if brotato.load_run(save_path):
+		hub.exit()
 		buttons.clear()
 		focus = -1
 		mouse_blocked = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
@@ -289,7 +303,32 @@ func _load() -> void:
 		help_open = false
 		notice("已读取第 %d 波进度" % brotato.run.wave)
 	else:
-		notice("未找到有效存档")
+		notice("未找到有效守擂存档")
+
+func _load_dungeon() -> void:
+	if not dungeon.load_run(brotato, dungeon_save_path, combat_audio):
+		notice("未找到有效地牢存档，当前局未变")
+		return
+	hub.exit()
+	brotato.phase = BrotatoUI.Phase.NONE
+	brotato.run = null
+	brotato.sim = null
+	brotato.heroes.opened = false
+	brotato.meta_ui.close()
+	brotato.tut_ui.settings_open = false
+	brotato.tut_ui.tutorial_open = false
+	brotato.tut_ui.theme_picker_open = false
+	brotato.clear_input()
+	dungeon.clear_input()
+	touch_controls.reset()
+	buttons.clear()
+	focus = -1
+	paused = false
+	help_open = false
+	mouse_blocked = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	_paused_layer_drawn = false
+	notice("已读取地牢第 %d 章第 %d 房" % [dungeon.dsim.state.chapter, dungeon.dsim.state.room])
+	queue_redraw()
 
 func _act(action: String) -> void:
 	var key := action.get_slice(":", 0)
@@ -303,6 +342,9 @@ func _act(action: String) -> void:
 	if not disp_msg.is_empty():
 		notice(disp_msg)
 		_save_graphics()
+		return
+	if action == "load_dungeon":
+		_load_dungeon()
 		return
 	if action == "bt_hub":
 		paused = false
@@ -322,7 +364,7 @@ func _act(action: String) -> void:
 	if action.begins_with("dg_") and dungeon.handle_action(self, brotato, action):
 		_paused_layer_drawn = false
 		return
-	if action == "bt_open" or action.begins_with("bt_portrait:") or action == "load":
+	if action == "bt_open" or action.begins_with("bt_portrait:"):
 		if hub.active:
 			hub.exit()
 		if dungeon.active:
@@ -502,7 +544,10 @@ func _input(event: InputEvent) -> void:
 		_save()
 		return
 	if k == KEY_F9:
-		_load()
+		if event.ctrl_pressed:
+			_load_dungeon()
+		else:
+			_load()
 		return
 	# A combat hotkey (1–4 or R) must not choose a hidden upgrade or retry.
 	if _destination_hidden() and k in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_R]:
