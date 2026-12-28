@@ -281,6 +281,41 @@ func draw_scroll_h(ui: CanvasItem, r: Rect2, tint := Color.WHITE) -> Rect2:
 	return r.grow(-20.0)
 
 
+# The expedition scroll has the same writing area in every palette. Keep the
+# wooden rollers separate so a taller sheet doesn't stretch the decorations.
+func draw_expedition_scroll(ui: CanvasItem, vp: Vector2) -> Rect2:
+	var extent := vp.min(Vector2(1440, 900))
+	var origin := (vp - extent) * 0.5
+	var paper := Rect2(origin + Vector2(48, 30), extent - Vector2(96, 60))
+	var texture := ui_tex("scroll_horizontal")
+	var base := c("bg_card")
+	ui.draw_rect(paper.grow(5), Color(0.03, 0.02, 0.01, 0.28))
+	ui.draw_rect(paper, base)
+	if texture != null:
+		var size := texture.get_size()
+		var src := Rect2(size * Vector2(0.1, 0.22), size * Vector2(0.8, 0.56))
+		ui.draw_texture_rect_region(texture, paper, src, Color(1, 1, 1, 0.6 if is_mcs() else 0.04))
+		var roller := Rect2(4, origin.y, 54, extent.y)
+		for side in 2:
+			roller.position.x = origin.x + (4 if side == 0 else extent.x - 58)
+			var strip := Rect2(size.x * 0.9525 * side, 0, size.x * 0.0475, size.y)
+			ui.draw_texture_rect_region(texture, roller, strip)
+	var mountains := ui_tex("bg_ink_mountain")
+	if mountains != null:
+		var wash := paper.grow_individual(-10, -paper.size.y * 0.5, -10, 0)
+		var tint := Color(1, 1, 1, 0.36 if is_mcs() else 0.18) if is_light() else Color(c("accent"), 0.065)
+		var clear := Color(tint, 0)
+		ui.draw_polygon(PackedVector2Array([wash.position, Vector2(wash.end.x, wash.position.y),
+				wash.end, Vector2(wash.position.x, wash.end.y)]),
+			PackedColorArray([clear, clear, tint, tint]),
+			PackedVector2Array([Vector2(0, 0.4), Vector2(1, 0.4), Vector2.ONE, Vector2(0, 1)]), mountains)
+	var edge := paper.grow_individual(-16, -12, -16, -12)
+	ui.draw_rect(edge, Color(c("border_gold"), 0.72), false, 1)
+	ui.draw_rect(edge.grow(4), Color(c("border_gold"), 0.35), false, 1)
+	corner_ticks(ui, edge, c("border_gold"), 17)
+	return edge.grow_individual(-18, -11, -18, -14)
+
+
 func draw_scroll_v(ui: CanvasItem, r: Rect2, tint := Color.WHITE) -> Rect2:
 	var tex := ui_tex("scroll_vertical")
 	if is_mcs() and tex != null:

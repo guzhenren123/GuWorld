@@ -31,6 +31,7 @@ const DEPTH_CAMERA = preload("res://app/depth_camera.gd")
 const WAVE_OUTRO = preload("res://app/wave_outro.gd")
 const CHARACTER_BOOK = preload("res://app/compendium/character_book.gd")
 const REWARDS = preload("res://app/compendium/rewards.gd")
+const EXPEDITION_UI = preload("res://app/expedition_ui.gd")
 
 const PICKUP_ATLAS := "res://art/mod/ui/battle_pickups.png"
 const PICKUP_GRADES := ["mixed", "lower", "middle", "higher", "special"]
@@ -66,6 +67,7 @@ var disp: DISPLAY_SETTINGS
 var heroes := HEROES.new()
 var study_page := ""
 var study_stat := "stat_max_hp"
+var expedition := EXPEDITION_UI.new()
 var battle_art := BATTLE_ART.new()
 var battle_hud := BATTLE_HUD.new()
 var hud_layout := BATTLE_HUD.DEFAULT_LAYOUT
@@ -377,6 +379,7 @@ func _can_study() -> bool:
 func start_setup() -> void:
 	ensure_loaded()
 	study_page = ""
+	expedition.reset()
 	comp_ui.reset_stone_animation()
 	phase = Phase.SETUP
 	awaken_sub = "main"
@@ -414,6 +417,7 @@ func open_save(raw: Variant) -> bool:
 	# Commit only after all saved sections have been checked against the candidate run.
 	study_page = ""
 	study_stat = "stat_max_hp"
+	expedition.reset()
 	run = tmp_run
 	setup_char = maxi(0, defs.characters.find(run.char_def))
 	setup_arena = maxi(0, defs.arenas.find(run.arena))
@@ -465,6 +469,7 @@ func start_new_run(char_idx: int = -1, weapon_idx: int = -1, arena_idx: int = -1
 	ensure_loaded()
 	study_page = ""
 	study_stat = "stat_max_hp"
+	expedition.reset()
 	comp_ui = COMPENDIUM_UI.new()
 	if char_idx >= 0: setup_char = clampi(char_idx, 0, maxi(0, defs.characters.size() - 1))
 	if arena_idx >= 0: setup_arena = clampi(arena_idx, 0, maxi(0, defs.arenas.size() - 1))
@@ -596,12 +601,25 @@ func on_key(ev: InputEventKey) -> String:
 
 	if has_study_overlay():
 		if kc == KEY_P:
-			return on_action("study_close" if study_page == "stats" else "shop_stats")
+			return on_action("study_close" if study_page == "stats" else "exp_tab:0")
+		if kc == KEY_I:
+			return on_action("study_close" if study_page == "inventory" else "exp_tab:1")
+		if kc == KEY_U:
+			return on_action("study_close" if study_page == "cultivation" else "exp_tab:2")
+		if kc in [KEY_Q, KEY_E]:
+			if study_page != "perks":
+				return on_action("exp_tab:%d" % posmod(expedition.page + (-1 if kc == KEY_Q else 1), 3))
 		if study_page == "stats" and kc in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]:
 			study_stat = CHARACTER_BOOK.step_stat(study_stat, kc)
+		elif study_page in ["inventory", "cultivation"] and kc in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]:
+			expedition.step_selection(run, kc)
 		return "ui"
 	if kc == KEY_P and _can_study():
 		return on_action("shop_stats")
+	if kc == KEY_I and _can_study():
+		return on_action("exp_inventory")
+	if kc == KEY_U and _can_study():
+		return on_action("exp_cultivation")
 
 	if phase == Phase.SHOP and ref_ui.is_open():
 		if kc == KEY_SPACE or kc == KEY_ENTER:
@@ -693,18 +711,33 @@ func on_click(pos: Vector2) -> String:
 func on_action(act: String) -> String:
 	if tut_ui.handle_action(act, th, run.ext if run != null else _ext_fallback()):
 		return "ui"
-	if act == "shop_stats" or act == "study_perks" or act.begins_with("study_stat:"):
+	if act in ["shop_stats", "exp_inventory", "exp_cultivation"] or act == "study_perks" or act.begins_with("study_stat:"):
 		if not _can_study():
 			return ""
 		clear_input()
-		study_page = "perks" if act == "study_perks" else "stats"
+		if act == "exp_inventory":
+			study_page = "inventory"
+			expedition.set_page(1)
+		elif act == "exp_cultivation":
+			study_page = "cultivation"
+			expedition.set_page(2)
+		else:
+			study_page = "perks" if act == "study_perks" else "stats"
+			if study_page == "stats":
+				expedition.set_page(0)
 		var key := act.get_slice(":", 1)
 		if key in run.STAT_ORDER:
 			study_stat = key
 		return "ui"
 	if has_study_overlay():
-		if act == "study_close":
+		if act in ["study_close", "exp_close"]:
 			study_page = ""
+			expedition.return_context.clear()
+			return "ui"
+		if act.begins_with("exp_tab:") and _can_study():
+			var target := clampi(int(act.get_slice(":", 1)), 0, 2)
+			expedition.set_page(target)
+			study_page = ["stats", "inventory", "cultivation"][target]
 			return "ui"
 		if act.begins_with("study_tab:") and phase == Phase.SHOP and _can_study():
 			study_page = ""
@@ -712,6 +745,31 @@ func on_action(act: String) -> String:
 			if target == 3:
 				comp_ui.focus_main_path(run)
 			return on_action("tab:%d" % target)
+		if act.begins_with("exp_soul:") or act.begins_with("soul_"):
+			if study_page != "cultivation" or expedition.practice_mode != "soul" or not _can_study():
+				return "ui"
+			return expedition.soul_page.handle_action(act, self)
+		if act.begins_with("exp_"):
+			if not _can_study() or study_page == "perks":
+				return ""
+			var inventory_res := expedition.handle_action(act, self, comp_ui)
+			if inventory_res != "none":
+				# A locked-slot jump changes the visible page and its input route together.
+				study_page = ["stats", "inventory", "cultivation"][expedition.page]
+				return inventory_res
+		if study_page == "cultivation" and expedition.practice_mode == "aperture" and \
+				act in ["apt_push", "apt_ess", "apt_invest", "apt_break"]:
+			if phase != Phase.SHOP or run.pending_perk_pick or not _can_study():
+				return "ui"
+			var practice_res := comp_ui.handle_action(act, run, ref_ui, tut_ui)
+			if act == "apt_break" and run.pending_perk_pick:
+				study_page = ""
+				expedition.return_context.clear()
+				phase = Phase.LEVELUP
+				return "save"
+			if practice_res == "stay":
+				return "save"
+			return "ui"
 		# A hidden battle, choice or shop action must not run behind the book.
 		if act not in ["back_title", "open_theme", "open_help"]:
 			return ""
@@ -1273,9 +1331,9 @@ func draw_ui(ui: CanvasItem, paint, vp: Vector2) -> void:
 
 	if has_study_overlay():
 		hits.clear()
-		ui.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.035, 0.054, 0.049, 0.75))
-		if study_page == "stats":
-			CHARACTER_BOOK.draw(ui, paint, self, vp)
+		ui.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.035, 0.054, 0.049, 0.78 if phase == Phase.WAVE else 0.91))
+		if study_page in ["stats", "inventory", "cultivation"]:
+			expedition.draw(ui, paint, th, self, hits, vp)
 		else:
 			REWARDS.draw_perks(ui, th, run, hits, vp, false)
 	if tut_ui.tutorial_open or tut_ui.theme_picker_open or tut_ui.settings_open:
@@ -2357,7 +2415,10 @@ func _draw_battle_pause(ui: CanvasItem, vp: Vector2) -> void:
 	th.quiet_btn(ui, hits, "open_help", Rect2(x, y + 126, 160, 35), "教程 [F1]")
 	th.quiet_btn(ui, hits, "hud_auto_stone", Rect2(x + 172, y + 126, 160, 35),
 		"自动补元 " + ("开" if bool(run.cult.get("auto_stone", true)) else "关"), bool(run.cult.get("auto_stone", true)))
-	th.tab_btn(ui, hits, "shop_stats", Rect2(x, y + 166, 332, 36), "蛊师属性 [P]", false, true, 15)
+	var book_w := 106.0
+	th.tab_btn(ui, hits, "shop_stats", Rect2(x, y + 166, book_w, 36), "属性 [P]", false, true, 13)
+	th.tab_btn(ui, hits, "exp_inventory", Rect2(x + 113, y + 166, book_w, 36), "背包 [I]", false, true, 13)
+	th.tab_btn(ui, hits, "exp_cultivation", Rect2(x + 226, y + 166, book_w, 36), "修炼 [U]", false, true, 13)
 	ui.draw_rect(Rect2(x, y + 212, 332, 1), th.c("border_warm"))
 	th.quiet_btn(ui, hits, "bt_abort", Rect2(x, y + 222, 332, 31), "退回主界面")
 

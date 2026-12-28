@@ -4,6 +4,7 @@ const RUN = preload("res://rules/brotato/run_state.gd")
 const SIM = preload("res://rules/brotato/arena_sim.gd")
 const SOUL = preload("res://rules/brotato/soul_system.gd")
 const CULT = preload("res://rules/brotato/cultivation_v2.gd")
+const STYLE = preload("res://app/expedition_style.gd")
 const WEAPON_STATS := [
 	"stat_attack_speed", "stat_range", "stat_crit_chance", "stat_lifesteal",
 	"stat_percent_damage", "stat_melee_damage", "stat_ranged_damage", "stat_elemental_damage", "stat_engineering",
@@ -38,7 +39,7 @@ static func value_text(run: Object, stats: Dictionary, key: String) -> String:
 	return run.format_stat_value(key, effective(stats, key), key != "stat_max_hp")
 
 
-static func draw(ui: CanvasItem, paint, game, vp: Vector2) -> void:
+static func draw(ui: CanvasItem, paint, game, body: Rect2) -> void:
 	var th = game.th
 	var run = game.run
 	var in_wave: bool = game.phase == game.Phase.WAVE and game.sim != null
@@ -46,16 +47,15 @@ static func draw(ui: CanvasItem, paint, game, vp: Vector2) -> void:
 	var key: String = game.study_stat
 	var ledger := RUN.StatLedger.new(key)
 	var stats: Dictionary = run.compute_stats(temporary, "", {}, ledger)
-	var bounds := Rect2(Vector2.ZERO, vp).grow(-22 if th.is_mcs() else -80)
-	var book: Dictionary = th.draw_book_folio(ui, bounds)
-	var left: Rect2 = book.left.grow_individual(-12, 0, -12, -4)
-	var right: Rect2 = book.right.grow_individual(-12, 0, -12, -4)
-	var portrait := left.position + Vector2(55, 47)
-	game.heroes.face(ui, run.char_def, game.heroes.current(run.char_def), portrait, Vector2.ONE * 76)
-	th.draw_portrait_ring(ui, portrait, 102)
+	var left := Rect2(body.position, Vector2((body.size.x - 48) * 0.5, body.size.y))
+	var right := Rect2(Vector2(left.end.x + 48, body.position.y), left.size)
+	STYLE.column_rule(ui, th, body.get_center().x, body.position.y + 9, body.end.y - 12)
+	var portrait := left.position + Vector2(55, 58)
+	STYLE.medallion(ui, th, portrait, 52, th.accent_ink())
+	game.heroes.figure(ui, run.char_def, game.heroes.current(run.char_def), portrait, 94)
 	var name_pos := left.position + Vector2(126, 34)
 	th.txt(ui, "brush", name_pos, run.char_def.name, 30, th.c("ink_title"))
-	th.txt_right(ui, "bold", Vector2(left.end.x - 6, name_pos.y), "第 %d 波 · %d 级" % [run.wave, run.level], 15, th.c("ink_primary"))
+	th.txt_right(ui, "bold", Vector2(left.end.x - 6, name_pos.y), "%d 级" % run.level, 17, th.c("ink_primary"))
 	th.txt(ui, "body", name_pos + Vector2(0, 31), "%s  ·  %s" % [run.aptitude_label(), run.essence_stage_label()], 15, th.c("ink_primary"))
 	var xp := Rect2(name_pos + Vector2(0, 49), Vector2(left.size.x - 246, 7))
 	th.bar(ui, xp, run.xp / maxf(1, run.xp_next), th.c("accent"))
@@ -70,7 +70,7 @@ static func draw(ui: CanvasItem, paint, game, vp: Vector2) -> void:
 		for row in 4:
 			var stat: String = GROUPS[i][row + 1]
 			var r := Rect2(start + Vector2(0, 34 + line_h * row), Vector2(group_w, line_h - 2))
-			stat_row(ui, th, game.hits, run, r, stats, stat, key == stat)
+			stat_row(ui, th, game.hits, run, r, stats, stat, key == stat, 17, true)
 	var foot := Rect2(left.position.x, left.end.y - 33, left.size.x, 32)
 	th.txt_center(ui, "body", foot, "战斗已暂停，点选属性或用方向键查阅" if in_wave else "点选属性或用方向键查阅来源与实效", 14, th.c("ink_muted"))
 	_draw_source(ui, paint, game, right, stats, ledger)
@@ -78,9 +78,11 @@ static func draw(ui: CanvasItem, paint, game, vp: Vector2) -> void:
 
 
 static func stat_row(ui: CanvasItem, th, hits: Array, run: Object, r: Rect2, stats: Dictionary,
-		key: String, selected := false, size := 16) -> void:
+		key: String, selected := false, size := 16, on_scroll := false) -> void:
 	var hot: bool = "pointer" in ui and r.has_point(ui.pointer)
-	if selected or hot:
+	if on_scroll:
+		STYLE.row(ui, th, r, selected)
+	elif selected or hot:
 		ui.draw_rect(r, Color(th.c("accent"), 0.14 if selected else 0.08))
 		if selected:
 			ui.draw_rect(Rect2(r.position + Vector2(0, 5), Vector2(3, r.size.y - 10)), th.ui_text_color("health"))
@@ -102,7 +104,6 @@ static func _draw_source(ui: CanvasItem, paint, game, r: Rect2, stats: Dictionar
 	var name: String = run.STAT_NAMES[key]
 	th.txt(ui, "brush", pos + Vector2(0, 35), name, 30, th.c("ink_title"))
 	th.txt(ui, "bold", pos + Vector2(146, 35), value_text(run, stats, key), 26, th.accent_ink() if value >= 0 else th.ui_text_color("health"))
-	th.seal_btn(ui, game.hits, "study_close", Rect2(r.end.x - 116, pos.y, 116, 42), "合卷 [Esc]", true, 15)
 	th.txt(ui, "body", pos + Vector2(0, 66), run.STAT_DETAILS[key], 16, th.c("ink_primary"))
 	th.txt(ui, "bold", pos + Vector2(0, 101), "属性来源", 17, th.c("ink_title"))
 	var caption: String = "合计 " + run.format_stat_value(key, ledger.total, key != "stat_max_hp")
@@ -193,7 +194,6 @@ static func _draw_journey(ui: CanvasItem, game, r: Rect2) -> void:
 	var y := r.end.y - 307
 	th.divider(ui, x, r.end.x, y)
 	th.txt(ui, "brush", Vector2(x, y + 35), "修行录", 24, th.c("ink_title"))
-	th.txt_right(ui, "body", Vector2(r.end.x, y + 33), "元石  %d" % run.gold, 16, th.ui_text_color("gold"))
 	var data := [
 		["空窍修炼", "真元 %.0f / %.0f   ·   修为 %.0f%%" % [cult.zhenyuan, cult.zuida_zhenyuan, 100.0 * cult.xiulian_current / maxf(1, cult.xiulian_target)],
 			"普元 %.0f   精元 %.0f   ·   折合 %.0f 真元" % [CULT.get_normal_essence(cult), CULT.get_purified_essence(cult), CULT.get_equivalent_essence(cult)]],
@@ -207,7 +207,7 @@ static func _draw_journey(ui: CanvasItem, game, r: Rect2) -> void:
 	for i in data.size():
 		var row := Vector2(x, y + 50 + i * 65)
 		if game.phase == game.Phase.SHOP:
-			th.tab_btn(ui, game.hits, "study_tab:%d" % ((i + 1) % 4), Rect2(row + Vector2(0, 4), Vector2(118, 40)), data[i][0], false, true, 14)
+			STYLE.button(ui, th, game.hits, "study_tab:%d" % ((i + 1) % 4), Rect2(row + Vector2(0, 2), Vector2(118, 44)), data[i][0], true, false, 16)
 		else:
 			th.txt(ui, "bold", row + Vector2(6, 30), data[i][0], 16, th.c("ink_title"))
 		th.txt(ui, "bold", row + Vector2(135, 20), data[i][1], 15, th.c("ink_primary"))

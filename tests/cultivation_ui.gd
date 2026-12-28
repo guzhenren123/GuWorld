@@ -10,29 +10,7 @@ const Practice = preload("res://app/compendium/aperture_soul_tab.gd")
 const Rewards = preload("res://app/compendium/rewards.gd")
 
 
-# Observe the same strings, font sizes and baselines as the live folio, including
-# individual lines laid out by draw_wrapped. Ignore the page behind an overlay.
-class BookTheme extends "res://app/themes.gd":
-	var pages := {}
-	var lines: Array[Dictionary] = []
-
-	func draw_book_folio(ui: CanvasItem, r: Rect2, tint := Color.WHITE) -> Dictionary:
-		pages = super(ui, r, tint)
-		lines.clear()
-		return pages
-
-	func txt(ui: CanvasItem, kind: String, pos: Vector2, s: String, fsize: int, col: Color) -> void:
-		super(ui, kind, pos, s, fsize, col)
-		if not pages.is_empty() and not s.is_empty():
-			var length := font(kind).get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x
-			var rect := Rect2(pos - Vector2(0, fsize * 0.8), Vector2(length, fsize))
-			lines.append({"text": s, "rect": rect, "color": col})
-
-	func shows(fragment: String, ink := Color.TRANSPARENT) -> bool:
-		for line in lines:
-			if fragment in line.text and (ink == Color.TRANSPARENT or ink == line.color):
-				return true
-		return false
+const BookTheme = preload("res://tests/folio_theme.gd")
 
 var ui
 var game
@@ -113,11 +91,10 @@ func frame(label := "") -> void:
 			if line.text == ui.info:
 				check(not paper.pages.full.intersects(r), "system notice clears the open book")
 				continue
-			check(paper.pages.left.encloses(r) or paper.pages.right.encloses(r), label + " within a page: " + line.text)
-			for j in i:
-				var prev := paper.lines[j]
-				if r.grow(-0.5).intersects(prev.rect.grow(-0.5)):
-					check(false, "%s text overlap: %s / %s" % [label, line.text, prev.text])
+			check(paper.within_page(r), label + " within a page: " + line.text)
+			var conflict := paper.overlaps(i)
+			if not conflict.is_empty():
+				check(false, label + " " + conflict)
 
 
 func _run() -> void:

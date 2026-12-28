@@ -265,6 +265,10 @@ func _input(event: InputEvent) -> void:
 				return
 			brotato.pending_right_skill = event.position
 		return
+	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		if brotato.study_page == "inventory" and not _has_system_overlay() and brotato.expedition.grid_area.has_point(event.position):
+			_act("exp_scroll:1" if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else "exp_scroll:-1")
+		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if not event.pressed:
 			mouse_blocked = false
@@ -340,7 +344,7 @@ func _input(event: InputEvent) -> void:
 		_load()
 		return
 	# A combat hotkey (1–4 or R) must not choose a hidden upgrade or retry.
-	if _destination_hidden() and k in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_R, KEY_N, KEY_Q, KEY_E, KEY_P, KEY_LEFT, KEY_RIGHT]:
+	if _destination_hidden() and k in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_R, KEY_N, KEY_Q, KEY_E, KEY_P, KEY_I, KEY_U, KEY_LEFT, KEY_RIGHT]:
 		return
 	if k == KEY_TAB and not buttons.is_empty():
 		pointer = Vector2(-1, -1)
@@ -363,7 +367,7 @@ func _input(event: InputEvent) -> void:
 			_act(buttons[focus].action)
 		return
 	if brotato.is_active():
-		if paused and brotato.phase_tag() == "wave" and k not in [KEY_ESCAPE, KEY_P] and not brotato.has_study_overlay():
+		if paused and brotato.phase_tag() == "wave" and k not in [KEY_ESCAPE, KEY_P, KEY_I, KEY_U] and not brotato.has_study_overlay():
 			return
 		if brotato.handle_key(self, k):
 			buttons.clear()

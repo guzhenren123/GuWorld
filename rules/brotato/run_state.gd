@@ -560,7 +560,7 @@ class StatLedger:
 
 
 func compute_stats(trait_temp_stats: Dictionary = {}, added_weapon_path := "",
-		upgrade: Dictionary = {}, ledger: StatLedger = null) -> Dictionary:
+		upgrade: Dictionary = {}, ledger: StatLedger = null, preview_soul: Dictionary = {}) -> Dictionary:
 	var out := {}
 	for s in STAT_ORDER:
 		out[s] = 0
@@ -634,12 +634,14 @@ func compute_stats(trait_temp_stats: Dictionary = {}, added_weapon_path := "",
 		if ledger:
 			ledger.record("窍壁压力", out)
 
-	var s_tier := SOUL.get_tier(float(soul.get("value", 10.0)))
+	# Project soul training through the same modifiers and caps without swapping the live soul.
+	var stat_soul := soul if preview_soul.is_empty() else preview_soul
+	var s_tier := SOUL.get_tier(float(stat_soul.get("value", 10.0)))
 	out["stat_max_hp"] = int(out["stat_max_hp"]) + int(s_tier.get("max_hp", 0))
 	out["stat_percent_damage"] = int(out["stat_percent_damage"]) + int(s_tier.get("pct", 0))
 	if ledger:
 		ledger.record(str(s_tier.name), out)
-	if SOUL.is_injured(soul):
+	if SOUL.is_injured(stat_soul):
 		out["stat_percent_damage"] = int(out["stat_percent_damage"]) - SOUL.INJURY_DAMAGE_PENALTY
 		if ledger:
 			ledger.record("魂魄重伤", out)
