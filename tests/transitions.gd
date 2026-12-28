@@ -130,6 +130,10 @@ func _test_wave_outro() -> void:
 		and ui.transition.duration > ui.transition.FULL_DURATION, "even a long frame starts a covered, slower reveal")
 	if ink != null:
 		check(ink.get_pixelv(ink.get_size() / 2) == ink.get_pixel(0, 0), "no destination leaking through the center")
+	check(ui.buttons.is_empty(), "hidden destination clears buttons while fully inked")
+	_key(KEY_1)
+	check(game.phase_tag() == "levelup" and game.run.snapshot() == settled,
+		"hotkey 1 does not pick a hidden upgrade during full ink hold")
 	check(ui.transition.caption_opacity() == 0.0, "no hard cut to the wave caption")
 	ui._process(0.16)
 	await _frame("05-caption")
@@ -197,6 +201,21 @@ func _test_wave_outro() -> void:
 	game.step_wave(ui)
 	check(game.phase_tag() == "wave" and game.wave_outro == null and game.run.cicada_uses == 1,
 		"rewind never starts an outro")
+	ui._process(0.01)
+	check(ui.transition.active and ui.transition.style == "shutter" and ui.transition.to_tag == "wave",
+		"cicada rewind triggers shutter transition even within wave phase")
+	ui.transition.advance(10.0)
+
+	# Same-phase F9 load triggers a transition via transition_epoch
+	game.phase = BrotatoUI.Phase.SHOP
+	await _settle()
+	ui.transition.advance(10.0)
+	check(game.save_run(ui.save_path), "save shop state for same-phase load")
+	_key(KEY_F9)
+	ui._process(0.01)
+	check(ui.transition.active and ui.transition.style == "scroll" and ui.transition.to_tag == "shop",
+		"same-phase F9 load triggers scroll transition")
+	ui.transition.advance(10.0)
 
 
 func _run() -> void:
@@ -269,7 +288,52 @@ func _run() -> void:
 	check(ui.transition.active, "shop transition starts")
 	check(ui.transition.style == "scroll", "shop uses scroll")
 	check(ui.transition.to_tag == "shop", "shop tag")
+	check(ui.transition.subtitle.contains("波后 · 波间整备"), "wave to shop subtitle includes wave number")
 	ui.transition.advance(10.0)
+
+	ui.brotato.phase = BrotatoUI.Phase.LEVELUP
+	await _settle()
+	ui.transition.advance(10.0)
+	ui.brotato.phase = BrotatoUI.Phase.SHOP
+	await _settle()
+	check(ui.transition.subtitle == "波间整备", "levelup to shop subtitle is concise")
+	ui.transition.advance(10.0)
+
+	# Shutter full sweep (r: 0 -> 1) rendered without degenerate polygon errors
+	ui.brotato.phase = BrotatoUI.Phase.WAVE
+	await _settle()
+	check(ui.transition.style == "shutter", "shop to wave uses shutter")
+	for step_i in range(42):
+		ui.transition.advance(1.0 / 60.0)
+		await _settle()
+	check(not ui.transition.active, "shutter sweep completes cleanly")
+
+	# Light vs dark theme text color contrast switch
+	var pt = load("res://app/phase_transition.gd").new()
+	pt.begin("none", "setup", {"paper": Color("efe6d2")})
+	check(pt._text_color() == Color("efe6d2"), "light paper keeps light theme color")
+	pt.begin("none", "setup", {"paper": Color("1a2228")})
+	check(pt._text_color() == Color("efe6d2"), "dark paper falls back to readable cream text")
+
+	# graphics.cfg [ui] transitions persistence round-trip
+	var had_cfg := FileAccess.file_exists(ui.GRAPHICS_PATH)
+	var old_cfg_text := FileAccess.get_file_as_string(ui.GRAPHICS_PATH) if had_cfg else ""
+	ui.transitions_enabled = false
+	ui._save_graphics()
+	ui.transitions_enabled = true
+	ui.transition.enabled = true
+	ui._load_graphics()
+	check(not ui.transitions_enabled and not ui.transition.enabled,
+		"graphics.cfg [ui] transitions=false persists across reload")
+	if had_cfg:
+		var f := FileAccess.open(ui.GRAPHICS_PATH, FileAccess.WRITE)
+		if f != null:
+			f.store_string(old_cfg_text)
+			f.close()
+	else:
+		DirAccess.remove_absolute(ui.GRAPHICS_PATH)
+	ui.transitions_enabled = true
+	ui.transition.enabled = true
 
 	ui.brotato.phase = BrotatoUI.Phase.VICTORY
 	await _settle()
@@ -278,6 +342,8 @@ func _run() -> void:
 	ui.transition.t = ui.transition.duration * 0.46
 	check(ui.transition.caption_opacity() < 0.01 and ui.transition.badge_opacity() > 0.01,
 		"victory seal remains after caption fade")
+	ui.transition.t = ui.transition.duration * 0.85
+	check(ui.transition.badge_opacity() > 0.01, "victory seal persists until near the end of veil")
 	ui.transition.advance(10.0)
 
 	ui.brotato.show_fx = false

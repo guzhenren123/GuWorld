@@ -35,6 +35,7 @@ var mouse_blocked := false
 var save_path := SAVE_PATH
 var transitions_enabled := true
 var _last_screen_tag := ""
+var _last_transition_epoch := 0
 var _ground_layer: Node2D
 var _telegraph_layer: Node2D
 var _shadow_layer: Node2D
@@ -55,6 +56,7 @@ func _ready() -> void:
 	brotato.disp = display
 	_load_graphics()
 	_last_screen_tag = _screen_tag()
+	_last_transition_epoch = brotato.transition_epoch
 	_sync_bgm()
 	brotato.prepare_menu_art(art)
 	display.apply(get_window())
@@ -264,12 +266,13 @@ func _input(event: InputEvent) -> void:
 		if not event.pressed:
 			mouse_blocked = false
 			return
-		for entry in buttons:
-			if BrotatoUI.ui_hit_contains(entry, event.position):
-				mouse_blocked = true
-				if bool(entry.get("enabled", true)):
-					_act(entry.action)
-				return
+		if not _destination_hidden():
+			for entry in buttons:
+				if BrotatoUI.ui_hit_contains(entry, event.position):
+					mouse_blocked = true
+					if bool(entry.get("enabled", true)):
+						_act(entry.action)
+					return
 		if _battle_active():
 			if brotato.depth_cam.valid and not brotato.depth_cam.is_screen_in_viewport(event.position):
 				return
@@ -332,7 +335,7 @@ func _input(event: InputEvent) -> void:
 		_load()
 		return
 	# A combat hotkey (1–4 or R) must not choose a hidden upgrade or retry.
-	if brotato.wave_outro != null and k in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_R]:
+	if _destination_hidden() and k in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_R]:
 		return
 	if k == KEY_TAB and not buttons.is_empty():
 		pointer = Vector2(-1, -1)
@@ -398,10 +401,16 @@ func _physics_process(_delta: float) -> void:
 		brotato.motion.hold()
 
 
+func _destination_hidden() -> bool:
+	return brotato.wave_outro != null \
+		or (transition.active and transition.after_wave and transition.reveal() <= 0.001)
+
+
 func _begin_wave_outro(arena) -> void:
 	if not transition.enabled or arena != brotato.sim or not _battle_active():
 		return
-	brotato.wave_outro = BrotatoUI.WAVE_OUTRO.new(arena, not brotato.show_fx, get_local_mouse_position())
+	var control_ready: bool = brotato.battle_hud._control_ready(brotato) if brotato.battle_hud != null else false
+	brotato.wave_outro = BrotatoUI.WAVE_OUTRO.new(arena, not brotato.show_fx, get_local_mouse_position(), control_ready)
 	transition.active = false
 	_last_screen_tag = "wave"
 	buttons.clear()
@@ -462,27 +471,33 @@ func _visual_screen_tag(screen_tag: String) -> String:
 
 func _watch_phase(after_wave := false) -> void:
 	var current := _screen_tag()
+	var epoch: int = brotato.transition_epoch
 	if _last_screen_tag.is_empty():
 		_last_screen_tag = current
+		_last_transition_epoch = epoch
 		return
-	if current == _last_screen_tag:
+	var epoch_changed := epoch != _last_transition_epoch
+	if current == _last_screen_tag and not epoch_changed:
 		return
 	var previous := _last_screen_tag
 	_last_screen_tag = current
+	_last_transition_epoch = epoch
 	var previous_visual := _visual_screen_tag(previous)
 	var current_visual := _visual_screen_tag(current)
-	if previous_visual == current_visual:
+	if previous_visual == current_visual and not epoch_changed:
 		return
 	var opts := _transition_info(previous_visual, current_visual)
 	opts["after_wave"] = after_wave
+	if epoch_changed:
+		opts["force"] = true
 	transition.begin(previous_visual, current_visual, opts)
 	queue_redraw()
 
 
-func _transition_info(_from_tag: String, to_tag: String) -> Dictionary:
+func _transition_info(from_tag: String, to_tag: String) -> Dictionary:
 	var th = brotato.th
 	var info_data := {
-		"ink": th.c("bg_paper").darkened(0.82),
+		"ink": PhaseTransition.ink_color(th),
 		"paper": th.c("bg_paper"),
 		"gold": th.c("border_gold"),
 		"cinnabar": th.c("cinnabar"),
@@ -495,7 +510,6 @@ func _transition_info(_from_tag: String, to_tag: String) -> Dictionary:
 		arena_name = str(brotato.run.arena.get("name", brotato.current_arena_id()))
 		char_name = str(brotato.run.char_def.get("name", "蛊师"))
 	info_data["wave"] = wave_no
-	info_data["seed"] = hash(_from_tag + ">" + to_tag + ":" + str(wave_no))
 	match to_tag:
 		"setup":
 			info_data["title"] = "出征台"
@@ -514,7 +528,7 @@ func _transition_info(_from_tag: String, to_tag: String) -> Dictionary:
 			info_data["subtitle"] = "第 %d 波 · 领取升级" % maxi(1, wave_no)
 		"shop":
 			info_data["title"] = "宝鉴"
-			info_data["subtitle"] = "第 %d 波后 · 波间整备" % maxi(1, wave_no)
+			info_data["subtitle"] = "波间整备" if from_tag == "levelup" else "第 %d 波后 · 波间整备" % maxi(1, wave_no)
 		"victory":
 			info_data["title"] = "通关"
 			info_data["subtitle"] = "二十波 · 蛊道大成"
@@ -563,6 +577,9 @@ func _draw() -> void:
 		background()
 	if brotato.is_active():
 		brotato.render(self)
+		if _destination_hidden():
+			buttons.clear()
+			focus = -1
 	else:
 		Menus.title(self)
 		if _has_wave_overlay():
@@ -584,5 +601,5 @@ func _draw() -> void:
 	if brotato.wave_outro != null:
 		var alpha := brotato.wave_outro.cover_opacity()
 		if alpha > 0.0:
-			draw_rect(Rect2(Vector2.ZERO, vp_size()), Color(brotato.th.c("bg_paper").darkened(0.82), alpha))
+			draw_rect(Rect2(Vector2.ZERO, vp_size()), Color(PhaseTransition.ink_color(brotato.th), alpha))
 	transition.draw(self, brotato.th, vp_size())

@@ -125,7 +125,7 @@ transitions=true
 - Godot 退出时现有测试会显示少量 `ObjectDB instances were leaked at exit` 警告；当前没有 `ERROR:`，所有测试退出码均为 `0`。
 - T14 没有加入设置面板，因此玩家可通过 `graphics.cfg` 或 `--no-transitions` 关闭转场。
 - 本次没有加入转场音效。
-- 工作区没有创建提交；修改仍处于未提交状态，提交前应检查 `git status` 并按项目流程提交。
+- 评审后已修复 `_draw_shutter` 末帧退化多边形与边框金线、波末纯墨遮挡期输入泄漏、控制蛊就绪态快照冻结、`机缘 → 宝鉴` 副题、落墨印章淡出时机，以及春秋蝉回溯与同阶段 `F9` 读档的转场触发，并补齐了 `shutter` 逐帧推进、`graphics.cfg` 持久化与主题字色测试。
 
 ## 7. 建议接续顺序
 

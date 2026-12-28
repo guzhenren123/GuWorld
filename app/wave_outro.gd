@@ -20,6 +20,7 @@ var level: int
 var xp: float
 var xp_next: float
 var can_stone: bool
+var control_ready: bool
 var pressure: float
 var elapsed := 0.0
 var duration: float
@@ -28,7 +29,7 @@ var _cover: float
 var _contact: Dictionary[int, float] = {}
 
 
-func _init(arena, reduced: bool, cursor: Vector2) -> void:
+func _init(arena, reduced: bool, cursor: Vector2, control_ready_in: bool = false) -> void:
 	bodies = arena.enemies.duplicate()
 	enemies = bodies.duplicate()
 	pickups = arena.pickups.duplicate()
@@ -41,6 +42,7 @@ func _init(arena, reduced: bool, cursor: Vector2) -> void:
 	xp = arena.run.xp
 	xp_next = arena.run.xp_next
 	can_stone = arena.can_stone_absorb()
+	control_ready = control_ready_in
 	pressure = float(arena.run.cult.get("yali", 0.0))
 	var freeze := 0.11 if reduced else FREEZE
 	_death = 0.14 if reduced else DEATH

@@ -99,6 +99,7 @@ var hud_controls_open := false
 var run
 var combat_audio
 var wave_outro: WAVE_OUTRO
+var transition_epoch := 0
 # Only the five lists removed at wave end need a presentation copy.
 var battle_objects:
 	get:
@@ -415,6 +416,7 @@ func open_save(raw: Variant) -> bool:
 	phase = next_phase
 	if raw.has("orbit"):
 		ref_ui.open_session(raw["orbit"].duplicate(true))
+	transition_epoch += 1
 	return true
 
 
@@ -499,6 +501,7 @@ func tick(dt: float, move_vec: Vector2, lmb_held: bool, mouse_screen: Vector2, d
 		var rewound = sim.rewind_with_cicada()
 		if rewound != null:
 			sim = rewound
+			transition_epoch += 1
 			return ""
 		phase = Phase.DEFEAT
 		return "defeat"

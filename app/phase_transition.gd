@@ -42,7 +42,11 @@ var _drops: Array = []
 var _rng := RandomNumberGenerator.new()
 
 
-static func style_for(from_in: String, to_in: String) -> String:
+static func ink_color(th) -> Color:
+	return th.c("bg_paper").darkened(0.82)
+
+
+static func style_for(_from_in: String, to_in: String) -> String:
 	match to_in:
 		"setup":
 			return STYLE_SCROLL
@@ -59,10 +63,10 @@ static func style_for(from_in: String, to_in: String) -> String:
 func begin(from_in: String, to_in: String, info: Variant = null) -> void:
 	from_tag = from_in
 	to_tag = to_in
-	if not enabled or from_in == to_in:
+	var opts: Dictionary = info if info is Dictionary else {}
+	if not enabled or (from_in == to_in and not bool(opts.get("force", false))):
 		active = false
 		return
-	var opts: Dictionary = info if info is Dictionary else {}
 	style = str(opts.get("style", style_for(from_in, to_in)))
 	title = str(opts.get("title", ""))
 	subtitle = str(opts.get("subtitle", ""))
@@ -144,8 +148,8 @@ func badge_opacity() -> float:
 		return 0.0
 	if after_wave:
 		var p := progress()
-		return smoothstep(0.04, 0.14, p) * (1.0 - smoothstep(0.48, 0.68, p))
-	return clampf(1.0 - maxf(0.0, progress() - 0.38) / 0.22, 0.0, 1.0)
+		return smoothstep(0.04, 0.14, p) * (1.0 - smoothstep(0.62, 0.94, p))
+	return clampf(1.0 - maxf(0.0, progress() - 0.56) / 0.38, 0.0, 1.0)
 
 
 func draw(ui: CanvasItem, th, vp: Vector2) -> void:
@@ -213,13 +217,12 @@ func _draw_scroll(ui: CanvasItem, vp: Vector2, r: float) -> void:
 func _draw_shutter(ui: CanvasItem, vp: Vector2, r: float) -> void:
 	var half := vp.y * 0.5
 	var h := maxf(0.0, (half + 44.0) * (1.0 - r))
-	var bleed := 8.0 + 18.0 * (1.0 - r)
+	if h < 0.5:
+		return
+	var bleed := minf(h * 0.8, 8.0 + 18.0 * (1.0 - r))
 	var steps := 26
-	var top_pts := PackedVector2Array()
+	var top_pts := PackedVector2Array([Vector2(0.0, 0.0), Vector2(vp.x, 0.0)])
 	var top_edge := PackedVector2Array()
-	top_pts.append(Vector2(0.0, 0.0))
-	top_pts.append(Vector2(vp.x, 0.0))
-	top_edge.append(Vector2(vp.x, 0.0))
 	for i in range(steps, -1, -1):
 		var x := vp.x * float(i) / float(steps)
 		var y := maxf(0.0, h + _edge_jitter(i, bleed))
@@ -228,11 +231,8 @@ func _draw_shutter(ui: CanvasItem, vp: Vector2, r: float) -> void:
 	ui.draw_colored_polygon(top_pts, ink)
 	ui.draw_polyline(top_edge, Color(gold, 0.45 * (1.0 - r)), 1.6)
 
-	var bottom_pts := PackedVector2Array()
+	var bottom_pts := PackedVector2Array([Vector2(vp.x, vp.y), Vector2(0.0, vp.y)])
 	var bottom_edge := PackedVector2Array()
-	bottom_pts.append(Vector2(vp.x, vp.y))
-	bottom_pts.append(Vector2(0.0, vp.y))
-	bottom_edge.append(Vector2(0.0, vp.y))
 	for i in range(steps + 1):
 		var x := vp.x * float(i) / float(steps)
 		var y := minf(vp.y, vp.y - h + _edge_jitter(i + 23, bleed))

@@ -496,6 +496,8 @@ func _skill_state(game, km: Dictionary) -> Dictionary:
 
 
 func _control_ready(game) -> bool:
+	if game.wave_outro != null:
+		return game.wave_outro.control_ready
 	var run = game.run
 	var sim = game.sim
 	for i in run.weapons.size():
