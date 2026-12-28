@@ -167,17 +167,25 @@ func _test_boss() -> void:
 	ds.state.rooms_cleared = 9
 	ds.enter_current_room()
 	for _i in 250:
-		for i in range(ds.sim.enemies.size() - 1, -1, -1):
+		var leave_one: bool = ds.spawn_left == 0 and not ds.boss_pending
+		for i in range(ds.sim.enemies.size() - 1, 0 if leave_one else -1, -1):
 			ds.sim._damage_enemy(ds.sim.enemies[i], 1e8, false, false)
 		ds.sim._tick_enemies(0.0)
-		if ds.remaining_enemies() == 0:
+		if ds.spawn_left == 0 and not ds.boss_pending and ds.sim.enemies.size() == 1:
 			break
 		ds._tick_spawner(1.8)
-	check(ds.remaining_enemies() == 0 and not ds.state.room_cleared, "fixture exhausted real quota before settlement")
+	var last_alive: bool = ds.remaining_enemies() == 1 and ds.sim.enemies.size() == 1 and not ds.state.room_cleared
+	check(last_alive, "fixture has one real enemy left before settlement")
+	if not last_alive:
+		return
 	var late = Dungeon.from_snapshot(defs, ds.snapshot())
-	check(late != null, "late boss combat save restores even after quota emptied")
+	check(late != null, "late boss combat save restores with last enemy alive")
 	if late == null:
 		return
+	late.sim._damage_enemy(late.sim.enemies[0], 1e8, false, false)
+	late.sim._tick_enemies(0.0)
+	check(late.remaining_enemies() == 0, "last enemy really dies before lethal player hit")
+	check(Dungeon.from_snapshot(defs, late.snapshot()) == null, "reject impossible alive empty unsettled room")
 	_hurt_to_death(late)
 	check(not late.state.room_cleared and not late.player_dead and late.state.rooms_cleared == 9 and late.state.next_portals.is_empty(), "same-frame death beats clear and no boss skip")
 	check(_enemy_keys(late).any(func(e): return e[4]) and late.spawn_left == opener.spawner.spawn_left, "boss and reinforcements are both restored")
@@ -274,6 +282,33 @@ func _test_saves_and_input() -> void:
 	var wrong_quota := good.duplicate(true)
 	wrong_quota.current.spawner.spawn_left = -1
 	check(Dungeon.from_snapshot(defs, wrong_quota) == null, "reject negative remaining quota")
+	var missing_essence := good.duplicate(true)
+	missing_essence.current.run.cult.erase("zhenyuan")
+	check(Dungeon.from_snapshot(defs, missing_essence) == null, "reject missing essence")
+	var empty_cult := good.duplicate(true)
+	empty_cult.current.run.cult.clear()
+	check(Dungeon.from_snapshot(defs, empty_cult) == null, "reject empty cultivation record")
+	for bad_hp in [NAN, {}]:
+		var invalid_enemy := good.duplicate(true)
+		invalid_enemy.current.arena.enemies[0].hp = bad_hp
+		check(Dungeon.from_snapshot(defs, invalid_enemy) == null, "reject corrupt enemy HP")
+	var bad_elapsed := good.duplicate(true)
+	bad_elapsed.current.arena.elapsed = INF
+	check(Dungeon.from_snapshot(defs, bad_elapsed) == null, "reject infinite battle time")
+	var nurtured := good.duplicate(true)
+	nurtured.current.run.refinement.nurtured_weapons["slot_0"] = true
+	check(Dungeon.from_snapshot(defs, nurtured) != null, "legitimate nurturing boolean remains valid")
+	var good_path: String = desk.dungeon_save_path
+	desk.dungeon_save_path = "user://p0-missing-dir-%d/dungeon.v1" % OS.get_process_id()
+	desk._act("dg_to_title")
+	check(desk.dungeon.active and desk.dungeon.save_blocked and desk.dungeon.dsim == active and desk.dungeon.paused, "failed exit save preserves current room and blocks progression")
+	desk._act("dg_resume")
+	check(desk.dungeon.paused and desk.dungeon.save_blocked, "cannot proceed while retry save fails")
+	desk.dungeon_save_path = good_path
+	_input_key(KEY_F5)
+	check(not desk.dungeon.save_blocked and desk.dungeon.active and Save.read_data(good_path).mode == "dungeon", "successful F5 retries the same in-memory room")
+	desk._act("dg_resume")
+	check(not desk.dungeon.paused, "successful save unlocks explicit resume")
 	desk.dungeon.paused = false
 	desk._handle_app_paused()
 	check(desk.dungeon.paused and Save.read_data(desk.dungeon_save_path).mode == "dungeon" and Save.read_data(desk.save_path) == marker, "background saves and pauses only dungeon")

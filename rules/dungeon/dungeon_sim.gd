@@ -325,6 +325,8 @@ func _restore_frame(defs, frame: Variant, opener := false) -> Dictionary:
 		return {}
 	if raw.v != 2 or raw.arena_id != state.arena_id or raw.wave != state.effective_wave_index():
 		return {}
+	if not _valid_run_payload(raw) or not _finite_numbers(battle):
+		return {}
 	if not raw.get("rng_seed") is int or not raw.get("rng_state") is int or not raw.get("cicada_uses") is int or raw.cicada_uses < 0 or raw.cicada_uses > 2:
 		return {}
 	if not raw.get("char_id") is String or not defs.characters_by_id.has(raw.char_id):
@@ -348,15 +350,34 @@ func _restore_frame(defs, frame: Variant, opener := false) -> Dictionary:
 		return {}
 	if not battle.get("_cicada_checkpoint") is Dictionary or not battle._cicada_checkpoint.is_empty() or not battle.get("_cicada_rewind_pending") is bool or battle._cicada_rewind_pending:
 		return {}
-	if not battle.get("enemies") is Array or not battle.get("player_dead") is bool or not battle.get("hp") is float or not is_finite(battle.hp):
+	if not battle.get("enemies") is Array or not battle.get("player_dead") is bool or not battle.get("hp") is float or not _numeric_fields(battle, ["elapsed", "wave_duration", "time_left", "hp"]):
+		return {}
+	if battle.elapsed < 0.0 or battle.wave_duration <= 0.0 or battle.time_left < 0.0 or battle.hp < 0.0 or battle.player_dead != (battle.hp == 0.0):
+		return {}
+	if not battle.get("event_state") is Dictionary:
+		return {}
+	if not state.room_cleared:
+		var event: Dictionary = battle.event_state
+		if not _numeric_fields(event, ["mine_timer"]) or not event.get("shang_bounty") is Dictionary:
+			return {}
+		for key in ["hazards", "pillars", "sub_sites", "gutstones"]:
+			if not event.get(key) is Array:
+				return {}
+	# The real step publishes clear or defeat in the same tick as the last
+	# kill: an alive, unsettled empty encounter is not a persistable state.
+	if not state.room_cleared and not battle.player_dead and battle.enemies.is_empty() and spawner.spawn_left == 0 and not spawner.boss_pending:
 		return {}
 	var boss_count := 0
 	var uids := {}
 	for enemy in battle.enemies:
 		if not enemy is Dictionary or not enemy.get("uid") is int or not enemy.get("pos") is Vector2 or not enemy.pos.is_finite() or uids.has(enemy.uid):
 			return {}
+		if not _numeric_fields(enemy, ["hp", "max_hp", "radius", "speed", "dmg"]) or not enemy.get("is_boss") is bool or not enemy.get("kind") is String:
+			return {}
+		if enemy.max_hp <= 0 or enemy.radius <= 0 or enemy.speed <= 0 or enemy.dmg < 0:
+			return {}
 		uids[enemy.uid] = true
-		if bool(enemy.get("is_boss", false)):
+		if enemy.is_boss:
 			boss_count += 1
 	if boss_count > 1 or (boss_count > 0 and (spawner.boss_pending or not quota.has_boss)):
 		return {}
@@ -491,4 +512,64 @@ static func _compatible_record(template: Variant, value: Variant, require_keys :
 				continue
 			if not _compatible_record(template[key], value[key]):
 				return false
+	return true
+
+
+static func _numeric_fields(record: Dictionary, keys: Array) -> bool:
+	for key in keys:
+		var value: Variant = record.get(key)
+		if not (value is int or value is float) or not is_finite(float(value)):
+			return false
+	return true
+
+
+static func _finite_numbers(value: Variant, depth := 0) -> bool:
+	# Vector sentinels used by input/visual effects may be infinite; scalar
+	# gameplay numbers may not. Bound recursion even for a malformed save.
+	if depth > 48:
+		return false
+	if value is float:
+		return is_finite(value)
+	elif value is Array:
+		for entry in value:
+			if not _finite_numbers(entry, depth + 1):
+				return false
+	elif value is Dictionary:
+		for key in value:
+			if not _finite_numbers(value[key], depth + 1):
+				return false
+	return true
+
+
+static func _valid_run_payload(raw: Dictionary) -> bool:
+	if not _finite_numbers(raw):
+		return false
+	for key in ["cult", "soul", "refinement", "marks", "insight", "items"]:
+		if not raw.get(key) is Dictionary:
+			return false
+	var cult: Dictionary = raw.cult
+	if not _numeric_fields(cult, ["zhenyuan", "zuida_zhenyuan", "purified_essence", "zhuanshu", "jieduan", "xiulian_current", "xiulian_target"]) or not cult.get("proficiency") is Dictionary:
+		return false
+	if cult.zuida_zhenyuan <= 0 or cult.zhenyuan < 0 or cult.purified_essence < 0 or cult.zhuanshu < 1 or cult.zhuanshu > 5 or cult.jieduan < 1 or cult.jieduan > 4:
+		return false
+	if not _numeric_fields(raw.soul, ["value", "injury", "impurity", "wave_captures"]):
+		return false
+	var ref: Dictionary = raw.refinement
+	for key in ["materials", "dao_materials", "natal_gu", "injured_weapons", "nurtured_weapons"]:
+		if not ref.get(key) is Dictionary:
+			return false
+	if not ref.get("embryos") is Array or not _numeric_fields(ref, ["proficiency", "next_wave_essence_ratio"]) or not _numeric_fields(ref.materials, ["mortal", "spirit", "rare"]):
+		return false
+	for values in [raw.marks, raw.insight, raw.items, cult.proficiency, ref.materials, ref.dao_materials, ref.injured_weapons]:
+		for key in values:
+			if not _numeric_fields(values, [key]):
+				return false
+	for key in ref.nurtured_weapons:
+		if not ref.nurtured_weapons[key] is bool:
+			return false
+	if not raw.get("weapons") is Array or raw.weapons.is_empty():
+		return false
+	for weapon in raw.weapons:
+		if not weapon is Dictionary or not weapon.get("id") is String or not weapon.get("tier") is int or not weapon.get("rank5") is bool or not weapon.get("quality") is String or not weapon.get("path") is String or not _numeric_fields(weapon, ["kills", "dmg"]):
+			return false
 	return true

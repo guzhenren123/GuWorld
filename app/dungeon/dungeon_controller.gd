@@ -11,10 +11,11 @@ const BATTLE_ART = preload("res://app/battle_art.gd")
 const DISPLAY_SETTINGS = preload("res://app/display_settings.gd")
 
 var active := false
+var save_blocked := false
 var paused := false:
 	set(value):
-		paused = value
-		if value:
+		paused = value or save_blocked
+		if paused:
 			clear_input()
 var phase := "play" # "play" | "victory" | "defeat"
 var dsim := DUNGEON_SIM.new()
@@ -69,6 +70,7 @@ func start(brotato, start_arena_id: String, combat_audio) -> void:
 	dsim.start_expedition(brotato.defs, str(ch["id"]), wid, start_arena_id, str(brotato.setup_difficulty), int(brotato.setup_seed), combat_audio)
 	_reset_motion()
 	active = true
+	save_blocked = false
 	paused = false
 	phase = "play"
 	clear_input()
@@ -82,7 +84,13 @@ func _reset_motion() -> void:
 
 
 func save_run(path: String) -> bool:
-	return active and dsim.save(path)
+	if not active:
+		return false
+	var ok: bool = dsim.save(path)
+	save_blocked = not ok
+	if save_blocked:
+		paused = true
+	return ok
 
 
 func load_run(brotato, path: String, combat_audio) -> bool:
@@ -93,6 +101,7 @@ func load_run(brotato, path: String, combat_audio) -> bool:
 	if candidate == null:
 		return false
 	dsim = candidate
+	save_blocked = false
 	last_start_arena = dsim.state.start_arena_id
 	brotato.setup_char = maxi(0, brotato.defs.characters.find(dsim.run.char_def))
 	var starters: Array = brotato._starting_weapons_for(dsim.run.char_def)
@@ -114,13 +123,22 @@ func load_run(brotato, path: String, combat_audio) -> bool:
 	return true
 
 
-func _autosave(desk) -> void:
-	if desk != null and "dungeon_save_path" in desk and not save_run(str(desk.dungeon_save_path)):
-		desk.notice("地牢自动保存失败，原存档未变")
+func _autosave(desk) -> bool:
+	if desk == null or not "dungeon_save_path" in desk:
+		return true
+	if save_run(str(desk.dungeon_save_path)):
+		return true
+	# Hold the settled in-memory result and forbid progression while the old
+	# disk checkpoint remains unchanged. F5 or resume can retry this save.
+	if "touch_controls" in desk:
+		desk.touch_controls.reset()
+	desk.notice("地牢自动保存失败，原存档未变；请按 F5 重试")
+	return false
 
 
 func exit() -> void:
 	active = false
+	save_blocked = false
 	paused = false
 	phase = "play"
 	clear_input()
@@ -135,7 +153,7 @@ func clear_input() -> void:
 
 
 func is_live(brotato) -> bool:
-	if not active or paused or phase != "play":
+	if not active or paused or save_blocked or phase != "play":
 		return false
 	if brotato.heroes.opened:
 		return false
@@ -219,7 +237,9 @@ func handle_key(desk, brotato, keycode: int) -> bool:
 		return false
 	if keycode == KEY_ESCAPE:
 		if phase == "play":
-			paused = not paused
+			if paused:
+				return handle_action(desk, brotato, "dg_resume")
+			paused = true
 		return true
 	if paused or phase != "play":
 		return true
@@ -246,10 +266,13 @@ func handle_action(desk, brotato, action: String) -> bool:
 			paused = true
 			return true
 		"dg_resume":
+			if save_blocked and not _autosave(desk):
+				return true
 			paused = false
 			return true
 		"dg_dash":
-			pending_dash = true
+			if not paused:
+				pending_dash = true
 			return true
 		"dg_right_skill":
 			if not paused and phase == "play" and not dsim.state.room_cleared and dsim.sim != null:
@@ -261,16 +284,20 @@ func handle_action(desk, brotato, action: String) -> bool:
 				dsim.sim.combat_mode = "guigu" if bool(brotato.guigu_mode) else "auto"
 			return true
 		"dg_retry":
+			if save_blocked and not _autosave(desk):
+				return true
 			start(brotato, last_start_arena, desk.combat_audio if desk != null else null)
 			_autosave(desk)
 			return true
 		"dg_to_title":
-			_autosave(desk)
+			if not _autosave(desk):
+				return true
 			exit()
 			brotato.phase = brotato.Phase.NONE
 			return true
 		"dg_to_hub":
-			_autosave(desk)
+			if not _autosave(desk):
+				return true
 			exit()
 			if desk != null:
 				desk._act("bt_hub")

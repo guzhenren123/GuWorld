@@ -131,7 +131,7 @@ static func draw_pause(ctrl, ui: CanvasItem, brotato, vp: Vector2) -> void:
 		12, th.c("ink_muted"))
 	var x := box.position.x + 24.0
 	var y := box.position.y + 88.0
-	th.seal_btn(ui, hits, "dg_resume", Rect2(x, y, 312, 42), "继续闯关 [Esc]", true, 14)
+	th.seal_btn(ui, hits, "dg_resume", Rect2(x, y, 312, 42), "重试保存并继续 [Esc]" if ctrl.save_blocked else "继续闯关 [Esc]", true, 14)
 	th.tab_btn(ui, hits, "dg_to_hub", Rect2(x, y + 54, 150, 38), "返回青茅大厅", false, true, 13)
 	th.tab_btn(ui, hits, "dg_to_title", Rect2(x + 162, y + 54, 150, 38), "返回标题", false, true, 13)
 	th.tab_btn(ui, hits, "save", Rect2(x, y + 104, 150, 38), "保存地牢 [F5]", false, true, 13)
