@@ -280,11 +280,17 @@ func _on_window_resized() -> void:
 func _blur() -> void:
 	mouse_blocked = false
 	touch_controls.reset()
-	if brotato.run and brotato.phase_tag() == "wave":
+	if dungeon.active and dungeon.phase == "play":
+		dungeon.paused = true
+		queue_redraw()
+	elif brotato.run and brotato.phase_tag() == "wave":
 		paused = true
 		queue_redraw()
 
 func _save() -> void:
+	if dungeon.active:
+		notice("已保存地牢进度" if dungeon.save_run(dungeon_save_path) else "地牢保存失败，原存档未变")
+		return
 	if brotato.run and brotato.phase_tag() not in ["victory", "defeat"]:
 		notice("已保存本局进度" if brotato.save_run(save_path) else "保存失败，原存档未变")
 	else:
