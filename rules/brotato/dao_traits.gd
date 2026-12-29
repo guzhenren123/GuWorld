@@ -13,6 +13,11 @@ const MAX_CONFLICT_PENALTY_V2 := 0.50
 const MAX_CONFLICT_MITIGATION_V2 := 0.80
 
 
+static func _milestone_level(insight: Dictionary, cult: Dictionary, path: String) -> int:
+	var prof_map: Dictionary = cult.get("proficiency", {})
+	return maxi(int(insight.get(path, 0)), CULT_V2.proficiency_to_milestone(float(prof_map.get(path, 0.0))))
+
+
 static func compute_multiplier_from_marks(marks: Dictionary, insight: Dictionary, path: String, cult: Dictionary, diverse_count: int = 0, talent_same_bonus_pct: float = 0.0, talent_conflict_reduce: float = 0.0) -> Dictionary:
 	var target: int = int(marks.get(path, 0))
 	var raw_other := 0
@@ -42,7 +47,7 @@ static func compute_multiplier_from_marks(marks: Dictionary, insight: Dictionary
 		r_mitigation += EXTREME.get_global_conflict_mitigation(physique_key)
 
 	if path != "transformation" and per_path_disc.has("transformation"):
-		var t_ins: int = int(insight.get("transformation", 0))
+		var t_ins: int = _milestone_level(insight, cult, "transformation")
 		var t_lim := 0
 		if t_ins >= 100: t_lim = 80
 		elif t_ins >= 75: t_lim = 60
@@ -50,12 +55,12 @@ static func compute_multiplier_from_marks(marks: Dictionary, insight: Dictionary
 		elif t_ins >= 25: t_lim = 20
 		per_path_disc["transformation"] = int(per_path_disc["transformation"]) + mini(int(marks.get("transformation", 0)), t_lim)
 
-	var heaven_m: int = int(insight.get("heaven", 0))
+	var heaven_m: int = _milestone_level(insight, cult, "heaven")
 	if heaven_m >= 100:
 		r_mitigation += 0.22
 	elif heaven_m >= 50:
 		r_mitigation += 0.10
-	var form_m: int = int(insight.get("formation", 0))
+	var form_m: int = _milestone_level(insight, cult, "formation")
 	if form_m >= 100 and diverse_count >= 4:
 		r_mitigation += 0.18
 	elif form_m >= 75 and diverse_count >= 3:

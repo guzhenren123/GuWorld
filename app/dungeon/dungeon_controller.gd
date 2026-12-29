@@ -70,7 +70,7 @@ func start(brotato, start_arena_id: String, combat_audio) -> void:
 	var ch: Dictionary = brotato.defs.characters[clampi(int(brotato.setup_char), 0, brotato.defs.characters.size() - 1)]
 	var sws: Array = brotato._starting_weapons_for(ch)
 	var wid := str(sws[clampi(int(brotato.setup_weapon), 0, maxi(0, sws.size() - 1))]) if not sws.is_empty() else "weapon_ri_moon_blade"
-	dsim.start_expedition(brotato.defs, str(ch["id"]), wid, start_arena_id, str(brotato.setup_difficulty), int(brotato.setup_seed), combat_audio)
+	dsim.start_expedition(brotato.defs, str(ch["id"]), wid, start_arena_id, str(brotato.setup_difficulty), int(brotato.setup_seed), combat_audio, str(brotato.setup_dao_mode))
 	dsim.sim.combat_mode = "guigu" if bool(brotato.guigu_mode) else "auto"
 	_reset_motion()
 	active = true
@@ -131,6 +131,7 @@ func load_run(brotato, path: String, combat_audio) -> bool:
 	brotato.setup_weapon = maxi(0, starters.find(dsim.state.start_weapon_id))
 	brotato.setup_seed = dsim.run.rng.seed
 	brotato.setup_difficulty = dsim.run.difficulty_id
+	brotato.setup_dao_mode = dsim.run.dao_mode
 	active = true
 	phase = "victory" if dsim.campaign_won else ("defeat" if dsim.player_dead else "play")
 	paused = phase == "play"

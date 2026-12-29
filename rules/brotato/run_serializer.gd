@@ -12,6 +12,7 @@ static func snapshot(run) -> Dictionary:
 		"char_id": run.char_id,
 		"arena_id": run.arena_id,
 		"difficulty_id": run.difficulty_id,
+		"dao_mode": run.dao_mode,
 		"wave": run.wave,
 		"gold": run.gold,
 		"rough_stones": (run.rough_stones as Array).duplicate(true),
@@ -68,6 +69,7 @@ static func _restore_weapons(run, saved: Array) -> void:
 	for weapon in run.weapons:
 		var definition: Dictionary = run.defs.weapons_by_id[str(weapon["id"])]
 		weapon["path"] = str(definition.get("path", weapon.get("path", "moon")))
+		weapon.erase("quality")
 
 	# Earlier builds sometimes saved a sorted inventory with the old natal slot.
 	var natal: Dictionary = run.refinement.get("natal_gu", {})
@@ -154,6 +156,7 @@ static func restore(run, raw: Variant, in_wave := false) -> bool:
 	run.char_def = run.defs.characters_by_id[cid]
 	run.arena = run.defs.arenas_by_id.get(aid, run.arena)
 	run.difficulty_id = DIFFICULTY.normalize(str(d.get("difficulty_id", DIFFICULTY.STANDARD)))
+	run.dao_mode = run.normalize_dao_mode(str(d.get("dao_mode", "casual")))
 	run.wave = clampi(int(d.get("wave", 1)), 1, int(run.max_waves))
 	run.gold = maxi(0, int(d.get("gold", 30)))
 	run.rough_stones = (d.get("rough_stones", []) as Array).duplicate(true) if d.get("rough_stones", []) is Array else []
@@ -232,6 +235,18 @@ static func restore(run, raw: Variant, in_wave := false) -> bool:
 	if d.get("insight") is Dictionary:
 		for k in (d["insight"] as Dictionary).keys():
 			run.insight[str(k)] = int(d["insight"][k])
+	# Merge legacy insight into proficiency only for pre-Phase-1 saves (missing dao_mode)
+	# so exact V2 snapshot roundtrips remain byte-for-byte identical.
+	if not d.has("dao_mode"):
+		var prof_restore: Dictionary = run.cult.get("proficiency", {})
+		for pk in run.insight.keys():
+			var ps := str(pk)
+			var iv := int(run.insight[ps])
+			if iv > 0:
+				var min_prof := float(run.CULT_V2.milestone_to_proficiency(iv))
+				if float(prof_restore.get(ps, 0.0)) < min_prof:
+					prof_restore[ps] = min_prof
+		run.cult["proficiency"] = prof_restore
 	run.dao_talents.clear()
 	if d.get("dao_talents") is Dictionary:
 		for pk in (d["dao_talents"] as Dictionary).keys():

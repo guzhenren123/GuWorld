@@ -37,12 +37,12 @@ var _rewound_battle_serial := -1
 
 
 func start_expedition(defs, char_id: String, weapon_id: String, start_arena_id: String,
-		difficulty_id: String, seed_val: int, combat_audio = null) -> void:
+		difficulty_id: String, seed_val: int, combat_audio = null, dao_mode: String = "casual") -> void:
 	state = DUNGEON_STATE.new()
 	var rng_init := RandomNumberGenerator.new()
 	rng_init.seed = seed_val
 	state.init_expedition(start_arena_id, rng_init)
-	run = RUN_STATE.new(defs, char_id, weapon_id, state.arena_id, seed_val, difficulty_id)
+	run = RUN_STATE.new(defs, char_id, weapon_id, state.arena_id, seed_val, difficulty_id, dao_mode)
 	run.awakening_pending = false
 	state.start_weapon_id = str(run.weapons[0]["id"])
 	campaign_won = false
@@ -657,6 +657,6 @@ static func _valid_run_payload(raw: Dictionary) -> bool:
 	if not raw.get("weapons") is Array or raw.weapons.is_empty():
 		return false
 	for weapon in raw.weapons:
-		if not weapon is Dictionary or not weapon.get("id") is String or not weapon.get("tier") is int or not weapon.get("rank5") is bool or not weapon.get("quality") is String or not weapon.get("path") is String or not _numeric_fields(weapon, ["kills", "dmg"]):
+		if not weapon is Dictionary or not weapon.get("id") is String or not weapon.get("tier") is int or not weapon.get("rank5") is bool or (weapon.has("quality") and not weapon.get("quality") is String) or not weapon.get("path") is String or not _numeric_fields(weapon, ["kills", "dmg"]):
 			return false
 	return true

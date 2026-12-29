@@ -75,7 +75,7 @@ static func compute_stats(run, trait_temp_stats: Dictionary = {}, added_weapon_p
 	for tk in trait_temp_stats.keys():
 		out[str(tk)] = int(out.get(str(tk), 0)) + int(trait_temp_stats[tk])
 
-	out["stat_luck"] = int(out["stat_luck"]) - int(run.cicada_uses) * int(run.CICADA_LUCK_COST)
+	out["stat_luck"] = int(out["stat_luck"]) - int(run.cicada_uses) * int(run.cicada_luck_cost())
 	var max_hp := maxi(5, int(out["stat_max_hp"]))
 	var move_spd := clampf(215.0 * (1.0 + float(out["stat_speed"]) / 100.0), 110.0, 440.0)
 	out["max_hp"] = max_hp
@@ -102,40 +102,32 @@ static func effective_weapon_stats(run, slot: int, st: Dictionary) -> Dictionary
 	var w: Dictionary = run.weapons[slot]
 	var gu_rank: int = int(run.get_weapon_gu_rank(w))
 	var td: Dictionary = run.weapon_tier_data(w)
+	var wdef: Dictionary = (run.defs.weapons_by_id as Dictionary).get(str(w.get("id", "")), {})
+	var path: String = str(w.get("path", wdef.get("path", "moon")))
+	var is_attack := not bool(wdef.get("utility", false))
+
+	# Factor 1: Gu base damage (explicit rank template + canon physical/body scalings only).
 	var base_dmg: float = float(td.get("damage", 8))
 	var scalings: Array = td.get("scaling", [])
 	for pair in scalings:
 		if pair is Array and (pair as Array).size() >= 2:
 			var skey: String = str(pair[0])
+			if skey in ["stat_elemental_damage", "stat_ranged_damage", "stat_engineering", "stat_harvesting"]:
+				continue
 			var coef: float = float(pair[1])
 			base_dmg += float(st.get(skey, 0)) * coef
+	base_dmg = maxf(1.0, base_dmg)
 
-	var dmg_pct: float = 1.0 + float(st.get("percent_damage", 0)) / 100.0
-	var dmg: float = maxf(1.0, base_dmg * maxf(0.25, dmg_pct))
 	var rng_px: float = float(td.get("range", 240)) + float(st.get("range", 0)) * 0.55
 	var crit_ch: float = float(td.get("crit_chance", 0.05)) + float(st.get("crit_chance", 0)) / 100.0
-
-	if gu_rank == 5:
-		dmg *= 1.30
-		crit_ch += 0.06
-		rng_px *= 1.12
-
-	var qbonus := REFINE.quality_bonus_stats(str(w.get("quality", "normal")))
-	dmg *= float(qbonus["dmg_mult"])
-	var cd_frames := weapon_cooldown_frames(gu_rank, td, qbonus)
-	crit_ch += float(qbonus["crit_add"])
-	rng_px *= float(qbonus["range_mult"])
-
-	var wdef: Dictionary = (run.defs.weapons_by_id as Dictionary).get(str(w.get("id", "")), {})
-	var path: String = str(w.get("path", wdef.get("path", "moon")))
-	if str(w.id) == "weapon_ri_moon_blade" and int(run.items.get("item_ri_little_light_gu", 0)) > 0:
-		dmg *= 1.20
+	var cd_frames := weapon_cooldown_frames(gu_rank, td)
 	if wdef.get("kind", "") == "melee":
 		rng_px += 9.0
+
+	# Factor 2: Dao marks amplification x cross-path conflict.
 	var pmods := DAO_TALENT.aggregate_path_mods(run.dao_talents, path, run.defs.paths)
-	var dao_mult: Dictionary = run.dao_multiplier_for(path)
-	dmg *= float(dao_mult["multiplier"])
-	dmg *= (1.0 + float(pmods.get("path_dmg_pct", 0.0)))
+	var dao_mult_info: Dictionary = run.dao_multiplier_for(path)
+	var dao_mult: float = float(dao_mult_info["multiplier"])
 	crit_ch += float(pmods.get("path_crit_add", 0.0))
 	rng_px += float(pmods.get("path_range_add", 0.0))
 
@@ -143,40 +135,47 @@ static func effective_weapon_stats(run, slot: int, st: Dictionary) -> Dictionary
 	var prof_info := CULT_V2.get_proficiency_info(cult, path)
 	crit_ch += float(prof_info.get("crit", 0.0))
 
+	# Factor 3: Single additive cultivation status pool (transparent breakdown, zero hidden multipliers).
+	var pct_dmg := float(st.get("percent_damage", 0)) / 100.0
+	var path_dmg := float(pmods.get("path_dmg_pct", 0.0))
 	var p_rank: int = clampi(int(cult.get("zhuanshu", 1)), 1, 5)
+	var rank_suppress := 0.0
 	if p_rank > gu_rank:
 		var per_rank := 0.09 if (cult.get("perks", []) as Array).has("yazhi") else 0.05
-		dmg *= (1.0 + float(p_rank - gu_rank) * per_rank)
-
-	dmg *= CULT_V2.combat_essence_power(cult)
-	if CULT_V2.combat_essence_ratio(cult) >= CULT_V2.ESSENCE_RICH_RATIO and (cult.get("perks", []) as Array).has("houji"):
-		dmg *= 1.12
-
-	if str(cult.get("essence_policy", "balanced")) == "primary_gu" and slot == int(cult.get("primary_weapon_slot", 0)):
-		dmg *= 1.12
-
+		rank_suppress = float(p_rank - gu_rank) * per_rank
+	var essence_delta := CULT_V2.combat_essence_power(cult) - 1.0
+	var houji_bonus := 0.12 if (CULT_V2.combat_essence_ratio(cult) >= CULT_V2.ESSENCE_RICH_RATIO and (cult.get("perks", []) as Array).has("houji")) else 0.0
+	var primary_bonus := 0.12 if (str(cult.get("essence_policy", "balanced")) == "primary_gu" and slot == int(cult.get("primary_weapon_slot", 0))) else 0.0
 	var tkey := "slot_%d" % slot
-	if int(((run.refinement as Dictionary).get("injured_weapons", {}) as Dictionary).get(tkey, 0)) > 0:
-		dmg *= 0.85
+	var injury_pen := -0.15 if int(((run.refinement as Dictionary).get("injured_weapons", {}) as Dictionary).get(tkey, 0)) > 0 else 0.0
+	var status_mod := pct_dmg + path_dmg + rank_suppress + essence_delta + houji_bonus + primary_bonus + injury_pen
+	var status_mult := maxf(0.35, 1.0 + status_mod)
 
-	var is_attack := not bool(wdef.get("utility", false))
-	if is_attack:
-		var role_dmg_mults: Array = [2.10, 2.35, 2.65, 3.00]
-		dmg *= float(role_dmg_mults[clampi(gu_rank - 1, 0, 3)])
-		var atk_share_mults: Array = [1.00, 0.72, 0.58, 0.48]
-		var atk_cnt := clampi((run.find_role_slots("attack") as Array).size(), 1, 4)
-		dmg *= float(atk_share_mults[atk_cnt - 1])
+	# Factor 4: Gu-specific passives (no quality tier, no hidden role/slot-sharing penalties).
+	var passive_mult := 1.20 if (str(w.id) == "weapon_ri_moon_blade" and int(run.items.get("item_ri_little_light_gu", 0)) > 0) else 1.0
+	var dmg: float = maxf(1.0, base_dmg * dao_mult * status_mult * passive_mult)
 	var eff_cd := effective_weapon_cooldown(cult, cd_frames, st, pmods, 24.0 if not is_attack else 3.2)
-	if is_attack:
-		eff_cd = maxf(0.11, eff_cd * 0.68)
 	return {
-		"damage": maxf(1.0, dmg),
+		"damage": dmg,
+		"base_damage": base_dmg,
+		"dao_mult": dao_mult,
+		"status_mult": status_mult,
+		"passive_mult": passive_mult,
+		"status_breakdown": {
+			"percent_damage": pct_dmg,
+			"path_dmg_pct": path_dmg,
+			"rank_suppress": rank_suppress,
+			"essence_delta": essence_delta,
+			"houji_bonus": houji_bonus,
+			"primary_bonus": primary_bonus,
+			"injury_penalty": injury_pen,
+		},
 		"cooldown": eff_cd,
 		"cooldown_frames": cd_frames,
 		"range": clampf(rng_px, 68.0, 760.0),
 		"crit_chance": clampf(crit_ch, 0.0, 0.95),
 		"crit_damage": float(td.get("crit_damage", 1.5)) + float(pmods.get("path_crit_dmg", 0.0)),
-		"piercing": int(td.get("piercing", 0)) + (1 if int((run.insight as Dictionary).get("space", 0)) >= 25 else 0) + int(pmods.get("path_pierce_add", 0)),
+		"piercing": int(td.get("piercing", 0)) + (1 if int(run.path_mastery_level("space")) >= 25 else 0) + int(pmods.get("path_pierce_add", 0)),
 		"bounce": int(td.get("bounce", 0)),
 		"nb_projectiles": int(td.get("nb_projectiles", 1)) + int(pmods.get("path_proj_add", 0)),
 		"spread": float(td.get("spread", 0.15)),
@@ -187,9 +186,8 @@ static func effective_weapon_stats(run, slot: int, st: Dictionary) -> Dictionary
 	}
 
 
-static func weapon_cooldown_frames(rank: int, tier: Dictionary, quality: Dictionary) -> float:
-	var rank_factor := 0.92 if rank == 5 else 1.0
-	return float(tier.get("cooldown", 45)) * rank_factor * float(quality["cd_mult"])
+static func weapon_cooldown_frames(_rank: int, tier: Dictionary) -> float:
+	return float(tier.get("cooldown", 45))
 
 
 static func effective_weapon_cooldown(cult: Dictionary, frames: float, stats: Dictionary, path_mods: Dictionary, limit: float = 3.2) -> float:
@@ -213,7 +211,8 @@ static func calc_weapon_essence_cost(run, weapon: Dictionary, frames: float, pat
 		frames = 1.0
 		cost_weight = float(definition["cost"]) / 30.0
 	else:
-		cost_weight *= 0.78
+		# Compensate for baked 0.68x attack cooldown so per-cast essence matches prior balance.
+		cost_weight *= (0.78 / 0.68)
 	if bool(run.can_use_lotus_bridge(weapon)):
 		cost_weight *= 1.5
 	elif bool(cultivation.get("overcast_enabled", false)) and int(run.get_weapon_gu_rank(weapon)) == int(cultivation.get("zhuanshu", 1)) + 1:

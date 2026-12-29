@@ -77,7 +77,8 @@ static func draw(comp, ui: CanvasItem, paint, th, run: Object, hits: Array, r: R
 			th.pill(ui, Rect2(cr.end.x - 46, cr.position.y + 7, 40, 17), "+%d点" % t_avail, th.c("cinnabar") if mcs else pcol, 9)
 		elif t_spent > 0:
 			th.txt(ui, "bold", Vector2(cr.end.x - 40, cr.position.y + 20), "%d/%d" % [t_spent, t_earned], 10, th.readable_accent(pcol))
-		th.txt(ui, "body", cr.position + Vector2(18, 42), "道痕 %d · 心印 %d" % [mk_v, ins_v], 11, th.c("accent") if (t_avail > 0 or ins_v >= 25) else th.c("ink_muted"))
+		var prof_c := CULT_V2.get_proficiency_info(run.cult, p)
+		th.txt(ui, "body", cr.position + Vector2(18, 42), "道痕 %d · %s" % [mk_v, str(prof_c["name"])], 11, th.c("accent") if (t_avail > 0 or ins_v >= 25) else th.c("ink_muted"))
 		hits.append({"id": "dao_sel:%s" % p, "rect": cr, "enabled": true})
 
 	var rows_used := int(ceil(float(members.size()) / 3.0))
@@ -146,10 +147,10 @@ static func draw(comp, ui: CanvasItem, paint, th, run: Object, hits: Array, r: R
 	var sw_y: float = right.position.y + 14.0
 	if mcs:
 		th.tab_btn(ui, hits, "dao_view:tree", Rect2(right.end.x - 18.0 - sw_w * 2.0 - 4.0, sw_y, sw_w, 28), "天赋星图", view_mode == "tree", true, 11)
-		th.tab_btn(ui, hits, "dao_view:milestones", Rect2(right.end.x - 18.0 - sw_w, sw_y, sw_w, 28), "心印质变", view_mode == "milestones", true, 11)
+		th.tab_btn(ui, hits, "dao_view:milestones", Rect2(right.end.x - 18.0 - sw_w, sw_y, sw_w, 28), "境界质变", view_mode == "milestones", true, 11)
 	else:
 		th.btn(ui, hits, "dao_view:tree", Rect2(right.end.x - 18.0 - sw_w * 2.0 - 4.0, sw_y, sw_w, 28), "天赋星图", view_mode == "tree", true, view_mode == "tree", 11)
-		th.btn(ui, hits, "dao_view:milestones", Rect2(right.end.x - 18.0 - sw_w, sw_y, sw_w, 28), "心印质变", view_mode == "milestones", true, view_mode == "milestones", 11)
+		th.btn(ui, hits, "dao_view:milestones", Rect2(right.end.x - 18.0 - sw_w, sw_y, sw_w, 28), "境界质变", view_mode == "milestones", true, view_mode == "milestones", 11)
 
 	ry += 18.0
 	var next_str := "下点需 %d 痕" % next_mk if next_mk > 0 else "已满阶"
@@ -332,7 +333,7 @@ static func _draw_dao_talent_tree_view(comp, ui: CanvasItem, th, run: Object, hi
 
 static func _draw_dao_milestones_view(comp, ui: CanvasItem, paint, th, run: Object, hits: Array, _right: Rect2, rx: float, rw: float, ry: float, ins_s: int, sp_col: Color, prof: Dictionary, main_p: String, locked: bool) -> void:
 	var sel_p: String = str(comp.sel_path)
-	th.txt(ui, "body", Vector2(rx, ry + 8), "熟练度：%s (%.0f/%.0f) · 心印满 25/50/75/100 自动激活以下质变" % [str(prof["name"]), float(prof["value"]), float(prof["cap"])], 11, th.c("ink_primary"))
+	th.txt(ui, "body", Vector2(rx, ry + 8), "流派境界：%s (熟练度 %.0f/%.0f) · 达 101/301/701/1501 自动激活质变" % [str(prof["name"]), float(prof["value"]), float(prof["cap"])], 11, th.c("ink_primary"))
 	ry += 16.0
 	var material_x := rx
 	if paint.draw_material(ui, sel_p, Vector2(rx + 14, ry + 7), 28.0):
@@ -341,19 +342,20 @@ static func _draw_dao_milestones_view(comp, ui: CanvasItem, paint, th, run: Obje
 	ry += 24.0
 
 	var bar_r := Rect2(rx, ry, rw, 18)
-	th.bar(ui, bar_r, float(ins_s) / 100.0, sp_col, "心印进度 %d / 100" % ins_s, 10)
+	var eff_lvl := maxi(ins_s, CULT_V2.proficiency_to_milestone(float(prof["value"])))
+	th.bar(ui, bar_r, clampf(float(prof["value"]) / 1501.0, 0.0, 1.0), sp_col, "熟练进度 %.0f / 1501 · %s" % [float(prof["value"]), str(prof["name"])], 10)
 	for tk in [25, 50, 75]:
-		var tx := bar_r.position.x + bar_r.size.x * (float(tk) / 100.0)
+		var tx := bar_r.position.x + bar_r.size.x * (CULT_V2.milestone_to_proficiency(tk) / 1501.0)
 		ui.draw_line(Vector2(tx, bar_r.position.y), Vector2(tx, bar_r.end.y), Color(1, 1, 1, 0.72), 1.4)
 	ry += 26.0
 
 	var milestones: Dictionary = run.defs.paths.get("milestones", {}).get(sel_p, {})
 	for thres in [25, 50, 75, 100]:
-		var unlocked: bool = ins_s >= thres
+		var unlocked: bool = eff_lvl >= thres
 		var m_r := Rect2(rx, ry, rw, 48)
 		th.panel(ui, m_r, "bg_card_alt" if unlocked else "bg_sidebar", "accent" if unlocked else "border_warm", 1.5 if unlocked else 1.0)
 		ui.draw_rect(Rect2(m_r.position.x, m_r.position.y, 4.0, m_r.size.y), sp_col if unlocked else th.c("border_warm"), true)
-		th.txt(ui, "bold", m_r.position + Vector2(12, 18), "心印 %d 质变" % thres, 12, th.c("accent") if unlocked else th.c("ink_muted"))
+		th.txt(ui, "bold", m_r.position + Vector2(12, 18), "境界 %d 质变（熟练 %.0f）" % [thres, CULT_V2.milestone_to_proficiency(thres)], 12, th.c("accent") if unlocked else th.c("ink_muted"))
 		var mb_r := Rect2(m_r.end.x - 62, m_r.position.y + 6, 54, 17)
 		if unlocked:
 			th.pill(ui, mb_r, "已觉醒", sp_col, 9)

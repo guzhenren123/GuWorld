@@ -474,12 +474,9 @@ static func shop_weapon_timing(run, off: Dictionary, status: Dictionary, stats: 
 	var w_path := str(weapon.get("path", (run.defs.weapons_by_id.get(str(weapon.get("id", "")), {}) as Dictionary).get("path", "moon")))
 	var mods := DAO_TALENT.aggregate_path_mods(run.dao_talents, w_path, run.defs.paths)
 	var rank: int = int(run.get_weapon_gu_rank(weapon))
-	var frames: float = float(run._weapon_cooldown_frames(rank, run.weapon_tier_data(weapon),
-		REFINE.quality_bonus_stats(str(weapon["quality"]))))
+	var frames: float = float(run._weapon_cooldown_frames(rank, run.weapon_tier_data(weapon)))
 	var is_attack := not bool(run.is_utility_gu(str(weapon["id"])))
 	var cd: float = float(run._effective_weapon_cooldown(frames, stats, mods, 24.0 if not is_attack else 3.2))
-	if is_attack:
-		cd = maxf(0.11, cd * 0.68)
 	return {
 		"essence": float(run._weapon_essence_cost(weapon, frames, float(mods.get("essence_save_pct", 0.0)), cultivation)),
 		"cooldown": cd,

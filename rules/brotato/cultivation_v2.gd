@@ -549,3 +549,27 @@ static func available_perk_ids(cult: Dictionary) -> Array[String]:
 		if not owned.has(pid):
 			out.append(pid)
 	return out
+
+
+static func proficiency_to_milestone(prof_val: float) -> int:
+	if prof_val >= 1501.0:
+		return 100
+	if prof_val >= 701.0:
+		return 75 + int(floor((prof_val - 701.0) / 800.0 * 25.0))
+	if prof_val >= 301.0:
+		return 50 + int(floor((prof_val - 301.0) / 400.0 * 25.0))
+	if prof_val >= 101.0:
+		return 25 + int(floor((prof_val - 101.0) / 200.0 * 25.0))
+	return clampi(int(floor(prof_val / 101.0 * 25.0)), 0, 24)
+
+
+static func milestone_to_proficiency(score: int) -> float:
+	if score >= 100:
+		return 1501.0
+	if score >= 75:
+		return 701.0 + float(score - 75) / 25.0 * 800.0
+	if score >= 50:
+		return 301.0 + float(score - 50) / 25.0 * 400.0
+	if score >= 25:
+		return 101.0 + float(score - 25) / 25.0 * 200.0
+	return maxf(0.0, float(score) / 25.0 * 101.0)

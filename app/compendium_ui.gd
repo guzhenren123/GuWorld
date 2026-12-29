@@ -557,17 +557,16 @@ func _draw_refine_tab(ui: CanvasItem, paint, th, run: Object, hits: Array, r: Re
 	if sel_weapon >= 0 and sel_weapon < run.weapons.size():
 		var tw: Dictionary = run.weapons[sel_weapon]
 		var twd: Dictionary = run.defs.weapons_by_id.get(str(tw["id"]), {})
-		var tq: String = str(tw.get("quality", "normal"))
-		var tq_col: Color = Color.html(str(REFINE.QUALITY_COLORS.get(tq, "#b59049")))
 		var t_natal: bool = run.is_weapon_natal(sel_weapon)
 		paint.draw_file(ui, str(twd.get("icon", "")), tgt_r.position + Vector2(20, 19), Vector2(26, 26))
-		th.txt(ui, "bold", tgt_r.position + Vector2(40, 23), "目标槽 %d：%s · %d转 · [%s]%s" % [
+		th.txt(ui, "bold", tgt_r.position + Vector2(40, 23), "目标槽 %d：%s · %d转%s" % [
 			sel_weapon + 1, str(twd.get("name", "")).split("（")[0], run.get_weapon_gu_rank(tw),
-			str(REFINE.QUALITY_LABELS.get(tq, "凡品")), " [本命]" if t_natal else ""],
-			12, tq_col.darkened(0.34 if th.is_light() else 0.0) if tq != "normal" else th.c("ink_title"))
+			" [本命]" if t_natal else ""],
+			12, th.c("accent") if t_natal else th.c("ink_title"))
 	else:
 		th.txt(ui, "body", tgt_r.position + Vector2(12, 23), "当前未选中升转武器槽（可在商铺补给页点选武器）", 11, th.c("ink_muted"))
-	th.txt(ui, "body", Vector2(tgt_r.end.x - 166, tgt_r.position.y + 23), "全槽完美 → 极品 / 异变", 10, th.c("accent"))
+	var mode_tip := "硬核 · 无硬保底 / 本命双倍反噬" if run.is_hardcore() else "休闲 · 双败必成 / 不毁主蛊"
+	th.txt(ui, "body", Vector2(tgt_r.end.x - 196, tgt_r.position.y + 23), mode_tip, 10, th.c("accent"))
 
 	# Recipe List
 	var recs: Array = run.ext.recipes_full.get(cat_ids[ref_cat], [])
@@ -578,7 +577,7 @@ func _draw_refine_tab(ui: CanvasItem, paint, th, run: Object, hits: Array, r: Re
 		var cr := Rect2(left.position.x + 20, ry, left.size.x - 40, 70)
 		var chk: Dictionary = run.preview_recipe_check(rec, {"style": ref_style, "weapon_slot": sel_weapon, "use_dao_material": use_dao_mat, "use_substitute": use_sub_mat})
 		th.panel(ui, cr, "bg_card_alt" if bool(chk["ok"]) else "bg_sidebar", "accent" if bool(chk["ok"]) else "border_warm", 1.5 if bool(chk["ok"]) else 1.0)
-		var pity := REFINE.is_guaranteed_pity(run.refinement, str(rec["id"]))
+		var pity := REFINE.is_guaranteed_pity(run.refinement, str(rec["id"]), run.dao_mode)
 		th.txt(ui, "bold", cr.position + Vector2(12, 22), "%s · %d元石%s" % [str(rec["name"]), int(chk.get("gold", rec["gold"])), " [双败必成!]" if pity else ""], 14, th.c("ink_title"))
 		th.draw_wrapped(ui, "body", cr.position + Vector2(12, 40), cr.size.x - 165, str(rec.get("desc", "")), 11, th.c("ink_primary"), 15.0, 2)
 		var b_lbl := "入炉炼制" if bool(chk["ok"]) else str(chk.get("reason", "不可"))

@@ -196,13 +196,11 @@ static func draw(comp, ui: CanvasItem, paint, th, run: Object, hits: Array, r: R
 			var w: Dictionary = run.weapons[w_idx]
 			var wd: Dictionary = run.defs.weapons_by_id.get(str(w["id"]), {})
 			var is_s: bool = (w_idx == sel_w)
-			var qg: String = str(w.get("quality", "normal"))
-			var qcol: Color = Color.html(str(REFINE.QUALITY_COLORS.get(qg, "#c9a452")))
 			var is_nat: bool = run.is_weapon_natal(w_idx)
 			var injured: bool = int((run.refinement.get("injured_weapons", {}) as Dictionary).get("slot_%d" % w_idx, 0)) > 0
 			ui.draw_rect(wr, th.c("bg_card_alt" if is_s else "bg_sidebar"), true)
-			ui.draw_rect(Rect2(wr.position.x, wr.position.y, wr.size.x, 4.0), qcol, true)
-			ui.draw_rect(wr, th.c("accent") if is_s else (qcol if qg != "normal" else th.c("border_warm")), false, 2.3 if is_s else 1.2)
+			ui.draw_rect(Rect2(wr.position.x, wr.position.y, wr.size.x, 4.0), th.c("accent" if is_nat else "border_gold"), true)
+			ui.draw_rect(wr, th.c("accent") if is_s else th.c("border_warm"), false, 2.3 if is_s else 1.2)
 
 			var box_sz := 34.0 if compact else 44.0
 			var text_x := box_sz + 9.0
@@ -223,10 +221,8 @@ static func draw(comp, ui: CanvasItem, paint, th, run: Object, hits: Array, r: R
 			ui.draw_rect(r_pill, th.c("pill_bg"), true)
 			ui.draw_rect(r_pill, th.c("border_warm"), false, 1.0)
 			th.txt_center(ui, "bold", r_pill, role_name, 9 if compact else 10, th.c("accent"))
-			var qstr: String = "" if qg == "normal" else str(REFINE.QUALITY_LABELS.get(qg, ""))
-			var tag_s := "%d转%s" % [run.get_weapon_gu_rank(w), ("·" + qstr) if qstr != "" else ""]
-			var qtxt_col: Color = (qcol.darkened(0.34) if th.is_light() else qcol) if qg != "normal" else th.c("accent")
-			th.txt(ui, "bold", wr.position + Vector2(text_x, 39), tag_s, 9 if compact else 10, qtxt_col)
+			var tag_s := "%d转" % run.get_weapon_gu_rank(w)
+			th.txt(ui, "bold", wr.position + Vector2(text_x, 39), tag_s, 9 if compact else 10, th.c("accent"))
 			if run.is_weapon_overcast(w_idx):
 				th.txt(ui, "bold", wr.position + Vector2(text_x, 53), "越阶×2.2", 9 if compact else 10, Color("e86b52"))
 			elif not run.can_activate_weapon(w_idx):

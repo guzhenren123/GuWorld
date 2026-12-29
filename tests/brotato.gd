@@ -695,7 +695,7 @@ func _test_soul_and_refinement() -> void:
 		var ab := Refine.abort_orbit(sess, hll.cult)
 		check(str(ab.get("status", "")) == "embryo", "abort at >=33% saves embryo")
 
-		# Test supreme (human all-perfect) & mutated (substitute/hairy all-perfect)
+		# Test quality removal (no grade field) & all_perfect bonus flag
 		var sess2 := hll.begin_orbit_refinement(upg_rec, {"style": "human", "weapon_slot": 0})
 		check(bool(sess2.get("ok", false)), "second orbit opened")
 		for _r in range((sess2.get("slots", []) as Array).size()):
@@ -703,7 +703,8 @@ func _test_soul_and_refinement() -> void:
 			sl["angle"] = -PI * 0.5
 			Refine.trigger_drop(sess2)
 		var fin := hll.finish_orbit_refinement(sess2, 0.001)
-		check(str(fin.get("status", "")) == "success" and str(fin.get("grade", "")) == "supreme", "all-perfect human style grants supreme quality")
+		check(str(fin.get("status", "")) == "success" and bool(fin.get("all_perfect", false)) and not fin.has("grade")
+			and not hll.weapons[0].has("quality"), "all-perfect human style records flag without quality tier")
 		hll.refinement["dao_materials"] = {"moon": 5}
 		hll.weapons[0]["tier"] = 0
 		var sess3 := hll.begin_orbit_refinement(upg_rec, {"style": "human", "use_substitute": true, "weapon_slot": 0})
@@ -713,12 +714,31 @@ func _test_soul_and_refinement() -> void:
 			sl3["angle"] = -PI * 0.5
 			Refine.trigger_drop(sess3)
 		var fin3 := hll.finish_orbit_refinement(sess3, 0.001)
-		check(str(fin3.get("status", "")) == "success" and str(fin3.get("grade", "")) == "mutated", "all-perfect with substitute/hairy grants mutated quality")
+		check(str(fin3.get("status", "")) == "success" and bool(fin3.get("all_perfect", false)) and not fin3.has("grade"),
+			"substitute refinement completes without mutated quality tier")
 
-	# Pity check: >=2 fails guarantees 100%
+	# Pity check: casual guarantees 100% on 2 fail streak; hardcore disables hard pity and doubles natal backlash
 	hll.refinement["recipe_failures"]["test_pity"] = 2
-	check(Refine.is_guaranteed_pity(hll.refinement, "test_pity"), "2 fail streaks activates pity")
-	check(absf(Refine.compute_success_chance(hll.refinement, 0.4, 0, 0, false, "test_pity") - 1.0) < 0.001, "pity grants 100% chance")
+	check(Refine.is_guaranteed_pity(hll.refinement, "test_pity", "casual"), "casual 2 fail streaks activates pity")
+	check(absf(Refine.compute_success_chance(hll.refinement, 0.4, 0, 0, false, "test_pity", "casual") - 1.0) < 0.001, "casual pity grants 100% chance")
+	check(not Refine.is_guaranteed_pity(hll.refinement, "test_pity", "hardcore"), "hardcore disables guaranteed 2-fail pity")
+	var hc_run := RunState.new(cat, "character_ri_bai_ning_bing", "weapon_ri_ice_blade", "qingmao", 901, "standard", "hardcore")
+	hc_run.gold = 200
+	hc_run.refinement["materials"] = {"mortal": 6, "spirit": 6, "rare": 6}
+	hc_run.refinement["natal_gu"] = {"type": "weapon", "slot": 0, "id": "weapon_ri_ice_blade"}
+	var hc_sess := hc_run.begin_orbit_refinement(upg_rec, {"style": "human", "weapon_slot": 0})
+	var hc_fail := hc_run.finish_orbit_refinement(hc_sess, 0.999)
+	check(str(hc_fail.get("status", "")) == "exploded" and float(hc_fail.get("soul_injury", 0.0)) >= 24.0
+		and not bool(hc_fail.get("destroy_main_gu", false)), "hardcore natal explosion doubles soul injury without destroying natal Gu")
+	var cas_run := RunState.new(cat, "character_ri_bai_ning_bing", "weapon_ri_ice_blade", "qingmao", 902, "standard", "casual")
+	cas_run.add_weapon("item_ri_jade_skin_gu")
+	cas_run.gold = 200
+	cas_run.refinement["materials"] = {"mortal": 6, "spirit": 6, "rare": 6}
+	cas_run.refinement["proficiency"] = 400.0
+	var cas_sess := cas_run.begin_orbit_refinement(upg_rec, {"style": "hairy", "weapon_slot": 0})
+	var cas_fail := cas_run.finish_orbit_refinement(cas_sess, 0.999)
+	check(str(cas_fail.get("status", "")) == "exploded" and not bool(cas_fail.get("destroy_main_gu", false)),
+		"casual mode never destroys the main Gu even in hairy style")
 
 	# Caravan material buy + 2-in-1 combine + sell + dismantle
 	var cm := hll.buy_caravan_material("mortal")
@@ -1186,21 +1206,35 @@ func _test_soul_attack_slot_unlock() -> void:
 		"snapshot/restore preserves all 7 soul-unlocked slots")
 	check(restored.next_attack_slot_soul_req().is_empty(), "max 4 attack slots reports no further unlock requirement")
 
-	# 5. 固定魂魄与同流派下验证 1/2/3/4 攻伐蛊火力分摊系数 [1.00, 0.72, 0.58, 0.48]
+	# 5. Zero hidden slot-sharing penalty: 1/2/3/4 attack Gu keep identical single-Gu damage
 	var bal_run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 979)
 	bal_run.soul["value"] = 2500.0
 	bal_run.cult["zhuanshu"] = 2
 	var fixed_st := bal_run.compute_stats()
-	var base_d := float(bal_run.effective_weapon_stats(0, fixed_st)["damage"])
+	var base_ws := bal_run.effective_weapon_stats(0, fixed_st)
+	var base_d := float(base_ws["damage"])
+	check(is_equal_approx(base_d, float(base_ws["base_damage"]) * float(base_ws["dao_mult"]) * float(base_ws["status_mult"]) * float(base_ws["passive_mult"])),
+		"4-factor transparent formula matches final weapon damage exactly")
 	bal_run.add_weapon("weapon_ri_moon_blade")
-	check(is_equal_approx(float(bal_run.effective_weapon_stats(0, fixed_st)["damage"]) / base_d, 0.72),
-		"2 attack Gu apply 0.72x per-slot sharing multiplier")
+	check(is_equal_approx(float(bal_run.effective_weapon_stats(0, fixed_st)["damage"]), base_d),
+		"2 attack Gu have no hidden per-slot damage penalty")
 	bal_run.add_weapon("weapon_ri_moon_blade")
-	check(is_equal_approx(float(bal_run.effective_weapon_stats(0, fixed_st)["damage"]) / base_d, 0.58),
-		"3 attack Gu apply 0.58x per-slot sharing multiplier")
+	check(is_equal_approx(float(bal_run.effective_weapon_stats(0, fixed_st)["damage"]), base_d),
+		"3 attack Gu have no hidden per-slot damage penalty")
 	bal_run.add_weapon("weapon_ri_moon_blade")
-	check(is_equal_approx(float(bal_run.effective_weapon_stats(0, fixed_st)["damage"]) / base_d, 0.48),
-		"4 attack Gu apply 0.48x per-slot sharing multiplier")
+	check(is_equal_approx(float(bal_run.effective_weapon_stats(0, fixed_st)["damage"]), base_d),
+		"4 attack Gu have no hidden per-slot damage penalty")
+	# Legacy save carrying quality is accepted and stripped; missing dao_mode defaults to casual
+	var q_snap := bal_run.snapshot()
+	q_snap["weapons"][0]["quality"] = "supreme"
+	q_snap.erase("dao_mode")
+	var q_loaded := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 979)
+	check(q_loaded.restore(q_snap) and not q_loaded.weapons[0].has("quality") and q_loaded.dao_mode == "casual",
+		"legacy quality field is stripped and missing dao_mode defaults to casual")
+	# Proficiency drives path mastery milestone without legacy insight field
+	q_loaded.insight["space"] = 0
+	q_loaded.cult["proficiency"]["space"] = 120.0
+	check(q_loaded.path_mastery_level("space") >= 25, "proficiency drives path mastery milestones directly")
 
 
 func _test_snapshot_persistence() -> void:
@@ -1636,7 +1670,6 @@ func _test_shop_purchase_preview() -> void:
 	run.add_weapon("item_ri_jade_skin_gu")
 	run.add_weapon("item_ri_hidden_stone_gu")
 	run.shop_offers[0] = moon.duplicate()
-	run.weapons[0]["quality"] = "supreme"
 	var rep := run.shop_offer_status(run.shop_offers[1])
 	check(rep["mode"] == "replaced" and bool(rep["ok"]) and int(rep["refund"]) > 0,
 		"a non-natal occupied role offers replacement with refund credit")
@@ -1652,7 +1685,7 @@ func _test_shop_purchase_preview() -> void:
 	check(run.weapons.size() == 4 and run.weapons[0]["tier"] == 1 and run.gold == 60
 		and is_equal_approx(float(upgrade["essence"]), run.weapon_essence_cost(0, stats))
 		and is_equal_approx(float(upgrade["cooldown"]), float(stats["cooldown"])),
-		"the upgrade preview matches the result including the equipped weapon's quality")
+		"the upgrade preview matches the resulting weapon essence and cooldown")
 
 
 func _test_gu_rank_curves_and_passives() -> void:
@@ -3554,7 +3587,6 @@ func _test_shop_binding(bt) -> void:
 
 	var white_ice := RunState.new(bt.defs, "character_ri_bai_ning_bing", moon, "qingmao", 42)
 	white_ice.gold = 100
-	white_ice.weapons[0]["quality"] = "spirit"
 	white_ice.add_weapon("item_ri_jade_skin_gu")
 	white_ice.add_weapon("item_ri_hidden_stone_gu")
 	white_ice.add_weapon("item_ri_control_ice")
@@ -3581,8 +3613,8 @@ func _test_shop_binding(bt) -> void:
 	check(not bool(_ui_button("w_natal").get("enabled", true)), "another slot cannot be bound once a natal Gu is set")
 	check(_click_ui_button("shop_buy:0"), "buy matching moon blade to merge into natal slot")
 	check(bt.run.weapons.size() == 4 and bt.run.is_weapon_natal(0)
-		and bt.run.get_weapon_gu_rank(bt.run.weapons[0]) == 2 and bt.run.weapons[0]["quality"] == "spirit",
-		"shop merge retains and upgrades the original natal Gu")
+		and bt.run.get_weapon_gu_rank(bt.run.weapons[0]) == 2 and not bt.run.weapons[0].has("quality"),
+		"shop merge retains and upgrades the original natal Gu without quality tier")
 	check(bt.run.refinement["injured_weapons"] == {"slot_2": 1, "slot_3": 2}, "merge keeps injuries intact")
 	_key(KEY_F9)
 	check(bt.run.is_weapon_natal(0) and bt.run.get_weapon_gu_rank(bt.run.weapons[0]) == 2,

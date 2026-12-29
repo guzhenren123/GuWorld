@@ -99,6 +99,7 @@ var setup_weapon := 0
 var setup_arena := 0
 var setup_seed := 42
 var setup_difficulty := DIFFICULTY.STANDARD
+var setup_dao_mode := RUN_STATE.DAO_MODE_CASUAL
 
 var awaken_sub := "main" # "main", "extreme_pick", "path_pick"
 var manual_aim := false
@@ -654,6 +655,7 @@ func open_save(raw: Variant, path := "") -> bool:
 	setup_weapon = clampi(int(raw.get("setup_weapon", starters.find(run.weapons[0].id))), 0, starters.size() - 1)
 	setup_seed = run.rng.seed
 	setup_difficulty = run.difficulty_id
+	setup_dao_mode = run.dao_mode
 	heroes.restore(run.char_def, raw.get("appearance", ""))
 	heroes.opened = false
 	meta_ui.close()
@@ -711,7 +713,7 @@ func start_new_run(char_idx: int = -1, weapon_idx: int = -1, arena_idx: int = -1
 	setup_weapon = clampi(weapon_idx if weapon_idx >= 0 else setup_weapon, 0, sws.size() - 1)
 	if seed_val >= 0:
 		setup_seed = seed_val
-	run = RUN_STATE.new(defs, str(ch["id"]), str(sws[setup_weapon]), str(ar["id"]), setup_seed, setup_difficulty)
+	run = RUN_STATE.new(defs, str(ch["id"]), str(sws[setup_weapon]), str(ar["id"]), setup_seed, setup_difficulty, setup_dao_mode)
 	run_meta_settled = false
 	meta_outbox = {}
 	discovery_pending = false
@@ -970,6 +972,9 @@ func on_action(act: String) -> String:
 				return "locked"
 			setup_difficulty = did_sel
 			return "ui"
+		if act.begins_with("set_dao_mode:"):
+			setup_dao_mode = RUN_STATE.normalize_dao_mode(act.trim_prefix("set_dao_mode:"))
+			return "ui"
 		if act == "start_run":
 			_ensure_valid_setup_selection()
 			start_new_run()
@@ -1102,6 +1107,7 @@ func on_action(act: String) -> String:
 			if run != null:
 				setup_seed = run.rng.seed
 				setup_difficulty = run.difficulty_id
+				setup_dao_mode = run.dao_mode
 			start_new_run()
 			return "save"
 		return ""

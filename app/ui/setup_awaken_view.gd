@@ -251,6 +251,12 @@ static func _draw_difficulty_picker(game, ui: CanvasItem, area: Rect2) -> void:
 		roundi(float(selected["attack_rate"]) * 100), roundi(float(selected["pressure_gain"]) * 100),
 		selected["shop_high_tier"], selected["opening_gold"], selected["wave_gold_bonus"]]
 	th.txt(ui, "ui", area.position + Vector2(12, 67), resources, 12, th.c("ink_muted"))
+	var dao_mode: String = str(game.setup_dao_mode)
+	var mw := 92.0
+	var mx: float = area.end.x - mw * 2.0 - 18.0
+	var my: float = area.position.y + 42.0
+	th.quiet_btn(ui, hits, "set_dao_mode:casual", Rect2(mx, my, mw, 26), "休闲道途", dao_mode == "casual", true, false, 11)
+	th.quiet_btn(ui, hits, "set_dao_mode:hardcore", Rect2(mx + mw + 6.0, my, mw, 26), "硬核道途", dao_mode == "hardcore", true, false, 11)
 
 
 static func _draw_arena_materials(game, ui: CanvasItem, paint, arena: Dictionary, pos: Vector2) -> void:

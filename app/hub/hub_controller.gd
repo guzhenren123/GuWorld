@@ -263,6 +263,10 @@ func handle_action(desk, brotato, action: String) -> bool:
 			brotato.setup_difficulty = did
 			notice_text = ""
 		return true
+	if action.begins_with("hub_dao_mode:"):
+		brotato.setup_dao_mode = brotato.RUN_STATE.normalize_dao_mode(action.substr(13))
+		notice_text = "已切换为" + ("硬核道途（无硬保底 · 炸炉可毁主蛊）" if brotato.setup_dao_mode == "hardcore" else "休闲道途（双败保底 · 不毁主蛊）")
+		return true
 	if action.begins_with("hub_dg_arena:"):
 		var dg_aid := action.substr(13)
 		if dg_aid in ["qingmao", "stone_forest"]:

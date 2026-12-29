@@ -67,13 +67,12 @@ static func weapon_sell_price(run, slot: int) -> int:
 	return maxi(5, int(round(float(td.get("value", 15)) * 0.60)))
 
 
-static func new_weapon_entry(run, fam_id: String, tier: int, quality: String = "normal") -> Dictionary:
+static func new_weapon_entry(run, fam_id: String, tier: int) -> Dictionary:
 	var wdef: Dictionary = run.defs.weapons_by_id[fam_id]
 	return {
 		"id": fam_id,
 		"tier": clampi(tier, int(wdef.get("minimum_tier", 0)), 3),
 		"rank5": false,
-		"quality": quality,
 		"path": str(wdef.get("path", "moon")),
 		"kills": 0,
 		"dmg": 0
@@ -91,14 +90,14 @@ static func record_owned_rank(run, fam_id: String, rank: int) -> void:
 	cult["owned_gu_ranks"] = m
 
 
-static func add_weapon(run, fam_id: String, tier: int = 0, quality: String = "normal") -> bool:
+static func add_weapon(run, fam_id: String, tier: int = 0) -> bool:
 	var weapons: Array = run.weapons
 	if weapons.size() >= max_weapon_slots(run) or not (run.defs.weapons_by_id as Dictionary).has(fam_id):
 		return false
 	var role := weapon_role(run, fam_id)
 	if find_role_slots(run, role).size() >= role_slot_cap(run, role):
 		return false
-	var w := new_weapon_entry(run, fam_id, tier, quality)
+	var w := new_weapon_entry(run, fam_id, tier)
 	weapons.append(w)
 	record_owned_rank(run, fam_id, int(w["tier"]) + 1)
 	CULT_V2.add_proficiency(run.cult, str(w["path"]), 8.0, true)
@@ -106,7 +105,7 @@ static func add_weapon(run, fam_id: String, tier: int = 0, quality: String = "no
 	return true
 
 
-static func replace_weapon_in_slot(run, slot: int, new_fam_id: String, tier: int, quality: String = "normal") -> bool:
+static func replace_weapon_in_slot(run, slot: int, new_fam_id: String, tier: int) -> bool:
 	var weapons: Array = run.weapons
 	if slot < 0 or slot >= weapons.size() or not (run.defs.weapons_by_id as Dictionary).has(new_fam_id):
 		return false
@@ -116,7 +115,6 @@ static func replace_weapon_in_slot(run, slot: int, new_fam_id: String, tier: int
 		"id": new_fam_id,
 		"tier": clampi(tier, 0, 3),
 		"rank5": false,
-		"quality": quality,
 		"path": path,
 		"kills": int(old.get("kills", 0)),
 		"dmg": int(old.get("dmg", 0))

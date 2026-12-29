@@ -20,6 +20,13 @@ const SLOT_ROLES: Array[String] = ["attack", "defense", "movement", "control"]
 const ROLE_NAMES := {"attack": "攻", "defense": "防", "movement": "移", "control": "辅"}
 const SHOP_SLOTS := 4
 const CICADA_LUCK_COST := 10
+const CICADA_HARDCORE_LUCK_COST := 15
+const DAO_MODE_CASUAL := "casual"
+const DAO_MODE_HARDCORE := "hardcore"
+
+
+static func normalize_dao_mode(mode: String) -> String:
+	return DAO_MODE_HARDCORE if mode == DAO_MODE_HARDCORE else DAO_MODE_CASUAL
 
 const STAT_NAMES := MOD_CATALOG.STAT_LABELS
 
@@ -81,6 +88,7 @@ var arena_id := "qingmao"
 var char_def: Dictionary = {}
 var arena: Dictionary = {}
 var difficulty_id := DIFFICULTY.STANDARD
+var dao_mode := DAO_MODE_CASUAL
 
 var wave := 1
 var max_waves := 20
@@ -152,7 +160,7 @@ var log: Array[String] = []
 
 
 func _init(p_defs, p_char_id: String, p_weapon_id: String, p_arena_id: String, seed_val: int = 42,
-		p_difficulty_id: String = DIFFICULTY.STANDARD) -> void:
+		p_difficulty_id: String = DIFFICULTY.STANDARD, p_dao_mode: String = DAO_MODE_CASUAL) -> void:
 	defs = p_defs
 	ext = MOD_EXT.new()
 	ext.ensure_loaded()
@@ -162,6 +170,7 @@ func _init(p_defs, p_char_id: String, p_weapon_id: String, p_arena_id: String, s
 	char_def = defs.characters_by_id.get(char_id, defs.characters[0] if not defs.characters.is_empty() else {})
 	arena = defs.arenas_by_id.get(arena_id, defs.arenas[0] if not defs.arenas.is_empty() else {})
 	difficulty_id = DIFFICULTY.normalize(p_difficulty_id)
+	dao_mode = normalize_dao_mode(p_dao_mode)
 	gold = int(DIFFICULTY.profile(difficulty_id)["opening_gold"])
 
 	var all_p: Array = all_path_ids()
@@ -243,11 +252,28 @@ func aptitude_label() -> String:
 	return str(CULT_V2.GRADE_LABELS.get(str(cult.get("grade", "bing")), "丙等")) + "资质"
 
 
+func is_hardcore() -> bool:
+	return dao_mode == DAO_MODE_HARDCORE
+
+
+func cicada_luck_cost() -> int:
+	return CICADA_HARDCORE_LUCK_COST if is_hardcore() else CICADA_LUCK_COST
+
+
 func weapon_tier_data(w_entry: Dictionary) -> Dictionary:
 	var wdef: Dictionary = defs.weapons_by_id.get(str(w_entry.get("id", "")), {})
 	var tiers: Array = wdef.get("tiers", [])
+	if tiers.is_empty():
+		return {}
+	if bool(w_entry.get("rank5", false)):
+		var t5: Dictionary = (tiers[tiers.size() - 1] as Dictionary).duplicate(true)
+		t5["damage"] = maxf(1.0, round(float(t5.get("damage", 8.0)) * 1.30))
+		t5["cooldown"] = maxf(8.0, round(float(t5.get("cooldown", 45.0)) * 0.92))
+		t5["range"] = round(float(t5.get("range", 240.0)) * 1.12)
+		t5["crit_chance"] = float(t5.get("crit_chance", 0.05)) + 0.06
+		return t5
 	var tidx: int = clampi(int(w_entry.get("tier", 0)), 0, maxi(0, tiers.size() - 1))
-	return tiers[tidx] if not tiers.is_empty() else {}
+	return tiers[tidx]
 
 
 func get_weapon_gu_rank(w_entry: Dictionary) -> int:
@@ -310,20 +336,20 @@ func weapon_sell_price(slot: int) -> int:
 	return SLOTS.weapon_sell_price(self, slot)
 
 
-func add_weapon(fam_id: String, tier: int = 0, quality: String = "normal") -> bool:
-	return SLOTS.add_weapon(self, fam_id, tier, quality)
+func add_weapon(fam_id: String, tier: int = 0) -> bool:
+	return SLOTS.add_weapon(self, fam_id, tier)
 
 
-func _new_weapon_entry(fam_id: String, tier: int, quality := "normal") -> Dictionary:
-	return SLOTS.new_weapon_entry(self, fam_id, tier, quality)
+func _new_weapon_entry(fam_id: String, tier: int) -> Dictionary:
+	return SLOTS.new_weapon_entry(self, fam_id, tier)
 
 
 func _record_owned_rank(fam_id: String, rank: int) -> void:
 	SLOTS.record_owned_rank(self, fam_id, rank)
 
 
-func replace_weapon_in_slot(slot: int, new_fam_id: String, tier: int, quality: String = "normal") -> bool:
-	return SLOTS.replace_weapon_in_slot(self, slot, new_fam_id, tier, quality)
+func replace_weapon_in_slot(slot: int, new_fam_id: String, tier: int) -> bool:
+	return SLOTS.replace_weapon_in_slot(self, slot, new_fam_id, tier)
 
 
 func add_item(item_id: String, count: int = 1) -> bool:
@@ -397,6 +423,20 @@ func _consume_fusion_material(id: String, count: int) -> void:
 			count -= 1
 
 
+func path_mastery_level(path: String) -> int:
+	var prof_map: Dictionary = cult.get("proficiency", {})
+	return maxi(int(insight.get(path, 0)), CULT_V2.proficiency_to_milestone(float(prof_map.get(path, 0.0))))
+
+
+func sync_insight_from_proficiency() -> void:
+	var prof_map: Dictionary = cult.get("proficiency", {})
+	for p in all_path_ids():
+		var ps := str(p)
+		var derived := CULT_V2.proficiency_to_milestone(float(prof_map.get(ps, 0.0)))
+		if derived > int(insight.get(ps, 0)):
+			insight[ps] = derived
+
+
 func add_insight(path: String, amount: int, source: String = "") -> int:
 	if path == "" or amount <= 0:
 		return 0
@@ -407,7 +447,8 @@ func add_insight(path: String, amount: int, source: String = "") -> int:
 		marks[path] = mini(DAO.MAX_MARKS, int(marks.get(path, 0)) + gained)
 		CULT_V2.add_proficiency(cult, path, float(gained) * 0.8, false)
 		if source != "":
-			add_log("%s心印 +%d（当前 %d）" % [path_name(path), gained, int(insight[path])])
+			var info := CULT_V2.get_proficiency_info(cult, path)
+			add_log("%s流派造诣 +%d（%s）" % [path_name(path), gained, str(info.get("name", "普通"))])
 	return gained
 
 
@@ -486,8 +527,8 @@ func effective_weapon_stats(slot: int, st: Dictionary) -> Dictionary:
 	return STATS.effective_weapon_stats(self, slot, st)
 
 
-func _weapon_cooldown_frames(rank: int, tier: Dictionary, quality: Dictionary) -> float:
-	return STATS.weapon_cooldown_frames(rank, tier, quality)
+func _weapon_cooldown_frames(rank: int, tier: Dictionary) -> float:
+	return STATS.weapon_cooldown_frames(rank, tier)
 
 
 func _effective_weapon_cooldown(frames: float, stats: Dictionary, path_mods: Dictionary, limit := 3.2) -> float:
@@ -692,6 +733,7 @@ func begin_orbit_refinement(recipe: Dictionary, options: Dictionary) -> Dictiona
 		return chk
 	var st := compute_stats()
 	var session_options := options.duplicate()
+	session_options["dao_mode"] = dao_mode
 	session_options["is_natal"] = str(recipe.get("category", "")) == "weapon_upgrade" \
 		and is_weapon_natal(int(options.get("weapon_slot", -1)))
 	var sess := REFINE.start_orbit_session(recipe, session_options, cult, insight, int(st.get("luck", 0)))
@@ -734,8 +776,7 @@ func finish_orbit_refinement(sess: Dictionary, forced_roll: float = -1.0) -> Dic
 	if status == "success":
 		meta_orbit_refined += 1
 		CULT_V2.add_proficiency(cult, "refinement", float(recipe.get("prof_win", 18.0)) * 0.4 * prof_mult, false)
-		var qgrade: String = str(outcome.get("grade", "normal"))
-		if qgrade in ["supreme", "mutated"]:
+		if bool(outcome.get("all_perfect", false)):
 			meta_orbit_extreme += 1
 		match cat:
 			"weapon_upgrade":
@@ -745,10 +786,9 @@ func finish_orbit_refinement(sess: Dictionary, forced_roll: float = -1.0) -> Dic
 						weapons[slot]["rank5"] = true
 					else:
 						weapons[slot]["tier"] = mini(3, int(weapons[slot]["tier"]) + 1)
-					weapons[slot]["quality"] = qgrade
 					_record_owned_rank(str(weapons[slot]["id"]), get_weapon_gu_rank(weapons[slot]))
 					refinement["injured_weapons"].erase("slot_%d" % slot)
-					if int(insight.get("refinement", 0)) >= 50:
+					if path_mastery_level("refinement") >= 50:
 						gold += 15
 			"relic":
 				CULT_V2.apply_relic_gu(cult, int(cult.get("zhuanshu", 1)))
@@ -781,9 +821,9 @@ func finish_orbit_refinement(sess: Dictionary, forced_roll: float = -1.0) -> Dic
 							wslot = i
 							break
 					if wslot >= 0:
-						replace_weapon_in_slot(wslot, out_w, maxi(1, int(recipe.get("rank", 2)) - 1), qgrade)
+						replace_weapon_in_slot(wslot, out_w, maxi(1, int(recipe.get("rank", 2)) - 1))
 					else:
-						add_weapon(out_w, maxi(1, int(recipe.get("rank", 2)) - 1), qgrade)
+						add_weapon(out_w, maxi(1, int(recipe.get("rank", 2)) - 1))
 				else:
 					if in_w != "":
 						for i in range(weapons.size()):
@@ -793,7 +833,7 @@ func finish_orbit_refinement(sess: Dictionary, forced_roll: float = -1.0) -> Dic
 								break
 					var output := str(recipe.get("out_id", ""))
 					if is_utility_gu(output) and weapons.size() < max_weapon_slots():
-						add_weapon(output, maxi(0, int(recipe.get("rank", 1)) - 1), qgrade)
+						add_weapon(output, maxi(0, int(recipe.get("rank", 1)) - 1))
 					else:
 						add_item(output, 1)
 			"liquor":
@@ -804,7 +844,7 @@ func finish_orbit_refinement(sess: Dictionary, forced_roll: float = -1.0) -> Dic
 				for r_id in recipe.get("reagents", []):
 					remove_item(str(r_id), 1)
 				add_item(str(recipe.get("out_id", "")), 1)
-		add_log("炼成 %s（%s）" % [str(recipe.get("name", "奇蛊")), str(REFINE.QUALITY_LABELS.get(qgrade, "凡品"))])
+		add_log("炼成 %s" % str(recipe.get("name", "奇蛊")))
 	else:
 		SOUL.add_injury(soul, float(outcome.get("soul_injury", 12.0)))
 		if cat == "weapon_upgrade" and slot >= 0 and slot < weapons.size():

@@ -325,6 +325,9 @@ static func _draw_settings_desk(ctrl, ui: CanvasItem, brotato, vp: Vector2, th, 
 		var active_df: bool = (did == str(brotato.setup_difficulty))
 		th.btn(ui, hits, "hub_diff:%s" % did, Rect2(box.position.x + 150 + float(i) * 132, y, 120, 38),
 			str(prof["name"]) + ("" if ul else "（锁）"), active_df, true, active_df, 12)
+	var cur_dm: String = str(brotato.setup_dao_mode)
+	th.btn(ui, hits, "hub_dao_mode:casual", Rect2(box.position.x + 686, y, 92, 38), "休闲道途", cur_dm == "casual", true, cur_dm == "casual", 12)
+	th.btn(ui, hits, "hub_dao_mode:hardcore", Rect2(box.position.x + 786, y, 92, 38), "硬核道途", cur_dm == "hardcore", true, cur_dm == "hardcore", 12)
 
 	# 系统入口
 	y += 72.0

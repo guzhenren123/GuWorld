@@ -17,18 +17,6 @@ const DISMANTLE_YIELDS := {
 	4: {"rare": 2},
 	5: {"rare": 4}
 }
-const QUALITY_LABELS := {
-	"normal": "凡品",
-	"spirit": "灵品",
-	"supreme": "极品",
-	"mutated": "异变"
-}
-const QUALITY_COLORS := {
-	"normal": "#cfd8dc",
-	"spirit": "#72e6b8",
-	"supreme": "#ffcf6e",
-	"mutated": "#d98cff"
-}
 
 const SLOT_ICONS: Array[String] = [
 	"res://art/mod/ui/refinement/icon_dao_material.png",
@@ -165,15 +153,15 @@ static func get_dismantle_yield(gu_rank: int, refinement_marks: int) -> Dictiona
 	return g
 
 
-static func is_guaranteed_pity(ref: Dictionary, recipe_id: String) -> bool:
-	if recipe_id == "":
+static func is_guaranteed_pity(ref: Dictionary, recipe_id: String, dao_mode: String = "casual") -> bool:
+	if dao_mode == "hardcore" or recipe_id == "":
 		return false
 	var fails: Dictionary = ref.get("recipe_failures", {})
 	return int(fails.get(recipe_id, 0)) >= 2
 
 
-static func compute_success_chance(ref: Dictionary, base_rate: float, luck_stat: int, ref_marks: int, nurtured: bool, recipe_id: String) -> float:
-	if is_guaranteed_pity(ref, recipe_id):
+static func compute_success_chance(ref: Dictionary, base_rate: float, luck_stat: int, ref_marks: int, nurtured: bool, recipe_id: String, dao_mode: String = "casual") -> float:
+	if is_guaranteed_pity(ref, recipe_id, dao_mode):
 		return 1.0
 	var prof_val: float = float(ref.get("proficiency", 0.0))
 	var prof_bonus: float = clampf(prof_val / 5000.0 * 0.42, 0.0, 0.42)
@@ -183,18 +171,6 @@ static func compute_success_chance(ref: Dictionary, base_rate: float, luck_stat:
 	var floor_rate := 0.30 if (ref_marks >= 75 and prof_val >= 1501.0) else 0.25
 	var nurture_b := 0.05 if nurtured else 0.0
 	return clampf(base_rate + prof_bonus + nurture_b + float(luck_stat) * 0.004 + float(ref.get("pity", 0.0)) + dao_bonus, floor_rate, 0.98)
-
-
-static func quality_bonus_stats(grade: String) -> Dictionary:
-	match grade:
-		"spirit":
-			return {"dmg_mult": 1.10, "cd_mult": 0.96, "crit_add": 0.0, "range_mult": 1.0}
-		"supreme":
-			return {"dmg_mult": 1.20, "cd_mult": 0.93, "crit_add": 0.04, "range_mult": 1.0}
-		"mutated":
-			return {"dmg_mult": 1.15, "cd_mult": 1.0, "crit_add": 0.06, "range_mult": 1.15}
-		_:
-			return {"dmg_mult": 1.0, "cd_mult": 1.0, "crit_add": 0.0, "range_mult": 1.0}
 
 
 static func can_use_hairy_style(ref: Dictionary, ref_marks: int) -> bool:
@@ -225,9 +201,10 @@ static func start_orbit_session(recipe: Dictionary, options: Dictionary, cult: D
 	var nurtured: bool = bool(options.get("nurtured", false))
 	var is_natal: bool = bool(options.get("is_natal", false))
 	var wisdom_guide: bool = int(insight.get("wisdom", 0)) >= 25 or float((cult.get("proficiency", {}) as Dictionary).get("wisdom", 0.0)) >= 301.0
+	var dao_mode: String = str(options.get("dao_mode", "casual"))
 	var base_rate: float = float(recipe.get("base_rate", 0.78))
-	var guaranteed: bool = is_guaranteed_pity(ref, recipe_id)
-	var base_chance: float = 1.0 if guaranteed else minf(0.98, compute_success_chance(ref, base_rate, luck_stat, ref_marks, nurtured, recipe_id) + (0.05 if use_dao else 0.0) + (0.04 if style == "hairy" else 0.0))
+	var guaranteed: bool = is_guaranteed_pity(ref, recipe_id, dao_mode)
+	var base_chance: float = 1.0 if guaranteed else minf(0.98, compute_success_chance(ref, base_rate, luck_stat, ref_marks, nurtured, recipe_id, dao_mode) + (0.05 if use_dao else 0.0) + (0.04 if style == "hairy" else 0.0))
 	var perfect_total: float = 0.08 if style == "hairy" else (0.12 + 0.015 * float(rank - 1))
 	var max_chance: float = 1.0 if guaranteed else minf(0.98, base_chance + perfect_total)
 
@@ -270,6 +247,7 @@ static func start_orbit_session(recipe: Dictionary, options: Dictionary, cult: D
 		"is_natal": is_natal,
 		"weapon_slot": int(options.get("weapon_slot", -1)),
 		"resumed_embryo_id": embryo_id,
+		"dao_mode": dao_mode,
 		"pity_guaranteed": guaranteed,
 		"base_chance": base_chance,
 		"perfect_total_bonus": perfect_total,
@@ -395,24 +373,24 @@ static func finalize_orbit(session: Dictionary, cult: Dictionary, rng: RandomNum
 	var success: bool = guaranteed or roll < chance
 
 	var rf: Dictionary = ref.get("recipe_failures", {})
+	var dao_mode: String = str(session.get("dao_mode", "casual"))
+	var is_hardcore := dao_mode == "hardcore"
 	if success:
 		rf.erase(recipe_id)
 		ref["pity"] = 0.0
 		ref["success_count"] = int(ref.get("success_count", 0)) + 1
 		var prof_win: float = float(recipe.get("prof_win", 20.0)) * maxf(0.0, prof_mult)
-		ref["proficiency"] = clampf(float(ref.get("proficiency", 0.0)) + prof_win, 0.0, PROFICIENCY_CAP)
-		var qgrade := "normal"
-		var p_cnt: int = int(session.get("perfect_count", 0))
-		var m_cnt: int = int(session.get("miss_count", 0))
-		var total_s: int = maxi(1, (session["slots"] as Array).size())
 		if bool(session.get("all_perfect", false)):
-			qgrade = "mutated" if (str(session.get("style", "human")) == "hairy" or bool(session.get("use_substitute", false))) else "supreme"
-		elif p_cnt >= int(ceil(float(total_s) * 0.5)) and m_cnt == 0:
-			qgrade = "spirit"
-		session["outcome"] = {"status": "success", "grade": qgrade, "chance": chance}
+			prof_win *= 1.25
+		ref["proficiency"] = clampf(float(ref.get("proficiency", 0.0)) + prof_win, 0.0, PROFICIENCY_CAP)
+		session["outcome"] = {
+			"status": "success",
+			"all_perfect": bool(session.get("all_perfect", false)),
+			"chance": chance
+		}
 	else:
 		rf[recipe_id] = int(rf.get(recipe_id, 0)) + 1
-		ref["pity"] = minf(0.60, float(ref.get("pity", 0.0)) + 0.15)
+		ref["pity"] = 0.0 if is_hardcore else minf(0.60, float(ref.get("pity", 0.0)) + 0.15)
 		ref["fail_count"] = int(ref.get("fail_count", 0)) + 1
 		ref["next_wave_essence_ratio"] = minf(float(ref.get("next_wave_essence_ratio", 1.0)), 0.70)
 		var prof_fail: float = float(recipe.get("prof_fail", 10.0)) * maxf(0.0, prof_mult)
@@ -420,12 +398,14 @@ static func finalize_orbit(session: Dictionary, cult: Dictionary, rng: RandomNum
 		if str(cult.get("grade", "")) == "extreme":
 			cult["yali"] = minf(100.0, float(cult.get("yali", 0.0)) + 6.0)
 		var is_natal: bool = bool(session.get("is_natal", false))
-		var destroy_main: bool = (str(session.get("style", "human")) == "hairy" and not is_natal and rng.randf() < HAIRY_MAIN_DESTROY_CHANCE)
+		var destroy_main: bool = (is_hardcore and str(session.get("style", "human")) == "hairy" and not is_natal and rng.randf() < HAIRY_MAIN_DESTROY_CHANCE)
 		var injure_main: bool = not destroy_main
+		var base_soul_inj := clampf(12.0 + float(rank - 1) * 6.0, 12.0, 36.0)
+		var final_soul_inj := base_soul_inj * (2.0 if (is_hardcore and is_natal) else 1.0)
 		var outcome := {
 			"status": "exploded",
 			"chance": chance,
-			"soul_injury": clampf(12.0 + float(rank - 1) * 6.0, 12.0, 36.0),
+			"soul_injury": final_soul_inj,
 			"destroy_main_gu": destroy_main,
 			"injure_main_gu": injure_main,
 			"embryo": {}

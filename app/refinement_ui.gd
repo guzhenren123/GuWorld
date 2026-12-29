@@ -43,9 +43,12 @@ func tick(dt: float, run: Object, paused: bool) -> void:
 		outcome = run.finish_orbit_refinement(session)
 		var st: String = str(outcome.get("status", "exploded"))
 		if st == "success":
-			var gr: String = str(outcome.get("grade", "normal"))
-			feedback = "炼成 · %s！" % str(REFINE.QUALITY_LABELS.get(gr, "凡品"))
-			feedback_col = Color.html(str(REFINE.QUALITY_COLORS.get(gr, "#ffd166")))
+			if bool(outcome.get("all_perfect", false)):
+				feedback = "炼成 · 全环契合！"
+				feedback_col = Color("ffd166")
+			else:
+				feedback = "炼蛊大成！"
+				feedback_col = Color("72e6b8")
 		else:
 			feedback = "炸炉反噬 · 蛊胚余韵留存"
 			feedback_col = Color("ff6565")
@@ -262,23 +265,25 @@ func draw(ui: CanvasItem, paint, th, hits: Array, vp: Vector2) -> void:
 		var res_box := Rect2(sx, sy, sw_in, 110)
 		th.panel(ui, res_box, "bg_card_alt", "accent" if ok else "border_gold", 1.8)
 		if ok:
-			var g := str(outcome.get("grade", "normal"))
-			th.txt(ui, "brush", res_box.position + Vector2(12, 32), "炼蛊大成 · %s！" % str(REFINE.QUALITY_LABELS.get(g, "凡品")), 20, th.c("accent"))
-			var qinfo := REFINE.quality_bonus_stats(g)
-			th.draw_wrapped(ui, "body", res_box.position + Vector2(12, 54), res_box.size.x - 24, "成色威能 ×%.2f · 冷却 ×%.2f · 暴击 +%.0f%%" % [float(qinfo["dmg_mult"]), float(qinfo["cd_mult"]), float(qinfo["crit_add"]) * 100.0], 12, th.c("ink_primary"), 17.0, 3)
+			var perfect_all := bool(outcome.get("all_perfect", false))
+			th.txt(ui, "brush", res_box.position + Vector2(12, 32), "炼蛊大成 · 全环契合！" if perfect_all else "炼蛊大成！", 20, th.c("accent"))
+			var done_desc := "全环精准投料，炼道熟练度额外精进 25%。" if perfect_all else "蛊虫已按本转原著真精成炼，无品阶差异。"
+			th.draw_wrapped(ui, "body", res_box.position + Vector2(12, 54), res_box.size.x - 24, done_desc, 12, th.c("ink_primary"), 17.0, 3)
 		else:
 			th.txt(ui, "brush", res_box.position + Vector2(12, 32), "炸炉反噬！", 20, Color("b83a2c"))
-			th.draw_wrapped(ui, "body", res_box.position + Vector2(12, 54), res_box.size.x - 24, "魂伤 +%.0f%%，已累积保底次数；部分火候凝为残余蛊胚。" % float(outcome.get("soul_injury", 12.0)), 12, th.c("ink_primary"), 17.0, 3)
+			var fail_tip := "魂伤 +%.0f%%；硬核道途无双败保底，可封胚或累积熟练再炼。" if str(session.get("dao_mode", "casual")) == "hardcore" else "魂伤 +%.0f%%，已累积保底次数；部分火候凝为残余蛊胚。"
+			th.draw_wrapped(ui, "body", res_box.position + Vector2(12, 54), res_box.size.x - 24, fail_tip % float(outcome.get("soul_injury", 12.0)), 12, th.c("ink_primary"), 17.0, 3)
 		th.seal_btn(ui, hits, "orb_done", Rect2(sx, sy + 120, sw_in, 44), "收炉返回宝鉴", true, 15)
 		sy += 174.0
 
-	# Bottom Quality & Pity Legend Card
+	# Bottom Dao Mode & Furnace Legend Card
 	var leg_h := sb.end.y - sy - 6.0
 	if leg_h >= 66.0:
 		var leg_r := Rect2(sx, sy, sw_in, minf(leg_h, 88.0))
+		var hc := str(session.get("dao_mode", "casual")) == "hardcore"
 		th.panel(ui, leg_r, "bg_sidebar", "border_gold", 1.0)
-		th.txt(ui, "bold", leg_r.position + Vector2(10, 19), "成色与保底规则", 11, th.c("ink_title"))
-		th.txt(ui, "body", leg_r.position + Vector2(10, 36), "· 全槽完美 → 【极品 / 异变】", 10, Color("2b7862") if mcs else Color("31a66d"))
-		th.txt(ui, "body", leg_r.position + Vector2(10, 52), "· 半槽完美 → 【灵品】强化威能", 10, Color("b07614"))
+		th.txt(ui, "bold", leg_r.position + Vector2(10, 19), "道途与炼炉规则", 11, th.c("ink_title"))
+		th.txt(ui, "body", leg_r.position + Vector2(10, 36), "· 全环契合 → 炼道熟练度 +25%", 10, Color("2b7862") if mcs else Color("31a66d"))
+		th.txt(ui, "body", leg_r.position + Vector2(10, 52), "· 进度 ≥33% → 可中止封胚续炼", 10, Color("b07614"))
 		if leg_r.size.y >= 72.0:
-			th.txt(ui, "body", leg_r.position + Vector2(10, 68), "· 双败保底 → 下次同配方必成", 10, th.c("accent"))
+			th.txt(ui, "body", leg_r.position + Vector2(10, 68), "· 硬核无保底 · 本命炸炉双倍反噬" if hc else "· 休闲双败必成 · 不毁主蛊", 10, th.c("accent"))
