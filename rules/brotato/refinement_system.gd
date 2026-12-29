@@ -303,6 +303,9 @@ static func start_orbit_session(recipe: Dictionary, options: Dictionary, cult: D
 	var sup_max := soul_suppress_cap(cult)
 	var sup_left := clampi(int(resumed_emb.get("suppress_left", sup_max)), 0, sup_max)
 
+	var gaze := clampi(int(cult.get("heaven_gaze", 0)), 0, 2)
+	var base_inter_rate := 0.10 if luck_stat >= 20 else (0.30 if luck_stat <= -16 else 0.20)
+	var inter_rate := minf(0.40, base_inter_rate + 0.05 * float(gaze))
 	var inter_amt := AGITATION_INTERFERENCE_HC if is_hc else AGITATION_INTERFERENCE_CASUAL
 	var slots: Array = []
 	var ratios: Array[float] = [0.42, 0.56, 0.70, 0.82, 0.92]
@@ -313,18 +316,18 @@ static func start_orbit_session(recipe: Dictionary, options: Dictionary, cult: D
 		var event_add := 0.0
 		if style == "hairy" and i >= 1:
 			var roll := rng.randf() if rng != null else fmod(float(i * 37 + rank * 19 + luck_stat), 100.0) / 100.0
-			if roll < 0.25:
-				event = "speed_shift"
-				event_label = "天地变速"
-				spd *= 1.32
-			elif roll < 0.45:
-				event = "reverse"
-				event_label = "风向逆转"
-				spd = -spd
-			elif roll < 0.70:
+			if roll < inter_rate:
 				event = "interference"
 				event_label = "天意干扰(+%.0f躁)" % inter_amt
 				event_add = inter_amt
+			elif roll < inter_rate + 0.22:
+				event = "speed_shift"
+				event_label = "天地变速"
+				spd *= 1.32
+			elif roll < inter_rate + 0.40:
+				event = "reverse"
+				event_label = "风向逆转"
+				spd = -spd
 		var has_imp := (i == 0 or i >= 2)
 		var imp_angle := fposmod(PI * 0.5 + (0.65 if i % 2 == 0 else -0.65) + PI, TAU) - PI
 		var status := "good" if i < resumed_slots else "pending"
@@ -380,6 +383,8 @@ static func start_orbit_session(recipe: Dictionary, options: Dictionary, cult: D
 		"suppress_max": sup_max,
 		"suppress_left": sup_left,
 		"suppress_armed": false,
+		"interference_rate": inter_rate,
+		"heaven_gaze": gaze,
 		"exploded_by_agitation": false,
 		"last_event_note": "",
 		"perfect_count": 0,

@@ -169,9 +169,28 @@ static func get_pressure_modifiers(cult: Dictionary) -> Dictionary:
 			return {"tier": 0, "damage_bonus": 0, "hp_penalty_ratio": 0.0, "regen_mult": 1.0, "wave_hp_loss_ratio": 0.0}
 
 
-static func get_shop_pressure_gain(cult: Dictionary) -> float:
+static func is_dark_limit_masked(cult: Dictionary) -> bool:
+	return is_active_extreme(cult) and get_physique_key(cult) == "dali_zhenwu" \
+		and not bool(cult.get("dark_limit_unsealed", false)) and bool(cult.get("dark_limit_masked", true))
+
+
+static func is_dark_limit_unsealed(cult: Dictionary) -> bool:
+	return is_active_extreme(cult) and get_physique_key(cult) == "dali_zhenwu" \
+		and bool(cult.get("dark_limit_unsealed", false))
+
+
+static func get_pressure_rate_mult(cult: Dictionary) -> float:
 	var profile := get_profile(get_physique_key(cult))
-	return 18.0 * float(profile.get("pressure_rate_mult", 1.0))
+	var mult := float(profile.get("pressure_rate_mult", 1.0))
+	if is_dark_limit_unsealed(cult):
+		mult *= 1.5
+	elif is_dark_limit_masked(cult):
+		mult *= 0.75
+	return mult
+
+
+static func get_shop_pressure_gain(cult: Dictionary) -> float:
+	return 18.0 * get_pressure_rate_mult(cult)
 
 
 static func seal_extreme(cult: Dictionary) -> bool:

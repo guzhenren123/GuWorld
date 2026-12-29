@@ -1,6 +1,7 @@
 extends RefCounted
 
 const CULT_V2 = preload("res://rules/brotato/cultivation_v2.gd")
+const EXTREME = preload("res://rules/brotato/extreme_system.gd")
 const SOUL = preload("res://rules/brotato/soul_system.gd")
 const DAO = preload("res://rules/brotato/dao_traits.gd")
 const GU_VFX = preload("res://rules/brotato/gu_vfx_atlas.gd")
@@ -156,10 +157,11 @@ static func train_boar_strength(sim) -> void:
 	var bc: Dictionary = cult.get("body_cultivation", {}) if cult.get("body_cultivation") is Dictionary else {}
 	var strength := maxi(int(cult.get("boar_strength", 0)), int(bc.get("white_boar", 0)))
 	var hits := int(sim.weapon_runtime.get("boar_training", 0))
-	if strength >= 3 or hits >= 6:
+	var need_hits := 3 if EXTREME.get_physique_key(cult) == "dali_zhenwu" else 6
+	if strength >= 3 or hits >= need_hits:
 		return
 	sim.weapon_runtime["boar_training"] = hits + 1
-	if hits + 1 == 6:
+	if hits + 1 == need_hits:
 		var next_val := strength + 1
 		cult["boar_strength"] = next_val
 		bc["white_boar"] = next_val

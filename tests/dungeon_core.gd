@@ -173,6 +173,43 @@ func _run() -> void:
 	await _frame()
 	check(not desk.dungeon.active and desk.brotato.phase == desk.brotato.Phase.NONE, "dg_to_title returns to title")
 
+	# 10. Fixed-seed 40-room walkthrough with mid-run save/restore parity
+	var dsim_cls = load("res://rules/dungeon/dungeon_sim.gd")
+	var walk = dsim_cls.new()
+	walk.start_expedition(desk.brotato.defs, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", "standard", 20260601, null, "casual")
+	var visited := 0
+	var saw_event := false
+	while not walk.campaign_won and visited < 42:
+		visited += 1
+		if not walk.state.room_cleared:
+			walk.spawn_left = 0
+			walk.elites_left = 0
+			walk.boss_pending = false
+			walk.sim.enemies.clear()
+			if walk.sim.event_state.has("wild_gu"):
+				walk.WILD_GU.abandon_fleeing(walk.sim)
+			walk.step(1.0 / 60.0, Vector2.ZERO, false, Vector2.ZERO, false)
+		check(walk.state.room_cleared, "40-room walk room %d cleared" % visited)
+		if walk.state.room_type == "event_room":
+			var ev: Dictionary = walk.active_event()
+			if not ev.is_empty():
+				saw_event = true
+				check(bool(walk.choose_event_option(0).get("ok", false)) or bool(walk.choose_event_option(1).get("ok", false)) or bool(walk.choose_event_option(2).get("ok", false)),
+					"40-room walk event resolved in room %d" % visited)
+		if visited in [1, 10, 20, 30, 39]:
+			var snap_w: Dictionary = walk.snapshot()
+			var reloaded_w = dsim_cls.from_snapshot(desk.brotato.defs, snap_w)
+			check(reloaded_w != null and reloaded_w.state.room_index() == walk.state.room_index()
+				and reloaded_w.run.gold == walk.run.gold and reloaded_w.run.rng.state == walk.run.rng.state,
+				"40-room walk snapshot parity at room %d" % visited)
+		if walk.campaign_won:
+			break
+		check(not walk.state.next_portals.is_empty(), "40-room walk has exit portal at room %d" % visited)
+		walk.near_portal_idx = 0
+		check(walk.interact_near_portal(null), "40-room walk advances portal from room %d" % visited)
+	check(walk.campaign_won and visited == 40 and walk.state.rooms_cleared == 40,
+		"40-room fixed-seed walkthrough reaches victory cleanly (%d rooms, event=%s)" % [visited, str(saw_event)])
+
 	if FileAccess.file_exists(desk.dungeon_save_path):
 		DirAccess.remove_absolute(desk.dungeon_save_path)
 	if FileAccess.file_exists(desk.save_path):

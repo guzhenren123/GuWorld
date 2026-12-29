@@ -7,6 +7,9 @@ const ARENA_SIM = preload("res://rules/brotato/arena_sim.gd")
 const ENEMY_AI = preload("res://rules/brotato/enemy_ai.gd")
 const DIFFICULTY = preload("res://rules/brotato/difficulty.gd")
 const DUNGEON_STATE = preload("res://rules/dungeon/dungeon_state.gd")
+const DUNGEON_EVENTS = preload("res://rules/dungeon/dungeon_events.gd")
+const WILD_GU = preload("res://rules/brotato/wild_gu.gd")
+const LUCK_AMBUSH = preload("res://rules/brotato/luck_ambush.gd")
 const ARENA_SNAPSHOT = preload("res://rules/brotato/arena_snapshot.gd")
 const SAVE = preload("res://adapters/save.gd")
 const TX = preload("res://rules/brotato/meta_transaction.gd")
@@ -66,6 +69,8 @@ func enter_current_room(combat_audio = null) -> void:
 	run.arena_id = state.arena_id
 	run.arena = run.defs.arenas_by_id.get(state.arena_id, run.arena)
 	run.wave = state.effective_wave_index()
+	run.cult["dungeon_room_index"] = state.room_index()
+	run.cult["dark_limit_unsealed"] = false
 
 	if state.is_safe_room():
 		# No wave prep, soul/feeding/injury clock, or random battle events in a rest room.
@@ -117,12 +122,19 @@ func enter_current_room(combat_audio = null) -> void:
 			_spawn_one_regular()
 		if boss_pending:
 			_spawn_chapter_boss()
+		if state.chapter == 1 and not sim.enemies.is_empty():
+			var wg_done: Dictionary = run.cult.get("wild_gu_rooms", {}) if run.cult.get("wild_gu_rooms") is Dictionary else {}
+			if state.room == 1 or (state.room == 2 and wg_done.is_empty()):
+				WILD_GU.bind_host_dungeon(sim, sim.enemies[0], state.room_index())
 		room_banner = "第 %d 章 · 第 %d/%d 房 · %s" % [
 			state.chapter, state.room, DUNGEON_STATE.ROOMS_PER_CHAPTER, str(state.room_info()["name"])
 		]
+		if state.chapter == 4 and state.room == 1:
+			room_banner += " · 跨中洲天梯山传承"
 		room_banner_timer = 2.6
 		if _can_rewind():
 			_room_opener = _capture_frame()
+		LUCK_AMBUSH.try_schedule_dungeon(self)
 
 
 func remaining_enemies() -> int:
@@ -152,6 +164,19 @@ func step(dt: float, move_vec: Vector2, aim_on: bool, world_aim: Vector2,
 		return
 	if right_world.is_finite():
 		sim.trigger_right_skill(right_world)
+	if awaiting_wild_gu():
+		var wmv := move_vec.limit_length(1.0)
+		sim.player_vel = wmv * float(sim.cached_stats.get("move_speed", 200.0))
+		if not wmv.is_zero_approx():
+			sim.facing_dir = wmv.normalized()
+		sim.player_pos = (sim.player_pos + sim.player_vel * sdt).clamp(
+			Vector2(28.0, 28.0), sim.arena_rect.size - Vector2(28.0, 28.0)
+		)
+		WILD_GU.tick(sim, sdt)
+		sim._tick_fx(sdt)
+		if not WILD_GU.has_fleeing(sim):
+			_on_combat_room_cleared()
+		return
 	sim.step(sdt, move_vec, aim_on, world_aim, dash_pressed)
 
 	# Check death before spawning or granting the final room rewards.
@@ -165,7 +190,11 @@ func step(dt: float, move_vec: Vector2, aim_on: bool, world_aim: Vector2,
 
 	_tick_spawner(sdt)
 	if spawn_left <= 0 and not boss_pending and sim.enemies.is_empty():
-		_on_combat_room_cleared()
+		if WILD_GU.has_fleeing(sim):
+			room_banner = "敌妖已清 · 仍有逃散野蛊：按 [F] 炼化，或点「放弃并结算」"
+			room_banner_timer = 0.5
+		else:
+			_on_combat_room_cleared()
 
 
 func _tick_spawner(dt: float) -> void:
@@ -217,8 +246,54 @@ func _spawn_chapter_boss() -> void:
 	ENEMY_AI.spawn_enemy(sim, b_tmpl, true)
 
 
+func awaiting_wild_gu() -> bool:
+	return sim != null and not state.room_cleared and not state.is_safe_room() and not player_dead \
+		and remaining_enemies() == 0 and WILD_GU.has_fleeing(sim)
+
+
+func abandon_wild_gu_and_settle() -> bool:
+	if not awaiting_wild_gu():
+		return false
+	WILD_GU.abandon_fleeing(sim)
+	_on_combat_room_cleared()
+	return true
+
+
+func active_event() -> Dictionary:
+	if not state.room_cleared or state.room_type != "event_room":
+		return {}
+	return DUNGEON_EVENTS.event_for_room(run, state.chapter, state.arena_id, state.room_index())
+
+
+func choose_event_option(choice_idx: int) -> Dictionary:
+	var ev := active_event()
+	if ev.is_empty():
+		return {"ok": false, "reason": "当前无奇遇"}
+	var res := DUNGEON_EVENTS.resolve_event_choice(run, sim, state.room_index(), ev, choice_idx)
+	if bool(res.get("ok", false)):
+		room_banner = str(res.get("message", ""))
+		room_banner_timer = 3.2
+	return res
+
+
+func chapter1_supply() -> Dictionary:
+	if not state.room_cleared or not state.is_safe_room():
+		return {}
+	return DUNGEON_EVENTS.chapter1_supply_offer(run, state.chapter, state.room_type)
+
+
+func buy_chapter1_supply() -> Dictionary:
+	if not state.room_cleared or not state.is_safe_room():
+		return {"ok": false, "reason": "仅限安全房补货"}
+	var res := DUNGEON_EVENTS.buy_chapter1_supply(run, state.chapter, state.room_type)
+	if bool(res.get("ok", false)):
+		room_banner = str(res.get("message", ""))
+		room_banner_timer = 2.8
+	return res
+
+
 func _on_combat_room_cleared() -> void:
-	if sim == null or sim.player_dead or player_dead or state.is_safe_room() or remaining_enemies() != 0:
+	if sim == null or sim.player_dead or player_dead or state.is_safe_room() or remaining_enemies() != 0 or WILD_GU.has_fleeing(sim):
 		return
 	_settle_room(false, "本房已清 · 走向北侧传送门按 F 择路")
 
@@ -235,6 +310,7 @@ func _settle_room(safe: bool, banner_msg: String) -> void:
 		ARENA_SIM.PICKUPS.settle_wave_end_pickups(sim)
 		run.gain_xp(18.0 + float(state.chapter) * 10.0)
 		run.REFINE.recover_injuries_after_battle(run.refinement)
+	run.cult["dark_limit_unsealed"] = false
 	run.gold += state.clear_gold_reward()
 	sim.enemy_shots.clear()
 	sim.enemy_shockwaves.clear()
@@ -371,8 +447,10 @@ func _restore_frame(defs, frame: Variant, opener := false) -> Dictionary:
 			if not event.get(key) is Array:
 				return {}
 	# The real step publishes clear or defeat in the same tick as the last
-	# kill: an alive, unsettled empty encounter is not a persistable state.
-	if not state.room_cleared and not battle.player_dead and battle.enemies.is_empty() and spawner.spawn_left == 0 and not spawner.boss_pending:
+	# kill: an alive, unsettled empty encounter is not a persistable state
+	# unless fleeing wild Gu are waiting for capture/abandon.
+	var fleeing_wild: Array = (battle.event_state.get("wild_gu", {}) as Dictionary).get("fleeing", []) if battle.event_state.get("wild_gu") is Dictionary else []
+	if not state.room_cleared and not battle.player_dead and battle.enemies.is_empty() and spawner.spawn_left == 0 and not spawner.boss_pending and fleeing_wild.is_empty():
 		return {}
 	var boss_count := 0
 	var uids := {}
@@ -432,6 +510,8 @@ func _rewind_room() -> bool:
 	var previous_mode: String = sim.combat_mode
 	_apply_frame(frame)
 	run.cicada_uses = previous_uses + 1
+	if run.is_hardcore():
+		run.cult["heaven_gaze"] = mini(2, int(run.cult.get("heaven_gaze", 0)) + 1)
 	_rewound_battle_serial = state.battle_serial
 	# Existing survival balance: 20% capacity and luck through cicada_uses.
 	run.cult["zhenyuan"] = maxf(0.0, float(run.cult["zhenyuan"]) - float(run.cult["zuida_zhenyuan"]) * 0.20)

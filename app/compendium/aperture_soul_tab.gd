@@ -97,8 +97,15 @@ static func draw_aperture(_comp, ui: CanvasItem, paint, th, run: Object, hits: A
 			str(profile.get("desc", "")), 10 if mcs else 11, muted, 13.5 if mcs else 15.0, 3 if mcs else 4)
 		var sup_y := minf(left.size.y - 36.0, 364.0 if mcs else 400.0)
 		var suppress: Dictionary = run.extreme_suppression_quote()
-		th.btn(ui, hits, "apt_suppress", Rect2(left.position + Vector2(0, sup_y), Vector2(left.size.x, 34)),
-			"镇压 -%d · %d元石" % [suppress["relief"], suppress["cost"]], false, bool(suppress["available"]) and run.gold >= int(suppress["cost"]), false, 12)
+		if run.can_yin_yang_turn():
+			var bw := (left.size.x - 6.0) * 0.5
+			th.btn(ui, hits, "apt_suppress", Rect2(left.position + Vector2(0, sup_y), Vector2(bw, 34)),
+				"镇压-%d·%d石" % [suppress["relief"], suppress["cost"]], false, bool(suppress["available"]) and run.gold >= int(suppress["cost"]), false, 11)
+			th.btn(ui, hits, "apt_yin_yang_turn", Rect2(left.position + Vector2(bw + 6.0, sup_y), Vector2(bw, 34)),
+				"阴阳转身·甲900", false, true, false, 11)
+		else:
+			th.btn(ui, hits, "apt_suppress", Rect2(left.position + Vector2(0, sup_y), Vector2(left.size.x, 34)),
+				"镇压 -%d · %d元石" % [suppress["relief"], suppress["cost"]], false, bool(suppress["available"]) and run.gold >= int(suppress["cost"]), false, 12)
 	else:
 		th.txt(ui, "bold", left.position + Vector2(0, 269), "四阶耗元", 15, th.c("ink_title"))
 		for i in range(4):

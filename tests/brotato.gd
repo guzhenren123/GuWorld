@@ -99,6 +99,7 @@ func _run() -> void:
 	_test_canon_phase3()
 	_test_canon_phase4()
 	_test_canon_phase5()
+	_test_canon_phase6()
 	await _test_ui_and_screenshots()
 	print("BROTATO checks=", checks, " failures=", failures)
 	quit(int(failures > 0))
@@ -289,7 +290,8 @@ func _test_pressure_essence_and_cast_rank() -> void:
 	for key in EXTREME.SELECTABLE_POOL:
 		var run := RunState.new(catalog, "character_ri_fang_yuan_proto", "", "qingmao", 68)
 		CultV2.convert_opening_to_extreme(run.cult, run._state_view(), run.all_path_ids(), key, run.rng)
-		for wave in range(1, 8):
+		var waves_to_cap := 8 if key == "dali_zhenwu" else 7
+		for wave in range(1, waves_to_cap + 1):
 			run.wave = wave
 			var sim := ArenaSim.new(run)
 			sim._tick_extreme_combat(0.02)
@@ -4180,3 +4182,168 @@ func _test_canon_phase5() -> void:
 	check(meta.km_codex_count() == 0, "phase5 custom KM excluded from classic 25 codex count")
 	check(CustomKM.channel_time_mult(0) > CustomKM.channel_time_mult(5) and CustomKM.channel_time_mult(5) > CustomKM.channel_time_mult(15),
 		"phase5 mastery stage speeds up channel time")
+
+
+func _test_canon_phase6() -> void:
+	var ambush_script = load("res://rules/brotato/luck_ambush.gd")
+	var events_script = load("res://rules/dungeon/dungeon_events.gd")
+	var dsim_script = load("res://rules/dungeon/dungeon_sim.gd")
+	var wild_script = load("res://rules/brotato/wild_gu.gd")
+	var econ_script = load("res://rules/brotato/economy_rules.gd")
+	var extreme_script = load("res://rules/brotato/extreme_system.gd")
+	var weap_km = load("res://rules/brotato/weapon_and_km.gd")
+	var cat := ModCatalog.new()
+	check(cat.load_all(), "phase6 load catalog")
+
+	# 1. Fang Yuan: free partial recipe exclude (once per scope) + hardcore cicada heaven_gaze
+	var fy := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 601, "standard", "hardcore")
+	fy.register_partial_recipe("p6_test", "残方", ["a_wrong", "b_wrong", "c_right"], "c_right", "moon_radiance")
+	var fy_gold := int(fy.gold)
+	var fy_inj := float(fy.soul.get("injury", 0.0))
+	check(fy.can_free_partial_exclude("p6_test"), "phase6 Fang Yuan can free exclude partial recipe")
+	var ex_res: Dictionary = fy.exclude_partial_recipe_free("p6_test")
+	check(bool(ex_res.get("ok", false)) and int(fy.gold) == fy_gold and float(fy.soul.get("injury", 0.0)) == fy_inj,
+		"phase6 Fang Yuan free exclude costs 0 gold and 0 soul injury")
+	check(not fy.can_free_partial_exclude("p6_test"), "phase6 Fang Yuan free exclude capped at once per scope")
+	fy.wave = 2
+	check(fy.can_free_partial_exclude("p6_test"), "phase6 Fang Yuan free exclude refreshes on next wave")
+
+	# Hardcore cicada rewind adds heaven_gaze (cap 2); casual does not.
+	var hc_sim := ArenaSim.new(fy)
+	hc_sim._resolve_player_death()
+	hc_sim = hc_sim.rewind_with_cicada()
+	check(hc_sim != null and int(hc_sim.run.cult.get("heaven_gaze", 0)) == 1 and hc_sim.run.cicada_luck_penalty_per_use() == 15,
+		"phase6 hardcore cicada adds heaven_gaze and -15 luck rate")
+	var cs_run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 602, "standard", "casual")
+	var cs_sim := ArenaSim.new(cs_run)
+	cs_sim._resolve_player_death()
+	cs_sim = cs_sim.rewind_with_cicada()
+	check(cs_sim != null and int(cs_sim.run.cult.get("heaven_gaze", 0)) == 0 and cs_sim.run.cicada_luck_penalty_per_use() == 10,
+		"phase6 casual cicada does not add heaven_gaze")
+
+	# 2. Bai Ning Bing: Yin-Yang Turn driven by physique (not skin)
+	var bnb := RunState.new(cat, "character_ri_bai_ning_bing", "weapon_ri_ice_blade", "qingmao", 603, "standard", "casual")
+	bnb.cult["awakened"] = true
+	bnb.cult["grade"] = "extreme"
+	bnb.cult["physique_key"] = "beiming_bingpo"
+	bnb.cult["zhuanshu"] = 2
+	bnb.cult["jieduan"] = 3
+	bnb.cult["zuida_zhenyuan"] = 1000.0
+	bnb.cult["zhenyuan"] = 980.0
+	bnb.cult["yali"] = 66.0
+	bnb.cult["xiulian_current"] = 123.0
+	check(bnb.can_yin_yang_turn(), "phase6 Bai Ning Bing extreme beiming_bingpo can yin-yang turn")
+	var yy: Dictionary = bnb.perform_yin_yang_turn()
+	check(bool(yy.get("ok", false)) and str(bnb.cult["grade"]) == "jia" and float(bnb.cult["zuida_zhenyuan"]) == 900.0
+		and float(bnb.cult["zhenyuan"]) <= 900.0 and float(bnb.cult["yali"]) == 0.0
+		and int(bnb.cult["zhuanshu"]) == 2 and float(bnb.cult["xiulian_current"]) == 123.0
+		and not bnb.can_yin_yang_turn(), "phase6 yin-yang turn switches to jia 900, clears pressure, keeps cultivation, once only")
+
+	# 3. Hei Lou Lan / dali_zhenwu: dark limit mask (0.75), boss unseal (1.5), half boar hits (3 vs 6)
+	var hll := RunState.new(cat, "character_ri_hei_lou_lan", "weapon_ri_white_boar", "qingmao", 604, "standard", "casual")
+	hll.cult["awakened"] = true
+	hll.cult["grade"] = "extreme"
+	hll.cult["physique_key"] = "dali_zhenwu"
+	check(extreme_script.is_dark_limit_masked(hll.cult) and is_equal_approx(extreme_script.get_pressure_rate_mult(hll.cult), 0.75),
+		"phase6 dali_zhenwu defaults to masked 0.75 pressure rate")
+	var hll_sim := ArenaSim.new(hll)
+	check(not hll_sim.can_unseal_dark_limit(), "phase6 cannot unseal dark limit without boss")
+	hll_sim._spawn_enemy({"name": "首领", "hp": 500, "speed": 0, "kind": "boss"}, true)
+	check(hll_sim.can_unseal_dark_limit() and hll_sim.unseal_dark_limit(), "phase6 can unseal dark limit during boss fight")
+	check(extreme_script.is_dark_limit_unsealed(hll.cult) and is_equal_approx(extreme_script.get_pressure_rate_mult(hll.cult), 1.5),
+		"phase6 unsealed dark limit sets 1.5 pressure rate")
+	hll_sim.run.cult["dark_limit_unsealed"] = false
+	for _hi in range(3):
+		weap_km.train_boar_strength(hll_sim)
+	check(int(hll.cult.get("boar_strength", 0)) == 1, "phase6 dali_zhenwu boar training completes in 3 hits")
+
+	# 4. Luck 3-tier weights & hairy furnace interference rate
+	check(RunState.luck_tier(20) == "blessed" and RunState.luck_tier(0) == "neutral" and RunState.luck_tier(-16) == "cursed",
+		"phase6 luck tier thresholds match canon")
+	var s_bless := 0
+	var s_curse := 0
+	var r_b := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 777, "standard", "casual")
+	r_b.stats_bonus["stat_luck"] = 25
+	var r_c := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 777, "standard", "casual")
+	r_c.stats_bonus["stat_luck"] = -35
+	for _k in range(400):
+		if str(econ_script.make_rough_stone(r_b, "mixed").get("kind", "")) == "empty":
+			s_bless += 1
+		if str(econ_script.make_rough_stone(r_c, "mixed").get("kind", "")) == "empty":
+			s_curse += 1
+	check(s_curse > s_bless, "phase6 cursed luck produces more empty stones than blessed (%d vs %d)" % [s_curse, s_bless])
+	r_b.cult["heaven_gaze"] = 0
+	r_c.cult["heaven_gaze"] = 2
+	var rec_tmp: Dictionary = r_b.ext.recipes_full.weapon_upgrade[0]
+	var sess_b: Dictionary = RunState.REFINE.start_orbit_session(rec_tmp, {"style": "hairy"}, r_b.cult, {"refinement": 100}, 25, r_b.rng)
+	var sess_c: Dictionary = RunState.REFINE.start_orbit_session(rec_tmp, {"style": "hairy"}, r_c.cult, {"refinement": 100}, -20, r_c.rng)
+	check(is_equal_approx(float(sess_b.get("interference_rate", 0.0)), 0.10), "phase6 blessed hairy interference base is 10%")
+	check(is_equal_approx(float(sess_c.get("interference_rate", 0.0)), 0.40), "phase6 cursed + gaze 2 hairy interference caps at 40%")
+
+	# 5. Luck Ambush gating (never in neutral/blessed/boss/safe/practice) & reward on kill
+	check(ambush_script.ambush_chance(r_b) == 0.0, "phase6 blessed luck ambush chance is 0")
+	check(is_equal_approx(ambush_script.ambush_chance(r_c), 0.20), "phase6 cursed + gaze 2 ambush chance is 20%")
+	var amb_ds = dsim_script.new()
+	amb_ds.start_expedition(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", "standard", 808, null, "hardcore")
+	amb_ds.run.stats_bonus["stat_luck"] = -40
+	amb_ds.state.room = 3
+	amb_ds.state.room_type = "gu_room"
+	check(ambush_script.try_schedule_dungeon(amb_ds, 0.01), "phase6 cursed room 3 schedules ambush")
+	amb_ds.sim.elapsed = 2.0
+	ambush_script.tick(amb_ds.sim, 0.05)
+	check(str((amb_ds.sim.event_state.get("ambush", {}) as Dictionary).get("state", "")) == "active", "phase6 ambush spawns enemy")
+	var amb_uid := int(amb_ds.sim.event_state["ambush"]["uid"])
+	check(not ambush_script.try_schedule_dungeon(amb_ds, 0.01), "phase6 ambush max once per chapter")
+	amb_ds.sim.enemies = amb_ds.sim.enemies.filter(func(e): return int(e["uid"]) != amb_uid)
+	ambush_script.tick(amb_ds.sim, 0.05)
+	check(bool(amb_ds.sim.event_state["ambush"].get("rewarded", false)), "phase6 defeating ambush grants guaranteed reward")
+
+	# 6. Wild Gu non-stacking duration & dungeon awaiting_wild_gu save/restore + abandon
+	var wg_run := RunState.new(cat, "character_ri_bai_ning_bing", "weapon_ri_ice_blade", "qingmao", 909, "standard", "casual")
+	wg_run.cult["zhuanshu"] = 1
+	wg_run.soul["value"] = 10.0
+	var wg_sim := ArenaSim.new(wg_run)
+	var d_base := float(wild_script.refine_duration(wg_sim))
+	wg_run.cult["zhuanshu"] = 2
+	var d_rank := float(wild_script.refine_duration(wg_sim))
+	wg_run.soul["value"] = 1200.0
+	var d_both := float(wild_script.refine_duration(wg_sim))
+	check(d_rank < d_base and is_equal_approx(d_rank, d_both), "phase6 high rank and thousand-man soul do not double-stack wild Gu speed")
+
+	var wds = dsim_script.new()
+	wds.start_expedition(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", "standard", 910, null, "casual")
+	check(wds.sim.event_state.has("wild_gu"), "phase6 dungeon chapter 1 room 1 binds wild Gu host")
+	var host_e: Dictionary = wds.sim.enemies[0]
+	host_e["hp"] = 1.0
+	wild_script.release_if_hurt(wds.sim, host_e)
+	wds.spawn_left = 0
+	wds.boss_pending = false
+	wds.sim.enemies.clear()
+	wds.step(1.0 / 60.0, Vector2.ZERO, false, Vector2.ZERO, false)
+	check(wds.awaiting_wild_gu() and not wds.state.room_cleared, "phase6 cleared room holds settlement while wild Gu flees")
+	var wsnap: Dictionary = wds.snapshot()
+	var wloaded = dsim_script.from_snapshot(cat, wsnap)
+	check(wloaded != null and wloaded.awaiting_wild_gu(), "phase6 awaiting_wild_gu state round-trips through snapshot")
+	check(wds.abandon_wild_gu_and_settle() and wds.state.room_cleared, "phase6 abandon_wild_gu_and_settle finishes room cleanly")
+
+	# 7. Four-chapter events & chapter-1 moon-blade supply safety net
+	for arena_pair in [
+		[1, "qingmao"], [1, "stone_forest"],
+		[2, "huanglong"], [2, "white_bone"],
+		[3, "shang_arena"], [3, "sancha"],
+		[4, "hu_immortal"],
+	]:
+		var ev_run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", str(arena_pair[1]), 920, "standard", "casual")
+		var ev: Dictionary = events_script.event_for_room(ev_run, int(arena_pair[0]), str(arena_pair[1]), 4)
+		check(not ev.is_empty() and (ev.get("choices", []) as Array).size() >= 3, "phase6 event defined for " + str(arena_pair[1]))
+		var leave_res: Dictionary = events_script.resolve_event_choice(ev_run, null, 4, ev, (ev["choices"] as Array).size() - 1)
+		check(bool(leave_res.get("ok", false)) and events_script.event_for_room(ev_run, int(arena_pair[0]), str(arena_pair[1]), 4).is_empty(),
+			"phase6 event resolves once and does not repeat for " + str(arena_pair[1]))
+
+	var sup_run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 921, "standard", "casual")
+	sup_run.gold = 30
+	var s1: Dictionary = events_script.chapter1_supply_offer(sup_run, 1, "shop_room")
+	check(str(s1.get("id", "")) == "item_ri_little_light_gu" and int(s1.get("cost", 0)) == 10, "phase6 ch1 moon-blade supply offers little light Gu at 10 gold")
+	check(bool(events_script.buy_chapter1_supply(sup_run, 1, "shop_room").get("ok", false)), "phase6 ch1 supply 1 succeeds")
+	check(bool(events_script.buy_chapter1_supply(sup_run, 1, "shop_room").get("ok", false)), "phase6 ch1 supply 2 succeeds")
+	check(events_script.chapter1_supply_offer(sup_run, 1, "shop_room").is_empty(), "phase6 ch1 supply stops after 2 grants")

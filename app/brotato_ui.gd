@@ -863,6 +863,8 @@ func on_key(ev: InputEventKey) -> String:
 		if kc == KEY_SPACE:
 			return on_action("hud_dash")
 		if kc == KEY_R:
+			if sim.can_unseal_dark_limit():
+				return on_action("hud_unseal_dark")
 			return on_action("hud_divine")
 		if kc >= KEY_1 and kc <= KEY_4:
 			return on_action("hud_km:%d" % (kc - KEY_1))
@@ -1060,6 +1062,9 @@ func on_action(act: String) -> String:
 			return "ui"
 		if act == "hud_control_gu":
 			sim.trigger_control_gu()
+			return "ui"
+		if act == "hud_unseal_dark":
+			sim.unseal_dark_limit()
 			return "ui"
 		if act == "hud_divine":
 			sim.trigger_divine_skill(-1)

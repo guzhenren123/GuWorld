@@ -215,7 +215,7 @@ static func apply_overcast_backlash(sim, slot: int) -> void:
 	sim.hp = float(sim.hp) - float(back_dmg)
 	SOUL.add_injury(run.soul, 6.0)
 	if EXTREME.is_active_extreme(cult):
-		cult["yali"] = minf(100.0, float(cult.get("yali", 0.0)) + 4.0)
+		cult["yali"] = minf(100.0, float(cult.get("yali", 0.0)) + 4.0 * EXTREME.get_pressure_rate_mult(cult))
 	var ppos: Vector2 = sim.player_pos
 	sim.add_screen_feel(0.032, 8.5)
 	sim._spawn_ring(ppos, 56.0, Color("e86b52"), 0.32)

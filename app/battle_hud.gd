@@ -101,6 +101,9 @@ func _draw_top(ui: CanvasItem, paint, game, vp: Vector2, layout: int, rim: Color
 		_plate(ui, banner, 9.0, Color(rim, 0.5))
 		th.txt_center(ui, "ui", banner, str(sim.banner_text), 13, TEXT)
 		notice_y += 29
+	if sim.can_unseal_dark_limit():
+		_button(ui, game, "hud_unseal_dark", Rect2(center - 74, notice_y, 148, 26), "解封暗渡 [R]", GOLD, true)
+		notice_y += 30
 	if bool(game.hud_controls_open):
 		_draw_more(ui, paint, game, center, notice_y, rim)
 

@@ -20,14 +20,20 @@ static func rough_grade(run, id: String) -> Dictionary:
 static func make_rough_stone(run, grade_id: String = "mixed") -> Dictionary:
 	var grade := rough_grade(run, grade_id)
 	var rng: RandomNumberGenerator = run.rng
-	var roll := rng.randi_range(1, 100)
+	var luck_val := int(run.compute_stats().get("luck", 0))
+	var empty_w := float(grade["empty"]) * float(run.luck_empty_stone_mult(luck_val))
+	var mat_w := float(grade["material"])
+	var gu_w := float(grade["gu"])
+	var gold_w := maxf(1.0, 100.0 - float(grade["empty"]) - mat_w - gu_w)
+	var total_w := empty_w + mat_w + gold_w + gu_w
+	var roll := rng.randf() * total_w
 	var stone := {"grade": grade["id"], "kind": "empty"}
-	if roll <= int(grade["empty"]):
+	if roll < empty_w:
 		return stone
-	if roll <= int(grade["empty"]) + int(grade["material"]):
+	if roll < empty_w + mat_w:
 		stone["kind"] = "material"
 		stone["amount"] = rng.randi_range(maxi(1, int(grade["materials"]) - 1), int(grade["materials"]) + 1)
-	elif roll <= 100 - int(grade["gu"]):
+	elif roll < empty_w + mat_w + gold_w:
 		stone["kind"] = "gold"
 		stone["amount"] = rng.randi_range(int(grade["gold_min"]), int(grade["gold_max"]))
 	else:
@@ -141,6 +147,7 @@ static func start_wave_prep(run) -> void:
 	cult["depleted_timer"] = 0.0
 	cult["stone_cooldown"] = 0.0
 	cult["stone_haste_timer"] = 0.0
+	cult["dark_limit_unsealed"] = false
 	SOUL.start_new_wave(run.soul)
 	REFINE.start_new_wave(ref)
 	var ratio: float = clampf(float(ref.get("next_wave_essence_ratio", 1.0)), 0.0, 1.0)
@@ -175,6 +182,7 @@ static func finish_wave(run, sim_summary: Dictionary = {}) -> Dictionary:
 		elif upkeep > 0:
 			FEEDING.on_upkeep_unpaid(run)
 	REFINE.recover_injuries_after_battle(run.refinement)
+	cult["dark_limit_unsealed"] = false
 	if (run.refinement as Dictionary).has("nurtured_weapons"):
 		((run.refinement as Dictionary)["nurtured_weapons"] as Dictionary).clear()
 	var supply := REFINE.wave_supply(run.refinement, w, int(st.get("harvesting", 0)))

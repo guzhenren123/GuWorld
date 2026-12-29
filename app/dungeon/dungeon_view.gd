@@ -75,6 +75,10 @@ static func draw_hud(ctrl, ui: CanvasItem, brotato, vp: Vector2, touch_active: b
 		var banner := Rect2(center - 230.0, notice_y, 460.0, 28.0)
 		_plate(ui, banner, Color(rim, 0.65), 0.78)
 		th.txt_center(ui, "ui_bold", banner, str(ds.room_banner), 12, TEXT)
+		notice_y += 32.0
+	if not st.room_cleared and sim.can_unseal_dark_limit():
+		_btn(ui, hits, "dg_unseal_dark", Rect2(center - 74.0, notice_y, 148.0, 28.0), "解封暗渡 [R]", th, GOLD, true, 12)
+		notice_y += 32.0
 
 	# 左下气血 / 真元 / 耐力条
 	if not touch_active:
@@ -94,7 +98,12 @@ static func draw_hud(ctrl, ui: CanvasItem, brotato, vp: Vector2, touch_active: b
 	# 靠近北侧传送门时的交互提示（规则 A：必须按 F 或点击按钮才进门）
 	var near_pt: Dictionary = ds.near_portal()
 	var has_near: bool = st.room_cleared and not near_pt.is_empty()
-	if has_near:
+	var awaiting_wild: bool = ds.awaiting_wild_gu()
+	if awaiting_wild:
+		var bar_y := vp.y - (168.0 if touch_active else 92.0)
+		_btn(ui, hits, "dg_refine_wild", Rect2(center - 170.0, bar_y, 160.0, 40.0), "[F] 炼化野蛊", th, GOLD, true, 13)
+		_btn(ui, hits, "dg_abandon_wild", Rect2(center + 10.0, bar_y, 160.0, 40.0), "放弃并结算", th, HEALTH, false, 13)
+	elif has_near:
 		var acc := Color(str(near_pt.get("accent", "#94dcb9")))
 		var ptxt := "[F] 踏入 · %s（%s）" % [str(near_pt["title"]), str(near_pt["subtitle"])]
 		var pw: float = maxf(320.0, float(ptxt.length()) * 13.0 + 40.0)
@@ -103,8 +112,33 @@ static func draw_hud(ctrl, ui: CanvasItem, brotato, vp: Vector2, touch_active: b
 		th.txt_center(ui, "ui_bold", pr, ptxt, 14, acc.lightened(0.2))
 		hits.append({"id": "dg_enter_portal", "rect": pr, "enabled": true})
 
+	# 安全房奇遇卡片与首章补货
+	var ev: Dictionary = ds.active_event()
+	if not ev.is_empty():
+		var ew := minf(680.0, vp.x - 48.0)
+		var ex := center - ew * 0.5
+		var ey := vp.y - (280.0 if touch_active else 218.0)
+		var er := Rect2(ex, ey, ew, 118.0)
+		_plate(ui, er, Color(GOLD, 0.85), 0.92)
+		th.txt(ui, "ui_bold", er.position + Vector2(16, 22), "奇遇 · " + str(ev.get("title", "")), 14, GOLD)
+		th.txt(ui, "ui", er.position + Vector2(16, 42), str(ev.get("desc", "")), 11, MUTED)
+		var choices: Array = ev.get("choices", [])
+		var cw := (ew - 32.0 - 16.0) / maxf(1.0, float(choices.size()))
+		for ci in range(choices.size()):
+			var ch: Dictionary = choices[ci]
+			var cr := Rect2(ex + 16.0 + float(ci) * (cw + 8.0), ey + 54.0, cw, 50.0)
+			var clabel := "%s（%s）\n%s" % [str(ch.get("label", "")), str(ch.get("cost_desc", "")), str(ch.get("detail", ""))]
+			_btn(ui, hits, "dg_event_choice_%d" % ci, cr, clabel, th, GOLD if ci == 0 else rim, false, 11)
+	var sup: Dictionary = ds.chapter1_supply()
+	if not sup.is_empty():
+		var sy := notice_y + 4.0
+		var sbtn := "%s · %d元石" % [str(sup["name"]), int(sup["cost"])]
+		_btn(ui, hits, "dg_c1_supply", Rect2(center - 130.0, sy, 260.0, 32.0), sbtn, th, GOLD, int(ds.run.gold) >= int(sup["cost"]), 12)
+
 	# 安卓触控右下角大按钮
 	if touch_active:
+		if not st.room_cleared and ds.WILD_GU.has_fleeing(sim):
+			_btn(ui, hits, "dg_refine_wild", Rect2(vp.x - 258, vp.y - 196, 114, 52), "炼野蛊", th, GOLD, true, 14)
 		if has_near:
 			var pacc := Color(str(near_pt.get("accent", "#94dcb9")))
 			_btn(ui, hits, "dg_enter_portal", Rect2(vp.x - 134, vp.y - 196, 114, 52), "进门", th, pacc, true, 15)

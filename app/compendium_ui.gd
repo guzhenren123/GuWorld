@@ -226,6 +226,10 @@ func handle_action(act: String, run: Object, ref_ui, tut_ui) -> String:
 		var sr: Dictionary = run.shop_suppress_extreme_pressure()
 		notice = "空窍压力降至 %.0f%%" % float(run.cult["yali"]) if bool(sr.get("ok", false)) else str(sr.get("reason", ""))
 		return "stay"
+	if act == "apt_yin_yang_turn":
+		var yr: Dictionary = run.perform_yin_yang_turn()
+		notice = "阴阳转身成功：已转甲等900真元，暂停十绝压力" if bool(yr.get("ok", false)) else str(yr.get("reason", ""))
+		return "stay"
 	if act == "apt_fortify" or act == "apt_lotus":
 		var id := "item_ri_eternal_aperture_gu" if act == "apt_fortify" else "item_ri_heavenly_essence_lotus"
 		notice = str(run.defs.items_by_id[id]["name"]) + "已购入" if run.buy_aperture_item(id) else "当前无法购入"

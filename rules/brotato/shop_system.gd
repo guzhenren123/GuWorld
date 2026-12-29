@@ -118,8 +118,11 @@ static func shop_tier_chances(player_rank: int, luck: int, mode: String = DIFFIC
 		p3 *= scale
 		sum_hi = 0.92
 	var high_tier_rate := float(DIFFICULTY.profile(mode)["shop_high_tier"])
-	var p0 := maxf(0.0, 1.0 - sum_hi * high_tier_rate)
-	return [p0, p1 * high_tier_rate, p2 * high_tier_rate, p3 * high_tier_rate]
+	var rare_mult := 1.15 if luck >= 20 else (0.90 if luck <= -16 else 1.0)
+	var hi_scaled := minf(0.96, sum_hi * rare_mult) * high_tier_rate
+	var scale_out := (hi_scaled / sum_hi) if sum_hi > 0.0001 else 0.0
+	var p0 := maxf(0.0, 1.0 - hi_scaled)
+	return [p0, p1 * scale_out, p2 * scale_out, p3 * scale_out]
 
 
 static func roll_shop_tier(run, player_rank: int, luck: int) -> int:

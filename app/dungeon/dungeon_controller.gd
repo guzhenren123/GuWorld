@@ -268,8 +268,19 @@ func handle_key(desk, brotato, keycode: int) -> bool:
 	if paused or phase != "play":
 		return true
 	match keycode:
-		KEY_F, KEY_E:
+		KEY_F:
+			if not dsim.state.room_cleared and dsim.sim != null and dsim.WILD_GU.has_fleeing(dsim.sim):
+				return handle_action(desk, brotato, "dg_refine_wild")
 			return handle_action(desk, brotato, "dg_enter_portal") if dsim.near_portal_idx >= 0 else false
+		KEY_E:
+			if not dsim.state.room_cleared and not dsim.awaiting_wild_gu() and dsim.sim != null:
+				dsim.sim.trigger_control_gu()
+				return true
+			return handle_action(desk, brotato, "dg_enter_portal") if dsim.near_portal_idx >= 0 else false
+		KEY_R:
+			if not dsim.state.room_cleared and dsim.sim != null and dsim.sim.can_unseal_dark_limit():
+				return handle_action(desk, brotato, "dg_unseal_dark")
+			return false
 		KEY_M:
 			return handle_action(desk, brotato, "dg_toggle_aim")
 		KEY_SPACE, KEY_SHIFT:
@@ -286,6 +297,35 @@ func handle_action(desk, brotato, action: String) -> bool:
 				_reset_motion()
 				clear_input()
 				_autosave(desk)
+			return true
+		"dg_refine_wild":
+			if not paused and phase == "play" and dsim.sim != null:
+				dsim.WILD_GU.try_refine(dsim.sim)
+			return true
+		"dg_abandon_wild":
+			if not paused and phase == "play" and dsim.abandon_wild_gu_and_settle():
+				_autosave(desk)
+			return true
+		"dg_unseal_dark":
+			if not paused and phase == "play" and dsim.sim != null:
+				dsim.sim.unseal_dark_limit()
+			return true
+		"dg_c1_supply":
+			if not paused and phase == "play":
+				var sr := dsim.buy_chapter1_supply()
+				if bool(sr.get("ok", false)):
+					_autosave(desk)
+				elif desk != null and not str(sr.get("reason", "")).is_empty():
+					desk.notice(str(sr["reason"]))
+			return true
+		"dg_event_choice_0", "dg_event_choice_1", "dg_event_choice_2":
+			if not paused and phase == "play":
+				var idx := int(action.right(1))
+				var er := dsim.choose_event_option(idx)
+				if bool(er.get("ok", false)):
+					_autosave(desk)
+				elif desk != null and not str(er.get("reason", "")).is_empty():
+					desk.notice(str(er["reason"]))
 			return true
 		"dg_pause":
 			paused = true

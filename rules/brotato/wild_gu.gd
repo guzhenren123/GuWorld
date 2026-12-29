@@ -83,6 +83,50 @@ static func nearest(sim) -> int:
 	return result
 
 
+static func bind_host_dungeon(sim, enemy: Dictionary, room_idx: int) -> bool:
+	var run = sim.run
+	if sim.event_state.has("wild_gu") or not PAIRS.has(run.arena_id):
+		return false
+	var done_rooms: Dictionary = run.cult.get("wild_gu_rooms", {}) if run.cult.get("wild_gu_rooms") is Dictionary else {}
+	var key := str(room_idx)
+	if done_rooms.has(key):
+		return false
+	var pool: Array = PAIRS[run.arena_id]
+	var second := str(pool[1 if bool(enemy.get("is_boss", false)) or room_idx <= 2 else 2])
+	var wing: bool = run.weapon_role(second) == "movement"
+	enemy["gu_guard"] = 0.08 if bool(enemy.get("is_boss", false)) else 0.20
+	enemy["gu_wing"] = wing
+	done_rooms[key] = true
+	run.cult["wild_gu_rooms"] = done_rooms
+	sim.event_state["wild_gu"] = {
+		"host": enemy["uid"], "ids": [pool[0], second], "fleeing": [],
+		"left": 0.0, "target": -1, "progress": 0.0,
+	}
+	if float(sim.banner_timer) <= 0.0:
+		sim.banner_text = _host_notice(sim, enemy)
+		sim.banner_timer = 2.6
+	return true
+
+
+static func has_fleeing(sim) -> bool:
+	if sim == null:
+		return false
+	var st: Variant = sim.event_state.get("wild_gu")
+	return st is Dictionary and not (st.get("fleeing", []) as Array).is_empty()
+
+
+static func abandon_fleeing(sim) -> bool:
+	if not has_fleeing(sim):
+		return false
+	var st: Dictionary = sim.event_state.wild_gu
+	st["target"] = -1
+	st["left"] = 0.0
+	st["progress"] = 0.0
+	(st["fleeing"] as Array).clear()
+	sim.run.add_log("放弃追捕逃散野蛊")
+	return true
+
+
 static func refining(sim) -> bool:
 	return int(sim.event_state.get("wild_gu", {}).get("target", -1)) >= 0
 
@@ -92,7 +136,12 @@ static func has_cicada(run) -> bool:
 
 
 static func refine_duration(sim) -> float:
-	return 0.0 if has_cicada(sim.run) else 0.75 - 0.10 * (int(sim.mind_concurrency()) - 1)
+	if has_cicada(sim.run):
+		return 0.0
+	var mind_cut := 0.10 * float(maxi(0, int(sim.mind_concurrency()) - 1))
+	var rank_cut := 0.20 if int(sim.run.cult.get("zhuanshu", 1)) >= 2 else 0.0
+	# High rank and thousand-man soul do not double-stack; take the stronger cut.
+	return clampf(0.75 - maxf(mind_cut, rank_cut), 0.45, 0.75)
 
 
 static func has_time(sim, state: Dictionary) -> bool:

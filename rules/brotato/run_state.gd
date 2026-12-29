@@ -575,12 +575,106 @@ func compute_stats(trait_temp_stats: Dictionary = {}, added_weapon_path := "") -
 	return STATS.compute_stats(self, trait_temp_stats, added_weapon_path)
 
 
-static func luck_tier_label(luck_val: int) -> String:
+static func luck_tier(luck_val: int) -> String:
 	if luck_val >= 20:
-		return "鸿运"
+		return "blessed"
 	if luck_val <= -16:
-		return "煞运"
-	return "平运"
+		return "cursed"
+	return "neutral"
+
+
+static func luck_tier_label(luck_val: int) -> String:
+	match luck_tier(luck_val):
+		"blessed": return "鸿运"
+		"cursed": return "煞运"
+		_: return "平运"
+
+
+static func luck_rare_weight_mult(luck_val: int) -> float:
+	match luck_tier(luck_val):
+		"blessed": return 1.15
+		"cursed": return 0.90
+		_: return 1.0
+
+
+static func luck_empty_stone_mult(luck_val: int) -> float:
+	match luck_tier(luck_val):
+		"blessed": return 0.90
+		"cursed": return 1.10
+		_: return 1.0
+
+
+func cicada_luck_penalty_per_use() -> int:
+	return 15 if is_hardcore() else 10
+
+
+func partial_exclude_scope_key() -> int:
+	return int(cult.get("dungeon_room_index", wave)) if game_mode == "dungeon" else wave
+
+
+func can_free_partial_exclude(partial_id: String = "") -> bool:
+	if char_id != "character_ri_fang_yuan_proto":
+		return false
+	if int(cult.get("free_partial_exclude_wave", -1)) == partial_exclude_scope_key():
+		return false
+	if partial_id == "":
+		return true
+	var partials: Dictionary = refinement.get("partial_recipes", {})
+	if not partials.has(partial_id):
+		return false
+	var p: Dictionary = partials[partial_id]
+	if bool(p.get("solved", false)):
+		return false
+	var answer := str(p.get("answer_id", ""))
+	var excluded: Array = p.get("excluded", [])
+	for c in p.get("candidates", []):
+		var cs := str(c)
+		if cs != answer and not excluded.has(cs):
+			return true
+	return false
+
+
+func exclude_partial_recipe_free(partial_id: String) -> Dictionary:
+	if not can_free_partial_exclude(partial_id):
+		return {"ok": false, "reason": "本轮免费排错已用或无错项可排"}
+	var partials: Dictionary = refinement.get("partial_recipes", {})
+	var p: Dictionary = partials[partial_id]
+	var answer := str(p.get("answer_id", ""))
+	var excluded: Array = p.get("excluded", [])
+	var picked := ""
+	for c in p.get("candidates", []):
+		var cs := str(c)
+		if cs != answer and not excluded.has(cs):
+			picked = cs
+			break
+	if picked == "":
+		return {"ok": false, "reason": "无错项可排"}
+	excluded.append(picked)
+	p["excluded"] = excluded
+	cult["free_partial_exclude_wave"] = partial_exclude_scope_key()
+	add_log("宿世记忆 · 免费排除残方错项")
+	return {"ok": true, "excluded_id": picked, "excluded": excluded.duplicate()}
+
+
+func can_yin_yang_turn() -> bool:
+	# Driven strictly by physique/story state, never by skin/appearance.
+	return EXTREME.is_active_extreme(cult) \
+		and EXTREME.get_physique_key(cult) == "beiming_bingpo" \
+		and not bool(cult.get("yin_yang_turned", false))
+
+
+func perform_yin_yang_turn() -> Dictionary:
+	if not can_yin_yang_turn():
+		return {"ok": false, "reason": "当前不满足阴阳转身条件"}
+	cult["grade"] = "jia"
+	cult["zuida_zhenyuan"] = 900.0
+	cult["zhenyuan"] = minf(float(cult.get("zhenyuan", 0.0)), 900.0)
+	cult["purified_essence"] = CULT_V2.get_purified_essence(cult)
+	cult["yali"] = 0.0
+	cult["extreme_sealed_waves"] = 0
+	cult["yin_yang_turned"] = true
+	add_log("阴阳转身：北冥冰魄暂转甲等（容量900，压力与十绝特权暂停）")
+	return {"ok": true, "zuida_zhenyuan": 900.0, "grade": "jia"}
 
 
 func body_cultivation_entries() -> Array:

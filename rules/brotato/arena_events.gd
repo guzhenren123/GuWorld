@@ -3,6 +3,7 @@ extends RefCounted
 const REFINE = preload("res://rules/brotato/refinement_system.gd")
 const SOUL = preload("res://rules/brotato/soul_system.gd")
 const WILD_GU = preload("res://rules/brotato/wild_gu.gd")
+const LUCK_AMBUSH = preload("res://rules/brotato/luck_ambush.gd")
 
 const EVENT_COLORS := {
 	"qingmao": Color("6ce6cd"),
@@ -98,6 +99,7 @@ static func setup_arena(sim: Object) -> void:
 			"kind": "dang_hun_bell", "title": "荡魂山坪（站1.2秒震波+显胆石）",
 			"pos": ctr, "radius": 64.0, "hold": 0.0, "need": 1.2, "done": false
 		})
+	LUCK_AMBUSH.try_schedule_survival(sim)
 
 
 static func _pick_bounty_pos(sim: Object, min_d: float, max_d: float) -> Vector2:

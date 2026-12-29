@@ -10,6 +10,7 @@ const CONTROL_GU = preload("res://rules/brotato/control_gu.gd")
 const SOUL = preload("res://rules/brotato/soul_system.gd")
 const DAO = preload("res://rules/brotato/dao_traits.gd")
 const EVENTS = preload("res://rules/brotato/arena_events.gd")
+const LUCK_AMBUSH = preload("res://rules/brotato/luck_ambush.gd")
 const WILD_GU = preload("res://rules/brotato/wild_gu.gd")
 const CANON_COMBAT = preload("res://rules/brotato/canon_combat.gd")
 const PROJECTILES = preload("res://rules/brotato/arena_projectiles.gd")
@@ -211,6 +212,8 @@ func rewind_with_cicada():
 	run.rng.state = _cicada_rng_state
 	run.cicada_uses += 1
 	run.cicada_last_wave = run.wave
+	if run.is_hardcore():
+		run.cult["heaven_gaze"] = mini(2, int(run.cult.get("heaven_gaze", 0)) + 1)
 	run.cult["zhenyuan"] = maxf(0.0, float(run.cult["zhenyuan"]) - float(run.cult["zuida_zhenyuan"]) * 0.20)
 	run.cult["purified_essence"] = CULT_V2.get_purified_essence(run.cult)
 	var rewound = get_script().new(run, Start.PREPARED)
@@ -219,7 +222,8 @@ func rewind_with_cicada():
 	rewound.km_channel_enabled = km_channel_enabled
 	rewound.combat_mode = combat_mode
 	rewound._spawn_ring(rewound.player_pos, 150.0, Color("8bf7e6"), 0.8, "res://art/mod/vfx/vfx_cicada_rebirth_dial.png")
-	rewound.banner_text = "春秋蝉 · 回到本波开场 · 气运 -%d · 剩 %d 次" % [run.CICADA_LUCK_COST, 2 - run.cicada_uses]
+	var gaze_note := " · 天意注视 +1" if run.is_hardcore() else ""
+	rewound.banner_text = "春秋蝉 · 回到本波开场 · 气运 -%d%s · 剩 %d 次" % [run.cicada_luck_penalty_per_use(), gaze_note, 2 - run.cicada_uses]
 	rewound.banner_timer = 2.8
 	return rewound
 
@@ -509,6 +513,7 @@ func step(dt: float, move_vec: Vector2 = Vector2.ZERO, manual_aim: bool = false,
 		gu_momentum = maxf(0.0, gu_momentum - sdt * 8.0)
 	_tick_km_channel(sdt)
 	WILD_GU.tick(self, sdt)
+	LUCK_AMBUSH.tick(self, sdt)
 	if player_dead:
 		return
 
@@ -777,11 +782,39 @@ func _spend_essence(amount: float, path: String = "") -> bool:
 	return true
 
 
+func has_active_boss() -> bool:
+	for e in enemies:
+		if e is Dictionary and bool(e.get("is_boss", false)):
+			return true
+	return false
+
+
+func can_unseal_dark_limit() -> bool:
+	return EXTREME.is_active_extreme(run.cult) \
+		and EXTREME.get_physique_key(run.cult) == "dali_zhenwu" \
+		and has_active_boss() \
+		and not bool(run.cult.get("dark_limit_unsealed", false))
+
+
+func unseal_dark_limit() -> bool:
+	if not can_unseal_dark_limit():
+		return false
+	run.cult["dark_limit_unsealed"] = true
+	extreme_state["human_phantom_cd"] = 0.0
+	_spawn_ring(player_pos, 160.0, Color("f5b847"), 0.45, "physique:dali_zhenwu:unseal")
+	_spawn_float(player_pos + Vector2(0, -60), "暗渡解封 · 人力虚影!", Color("f5b847"), true)
+	banner_text = "暗渡解封 · 大力真武显人力虚影（压力增速×1.5）"
+	banner_timer = 2.6
+	return true
+
+
 func _tick_extreme_combat(dt: float) -> void:
 	var cult: Dictionary = run.cult
 	if not EXTREME.is_active_extreme(cult):
 		return
 	var key := EXTREME.get_physique_key(cult)
+	if float(extreme_state.get("human_phantom_cd", 0.0)) > 0.0:
+		extreme_state["human_phantom_cd"] = maxf(0.0, float(extreme_state.get("human_phantom_cd", 0.0)) - dt)
 	if float(cult.get("yali", 0.0)) >= EXTREME.PRESSURE_BURST and int(cult.get("extreme_sealed_waves", 0)) <= 0:
 		var rupture_time := float(extreme_state.get("rupture_t", 0.0)) + dt
 		extreme_state["rupture_t"] = rupture_time
@@ -1143,6 +1176,11 @@ func _damage_enemy(e: Dictionary, raw_dmg: float, allow_crit: bool, trigger_trai
 		if EXTREME.is_active_extreme(run.cult):
 			var ek := EXTREME.get_physique_key(run.cult)
 			if ek == "dali_zhenwu":
+				if EXTREME.is_dark_limit_unsealed(run.cult) and float(extreme_state.get("human_phantom_cd", 0.0)) <= 0.0:
+					extreme_state["human_phantom_cd"] = 3.0
+					var ph_dmg := 22.0 + float(run.cult.get("zhuanshu", 1)) * 8.0 + float(cached_stats.get("melee_damage", 0)) * 0.9
+					_pulse_aoe(e["pos"], 165.0, ph_dmg, Color("ffbe63"), "strength", 140.0, 0.0, 0.0, "physique:" + ek + ":pulse")
+					_spawn_float(e["pos"] + Vector2(0, -48), "人力虚影", Color("ffbe63"), true)
 				extreme_state["martial_st"] = int(extreme_state.get("martial_st", 0)) + 1
 				if int(extreme_state["martial_st"]) >= 10:
 					extreme_state["martial_st"] = 0
