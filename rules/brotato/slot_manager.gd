@@ -279,6 +279,8 @@ static func sell_weapon(run, slot: int) -> Dictionary:
 
 
 static func combine_weapon_slot(run, slot: int) -> Dictionary:
+	if not bool(run.allows_quick_combine()):
+		return {"ok": false, "reason": "硬核与地牢仅限炼蛊炉按方升炼"}
 	var weapons: Array = run.weapons
 	if slot < 0 or slot >= weapons.size():
 		return {"ok": false, "reason": "无效槽位"}

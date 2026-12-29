@@ -49,8 +49,11 @@ func tick(dt: float, run: Object, paused: bool) -> void:
 			else:
 				feedback = "炼蛊大成！"
 				feedback_col = Color("72e6b8")
+		elif bool(outcome.get("exploded_by_agitation", false)):
+			feedback = "躁动爆炉 · 炼制失败！"
+			feedback_col = Color("ff4d4d")
 		else:
-			feedback = "炸炉反噬 · 蛊胚余韵留存"
+			feedback = "炸炉反噬 · 炼制失败"
 			feedback_col = Color("ff6565")
 		feedback_t = 1.6
 
@@ -74,16 +77,25 @@ func trigger_drop(run: Object) -> bool:
 	if not bool(res.get("ok", false)):
 		return false
 	var gr: String = str(res.get("grade", "miss"))
-	if gr == "perfect":
-		feedback = "完美契合！" if not bool(session.get("all_perfect", false)) else "全槽完美无暇！"
+	if bool(res.get("exploded", false)):
+		feedback = "炉躁动满值 · 炸炉!"
+		feedback_col = Color("ff4d4d")
+	elif bool(res.get("suppressed", false)):
+		feedback = "魂念镇压 · 抵消躁动!"
+		feedback_col = Color("9ad8ff")
+	elif bool(res.get("hit_impurity", false)):
+		feedback = "误中杂质! 躁动 +28"
+		feedback_col = Color("ff5c5c")
+	elif gr == "perfect":
+		feedback = "完美契合! 躁动 -12" if not bool(session.get("all_perfect", false)) else "全槽完美无暇！"
 		feedback_col = Color("5fe3a1")
 	elif gr == "good":
-		feedback = "稳妥入炉"
+		feedback = "稳妥入炉 · 躁动 -4"
 		feedback_col = Color("ffd166")
 	else:
-		feedback = "火候偏离"
+		feedback = "火候偏离 · 躁动 +%.0f" % float(res.get("delta", 18.0))
 		feedback_col = Color("ff7875")
-	feedback_t = 0.85
+	feedback_t = 0.95
 	flight = {"icon": prev_icon, "angle": prev_ang, "ratio": prev_ratio, "t": 0.35}
 	if bool(res.get("done", false)):
 		tick(0.01, run, false)
@@ -95,6 +107,26 @@ func handle_action(act: String, run: Object, tut_ui) -> bool:
 		return false
 	if act == "orb_drop":
 		return trigger_drop(run)
+	if act == "orb_steady":
+		var sr := REFINE.steady_fire(session, run.cult)
+		if bool(sr.get("ok", false)):
+			feedback = "稳火降速扩弧 (-%.0f元)" % float(sr["cost"])
+			feedback_col = Color("6ce6cd")
+		else:
+			feedback = str(sr.get("reason", "无法稳火"))
+			feedback_col = Color("ff9f68")
+		feedback_t = 0.9
+		return bool(sr.get("ok", false))
+	if act == "orb_suppress":
+		var sp := REFINE.arm_soul_suppress(session)
+		if bool(sp.get("ok", false)):
+			feedback = "魂念蓄势 · 抵消下次躁动!"
+			feedback_col = Color("c792ea")
+		else:
+			feedback = str(sp.get("reason", "无法镇压"))
+			feedback_col = Color("ff9f68")
+		feedback_t = 0.9
+		return bool(sp.get("ok", false))
 	if act == "orb_back":
 		if str(session.get("phase", "")) == "orbiting":
 			var ab := REFINE.abort_orbit(session, run.cult)
@@ -182,6 +214,12 @@ func draw(ui: CanvasItem, paint, th, hits: Array, vp: Vector2) -> void:
 		if is_cur:
 			var g_arc := float(sl["good_arc"])
 			var p_arc := float(sl["perfect_arc"])
+			var imp_arc := float(sl.get("impurity_arc", 0.0))
+			if imp_arc > 0.0:
+				var imp_ang := float(sl.get("impurity_angle", PI * 0.5))
+				ui.draw_arc(center, r, imp_ang - imp_arc, imp_ang + imp_arc, 24, Color(0.82, 0.22, 0.20, 0.82), 7.0, true)
+				var imp_pt := center + Vector2(cos(imp_ang), sin(imp_ang)) * (r + 14.0)
+				th.txt_center(ui, "bold", Rect2(imp_pt - Vector2(10, 9), Vector2(20, 18)), "杂", 11, Color("b83a2c"))
 			ui.draw_arc(center, r, -PI * 0.5 - g_arc, -PI * 0.5 + g_arc, 32, Color(0.95, 0.78, 0.30, 0.72), 6.0, true)
 			ui.draw_arc(center, r, -PI * 0.5 - p_arc, -PI * 0.5 + p_arc, 24, Color("38e08e"), 8.0, true)
 
@@ -203,11 +241,23 @@ func draw(ui: CanvasItem, paint, th, hits: Array, vp: Vector2) -> void:
 		ui.draw_arc(pt, 24.0, 0.0, TAU, 32, th.c("accent"), 2.4)
 		paint.draw_file(ui, str(csl.get("icon", "")), pt, Vector2(36, 36))
 
-	# Feedback banner over furnace
+	# Feedback banner over furnace & active ring event / wisdom preview
 	if feedback_t > 0.0 and feedback != "":
 		var fc := feedback_col
 		fc.a = clampf(feedback_t * 2.2, 0.0, 1.0)
 		th.txt_center(ui, "brush", Rect2(center.x - 220, center.y - radius * 0.50, 440, 40), feedback, 26, fc)
+	if phase == "orbiting" and active_idx >= 0 and active_idx < slots.size():
+		var cur_ev := str(slots[active_idx].get("event_label", ""))
+		if not cur_ev.is_empty():
+			th.pill(ui, Rect2(center.x - 86, center.y + outer_r + 12, 172, 24), "当环：" + cur_ev, Color("c95a38"), 11)
+		if bool(session.get("wisdom_guide", false)) and active_idx + 1 < slots.size():
+			var next_sl: Dictionary = slots[active_idx + 1]
+			var nw_txt := "智道预警 · 下环%s" % str(next_sl.get("name", ""))
+			if not str(next_sl.get("event_label", "")).is_empty():
+				nw_txt += " · " + str(next_sl.get("event_label", ""))
+			elif float(next_sl.get("impurity_arc", 0.0)) > 0.0:
+				nw_txt += " · 含杂质区"
+			th.txt_center(ui, "bold", Rect2(center.x - 190, center.y + outer_r + 40, 380, 20), nw_txt, 11, th.c("accent"))
 
 	# Right Control Sidebar — Floating Vertical Hanging Scroll in Mi Chang Sheng mode!
 	var sb: Rect2
@@ -219,62 +269,77 @@ func draw(ui: CanvasItem, paint, th, hits: Array, vp: Vector2) -> void:
 		th.frame(ui, sb)
 	var sx := sb.position.x + (10.0 if mcs else 18.0)
 	var sw_in := sb.size.x - (20.0 if mcs else 36.0)
-	var sy := sb.position.y + (20.0 if mcs else 32.0)
-	th.txt(ui, "brush" if mcs else "bold", Vector2(sx, sy), "当前炼制火候", 19 if mcs else 17, th.c("ink_title"))
-	th.divider(ui, sx, sx + sw_in, sy + 10.0, false)
-	sy += 20.0
+	var sy := sb.position.y + (18.0 if mcs else 28.0)
+	th.txt(ui, "brush" if mcs else "bold", Vector2(sx, sy), "当前炼制火候", 18 if mcs else 16, th.c("ink_title"))
+	th.divider(ui, sx, sx + sw_in, sy + 8.0, false)
+	sy += 16.0
+	var ag := float(session.get("agitation", 35.0))
+	var ag_zone := REFINE.agitation_zone(ag)
+	var ag_col := Color("d6453d") if ag_zone == "exploded" or ag_zone == "critical" else (Color("c9922c") if ag_zone == "fluctuate" else Color("34a373"))
+	th.bar(ui, Rect2(sx, sy, sw_in, 20), ag / 100.0, ag_col, "炉躁动 %.0f / 100 · %s" % [ag, REFINE.agitation_zone_label(ag)], 10)
+	sy += 26.0
 	var cur_ch := float(session.get("current_chance", 0.7))
-	th.bar(ui, Rect2(sx, sy, sw_in, 22), cur_ch, th.c("accent"), "预计成率 %.0f%% (基础%.0f%%)" % [cur_ch * 100.0, float(session.get("base_chance", 0.7)) * 100.0], 11)
-	sy += 38.0
-	th.txt(ui, "bold", Vector2(sx, sy), "投料轮次清单（%d / %d）" % [mini(active_idx, slots.size()), slots.size()], 13, th.c("ink_primary"))
-	sy += 12.0
+	th.bar(ui, Rect2(sx, sy, sw_in, 20), cur_ch, th.c("accent"), "预计成率 %.0f%% (基础%.0f%%)" % [cur_ch * 100.0, float(session.get("base_chance", 0.7)) * 100.0], 10)
+	sy += 30.0
+	th.txt(ui, "bold", Vector2(sx, sy), "工序轮次（%d / %d）" % [mini(active_idx, slots.size()), slots.size()], 12, th.c("ink_primary"))
+	sy += 10.0
 
 	for i in range(slots.size()):
 		var sl: Dictionary = slots[i]
-		var sr := Rect2(sx, sy + float(i) * 48.0, sw_in, 42)
+		var sr := Rect2(sx, sy + float(i) * 40.0, sw_in, 35)
 		var is_a := (phase == "orbiting" and i == active_idx)
 		th.panel(ui, sr, "bg_card_alt" if is_a else "bg_sidebar", "accent" if is_a else "border_warm", 1.8 if is_a else 1.0)
-		paint.draw_file(ui, str(sl.get("icon", "")), sr.position + Vector2(21, 21), Vector2(28, 28))
-		th.txt(ui, "bold", sr.position + Vector2(44, 19), "%d. %s" % [i + 1, str(sl["name"])], 12, th.c("ink_title"))
+		paint.draw_file(ui, str(sl.get("icon", "")), sr.position + Vector2(18, 17.5), Vector2(24, 24))
+		th.txt(ui, "bold", sr.position + Vector2(38, 16), "%d. %s%s" % [i + 1, str(sl["name"]), " · 稳" if bool(sl.get("steady_used", false)) else ""], 11, th.c("ink_title"))
 		var st_str := "待投入"
 		var st_c: Color = th.c("ink_muted")
 		if str(sl["status"]) == "perfect":
-			st_str = "完美 (+%.1f%%)" % (float(sl["bonus_gain"]) * 100.0)
+			st_str = "精准 (躁动-12)"
 			st_c = Color("2b7862") if mcs else Color("31a66d")
 		elif str(sl["status"]) == "good":
-			st_str = "良好 (+%.1f%%)" % (float(sl["bonus_gain"]) * 100.0)
+			st_str = "合格 (躁动-4)"
 			st_c = Color("b07614")
 		elif str(sl["status"]) == "miss":
-			st_str = "偏离 (-3.0%)"
+			st_str = "失手%s (躁%+.0f)" % ["·杂质" if bool(sl.get("hit_impurity", false)) else "", float(sl.get("agitation_delta", 18.0))]
 			st_c = Color("b83a2c")
 		elif is_a:
-			st_str = "公转瞄准中…"
+			st_str = "瞄准中 · " + (str(sl.get("event_label", "")) if not str(sl.get("event_label", "")).is_empty() else "避开「杂」区")
 			st_c = th.c("accent")
-		th.txt(ui, "body", sr.position + Vector2(44, 35), st_str, 11, st_c)
+		th.txt(ui, "body", sr.position + Vector2(38, 30), st_str, 10, st_c)
 
-	sy += float(slots.size()) * 48.0 + 14.0
+	sy += float(slots.size()) * 40.0 + 10.0
 	if phase == "orbiting":
-		th.seal_btn(ui, hits, "orb_drop", Rect2(sx, sy, sw_in, 50), "投入材料 [Space / Enter]", true, 16)
-		sy += 60.0
-		var tip_r := Rect2(sx, sy, sw_in, 72)
+		th.seal_btn(ui, hits, "orb_drop", Rect2(sx, sy, sw_in, 44), "投入材料 [Space / Enter]", true, 15)
+		sy += 50.0
+		var tool_w := (sw_in - 8.0) * 0.5
+		var cur_steady := active_idx < slots.size() and bool(slots[active_idx].get("steady_used", false))
+		var steady_cost := REFINE.STEADY_COST_HARDCORE if str(session.get("dao_mode", "casual")) == "hardcore" else REFINE.STEADY_COST_CASUAL
+		th.btn(ui, hits, "orb_steady", Rect2(sx, sy, tool_w, 34), "已稳火" if cur_steady else "稳火[Q]·%.0f元" % steady_cost, cur_steady, not cur_steady, false, 11)
+		var sup_left := int(session.get("suppress_left", 0))
+		var sup_armed := bool(session.get("suppress_armed", false))
+		var sup_lbl := "魂念已蓄势" if sup_armed else "镇压[E](余%d)" % sup_left
+		th.btn(ui, hits, "orb_suppress", Rect2(sx + tool_w + 8.0, sy, tool_w, 34), sup_lbl, sup_armed, (not sup_armed and sup_left > 0), false, 11)
+		sy += 42.0
+		var tip_r := Rect2(sx, sy, sw_in, 56)
 		th.panel(ui, tip_r, "bg_sidebar", "border_warm", 1.0)
-		th.draw_wrapped(ui, "body", tip_r.position + Vector2(10, 17), tip_r.size.x - 20, "待材质转至正上方绿色弧段按「投入」可获完美加率；进度 ≥33% 可封存蛊胚。", 11, th.c("ink_primary"), 16.0, 4)
+		var tip_txt := "危急区(≥80)成率-25%，满100立刻炸炉！可先镇压再投料或进度≥33%封胚。" if ag >= 80.0 else "精准-12躁，合格-4，失手+18，误中「杂」再+10。≥33%可封存蛊胚。"
+		th.draw_wrapped(ui, "body", tip_r.position + Vector2(10, 16), tip_r.size.x - 20, tip_txt, 10, Color("b83a2c") if ag >= 80.0 else th.c("ink_primary"), 15.0, 3)
 		sy = tip_r.end.y + 8.0
 	elif phase == "done" and not outcome.is_empty():
 		var ok := str(outcome.get("status", "")) == "success"
-		var res_box := Rect2(sx, sy, sw_in, 110)
+		var res_box := Rect2(sx, sy, sw_in, 102)
 		th.panel(ui, res_box, "bg_card_alt", "accent" if ok else "border_gold", 1.8)
 		if ok:
 			var perfect_all := bool(outcome.get("all_perfect", false))
-			th.txt(ui, "brush", res_box.position + Vector2(12, 32), "炼蛊大成 · 全环契合！" if perfect_all else "炼蛊大成！", 20, th.c("accent"))
+			th.txt(ui, "brush", res_box.position + Vector2(12, 30), "炼蛊大成 · 全环契合！" if perfect_all else "炼蛊大成！", 19, th.c("accent"))
 			var done_desc := "全环精准投料，炼道熟练度额外精进 25%。" if perfect_all else "蛊虫已按本转原著真精成炼，无品阶差异。"
-			th.draw_wrapped(ui, "body", res_box.position + Vector2(12, 54), res_box.size.x - 24, done_desc, 12, th.c("ink_primary"), 17.0, 3)
+			th.draw_wrapped(ui, "body", res_box.position + Vector2(12, 52), res_box.size.x - 24, done_desc, 11, th.c("ink_primary"), 16.0, 3)
 		else:
-			th.txt(ui, "brush", res_box.position + Vector2(12, 32), "炸炉反噬！", 20, Color("b83a2c"))
-			var fail_tip := "魂伤 +%.0f%%；硬核道途无双败保底，可封胚或累积熟练再炼。" if str(session.get("dao_mode", "casual")) == "hardcore" else "魂伤 +%.0f%%，已累积保底次数；部分火候凝为残余蛊胚。"
-			th.draw_wrapped(ui, "body", res_box.position + Vector2(12, 54), res_box.size.x - 24, fail_tip % float(outcome.get("soul_injury", 12.0)), 12, th.c("ink_primary"), 17.0, 3)
-		th.seal_btn(ui, hits, "orb_done", Rect2(sx, sy + 120, sw_in, 44), "收炉返回宝鉴", true, 15)
-		sy += 174.0
+			th.txt(ui, "brush", res_box.position + Vector2(12, 30), "躁动爆炉！" if bool(outcome.get("exploded_by_agitation", false)) else "炸炉反噬！", 19, Color("b83a2c"))
+			var fail_tip := "魂伤 +%.0f%%；硬核无双败保底，炸炉不自动留残胚。" if str(session.get("dao_mode", "casual")) == "hardcore" else "魂伤 +%.0f%%；已计入该方连败保底，炸炉不留残胚。"
+			th.draw_wrapped(ui, "body", res_box.position + Vector2(12, 52), res_box.size.x - 24, fail_tip % float(outcome.get("soul_injury", 12.0)), 11, th.c("ink_primary"), 16.0, 3)
+		th.seal_btn(ui, hits, "orb_done", Rect2(sx, sy + 112, sw_in, 42), "收炉返回宝鉴", true, 15)
+		sy += 164.0
 
 	# Bottom Dao Mode & Furnace Legend Card
 	var leg_h := sb.end.y - sy - 6.0

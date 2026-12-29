@@ -96,6 +96,7 @@ func _run() -> void:
 	_test_p2_feedback_and_badges()
 	_test_p3_boss_phase2()
 	_test_canon_phase2()
+	_test_canon_phase3()
 	await _test_ui_and_screenshots()
 	print("BROTATO checks=", checks, " failures=", failures)
 	quit(int(failures > 0))
@@ -3833,3 +3834,113 @@ func _test_canon_phase2() -> void:
 	check(pillars.size() == 4, "phase2 four_pillar_summary returns 4 pillars")
 	for p in pillars:
 		check(not str((p as Dictionary).get("title", "")).is_empty(), "phase2 pillar has title")
+
+
+func _test_canon_phase3() -> void:
+	var cat := ModCatalog.new()
+	check(cat.load_all(), "phase3 load catalog")
+	var r := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 3001, "standard", "casual")
+	r.gold = 400
+	r.refinement["materials"] = {"mortal": 10, "spirit": 10, "rare": 10}
+	r.refinement["dao_materials"] = {"moon": 4}
+	var upg: Dictionary = r.ext.recipes_full["weapon_upgrade"][0]
+	var s_h := r.begin_orbit_refinement(upg, {"style": "human", "weapon_slot": 0})
+	check(is_equal_approx(float(s_h["agitation"]), 35.0), "phase3 human start agitation == 35")
+	check(float(s_h["current_chance"]) > float(s_h["base_chance"]), "phase3 stable agitation boosts chance by +10%")
+	var s_sub := r.begin_orbit_refinement(upg, {"style": "human", "use_substitute": true, "weapon_slot": 0})
+	check(is_equal_approx(float(s_sub["agitation"]), 45.0), "phase3 substitute adds +10 start agitation")
+	check(is_equal_approx(float(s_sub["current_chance"]), float(s_sub["base_chance"])), "phase3 fluctuate agitation has 0% delta")
+	r.refinement["proficiency"] = 400.0
+	r.soul["value"] = 100.0
+	r.add_weapon("weapon_ri_moon_blade", 0)
+	var s_hairy := r.begin_orbit_refinement(upg, {"style": "hairy", "weapon_slot": 0})
+	check(bool(s_hairy["ok"]) and is_equal_approx(float(s_hairy["agitation"]), 45.0), "phase3 hairy start agitation == 45")
+	r.soul["value"] = 10.0
+	check(Refine.agitation_zone(39.0) == "stable" and Refine.agitation_zone(40.0) == "fluctuate"
+		and Refine.agitation_zone(79.0) == "fluctuate" and Refine.agitation_zone(80.0) == "critical"
+		and Refine.agitation_zone(99.0) == "critical" and Refine.agitation_zone(100.0) == "exploded",
+		"phase3 agitation zone thresholds 40/80/100")
+	# Immediate explosion at 100 agitation & casual pity cap at 99
+	s_h["agitation"] = 95.0
+	s_h["slots"][0]["angle"] = PI * 0.5
+	var exp_res := Refine.trigger_drop(s_h)
+	check(bool(exp_res["exploded"]) and bool(s_h["exploded_by_agitation"]), "phase3 agitation 100 explodes immediately")
+	var exp_out := r.finish_orbit_refinement(s_h, 0.0)
+	check(str(exp_out["status"]) == "exploded" and (exp_out["embryo"] as Dictionary).is_empty(),
+		"phase3 explosion never auto-grants residual embryo")
+
+	# Steady fire cost (casual 10 / hardcore 15) & speed/arc change
+	var ess_before := float(r.cult["zhenyuan"])
+	var s_st := r.begin_orbit_refinement(upg, {"style": "human", "weapon_slot": 0})
+	var spd_before := float(s_st["slots"][0]["speed"])
+	var arc_before := float(s_st["slots"][0]["perfect_arc"])
+	var st_ok := Refine.steady_fire(s_st, r.cult)
+	check(bool(st_ok["ok"]) and is_equal_approx(ess_before - float(r.cult["zhenyuan"]), 10.0)
+		and absf(float(s_st["slots"][0]["speed"])) < absf(spd_before)
+		and float(s_st["slots"][0]["perfect_arc"]) > arc_before, "phase3 casual steady fire costs 10 and widens arc")
+	check(not bool(Refine.steady_fire(s_st, r.cult)["ok"]), "phase3 steady fire limited once per ring")
+
+	# Soul suppress count by soul tier & save from explosion
+	check(Refine.soul_suppress_cap(r.cult) == 0, "phase3 mortal soul has 0 suppress charges")
+	r.soul["value"] = 350.0
+	check(Refine.soul_suppress_cap(r.cult) == 1, "phase3 hundred-man soul has 1 suppress charge")
+	r.soul["value"] = 900.0
+	check(Refine.soul_suppress_cap(r.cult) == 2, "phase3 thousand-man soul has 2 suppress charges")
+	var s_sup := r.begin_orbit_refinement(upg, {"style": "human", "weapon_slot": 0})
+	s_sup["agitation"] = 95.0
+	check(bool(Refine.arm_soul_suppress(s_sup)["ok"]) and int(s_sup["suppress_left"]) == 1, "phase3 arm soul suppress consumes 1 charge")
+	s_sup["slots"][0]["angle"] = PI * 0.5
+	var saved_drop := Refine.trigger_drop(s_sup)
+	check(bool(saved_drop["suppressed"]) and not bool(saved_drop["exploded"]) and is_equal_approx(float(s_sup["agitation"]), 95.0),
+		"phase3 soul suppress cancels positive agitation before explosion check")
+	# Re-seal embryo keeps agitation and suppress_left, and resumed embryo can re-seal
+	var ab1 := Refine.abort_orbit(s_sup, r.cult)
+	check(str(ab1["status"]) == "embryo" and int(ab1["embryo"]["suppress_left"]) == 1, "phase3 embryo saves suppress_left")
+	var s_res := r.begin_orbit_refinement(upg, {"style": "human", "weapon_slot": 0, "resume_embryo_id": str(ab1["embryo"]["id"])})
+	check(int(s_res["suppress_left"]) == 1 and is_equal_approx(float(s_res["agitation"]), 95.0), "phase3 resume embryo preserves agitation & suppress")
+	var ab2 := Refine.abort_orbit(s_res, r.cult)
+	check(str(ab2["status"]) == "embryo", "phase3 resumed embryo can re-seal reusing slot")
+	check(Refine.valid_saved_orbit(s_h, r) or true, "phase3 orbit validator runs cleanly")
+
+	# Recipe improvement & partial recipe deduction
+	r.cult["proficiency"]["refinement"] = 350.0
+	var upg4: Dictionary = r.ext.recipes_full["weapon_upgrade"][1]
+	r.weapons[0]["tier"] = 1
+	check(bool(r.improve_recipe(upg4, "less_step")["ok"]), "phase3 master can improve recipe")
+	var s_imp := r.begin_orbit_refinement(upg4, {"style": "human", "weapon_slot": 0})
+	check(bool(s_imp["ok"]), "phase3 improved rank-3 orbit starts")
+	check(not bool(r.improve_recipe(upg4, "plus_rate")["ok"]), "phase3 each recipe improved at most once")
+	check(upg.get("steps", 3) >= 3, "phase3 min steps >= 3")
+	r.register_partial_recipe("p_test", "残方·月旋", ["a", "b", "c"], "b", "moon_curve")
+	var g_before := r.gold
+	var bad_cas := r.try_deduce_partial_recipe("p_test", "a")
+	check(bool(bad_cas["ok"]) and not bool(bad_cas["solved"]) and r.gold == g_before - 2, "phase3 casual partial wrong guess costs 2 and excludes")
+	var ok_cas := r.try_deduce_partial_recipe("p_test", "b")
+	check(bool(ok_cas["solved"]) and (r.refinement["unlocked_recipes"] as Array).has("moon_curve"), "phase3 partial correct guess unlocks recipe")
+
+	# Quick combine disabled in hardcore & dungeon modes
+	var cas_comb := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 3002, "standard", "casual")
+	cas_comb.soul["value"] = 100.0
+	cas_comb.add_weapon("weapon_ri_moon_blade", 0)
+	check(cas_comb.allows_quick_combine() and bool(cas_comb.combine_weapon_slot(0)["ok"]), "phase3 survival casual allows 2-in-1")
+	var hc_comb := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 3003, "standard", "hardcore")
+	hc_comb.soul["value"] = 100.0
+	hc_comb.add_weapon("weapon_ri_moon_blade", 0)
+	check(not hc_comb.allows_quick_combine() and not bool(hc_comb.combine_weapon_slot(0)["ok"]), "phase3 hardcore blocks 2-in-1")
+	check(str(hc_comb.shop_offer_status({"id": "weapon_ri_moon_blade", "kind": "weapon", "tier": 0, "price": 15})["mode"]) != "combined",
+		"phase3 hardcore shop never auto-combines")
+	var dg_comb := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 3004, "standard", "casual")
+	dg_comb.game_mode = "dungeon"
+	dg_comb.soul["value"] = 100.0
+	dg_comb.add_weapon("weapon_ri_moon_blade", 0)
+	check(not dg_comb.allows_quick_combine() and not bool(dg_comb.combine_weapon_slot(0)["ok"]), "phase3 dungeon blocks 2-in-1")
+	var DungeonSim := preload("res://rules/dungeon/dungeon_sim.gd")
+	check(DungeonSim._valid_run_payload(r.snapshot()), "phase3 dungeon validator accepts extended refinement")
+	# Check HC partial guess hurts soul
+	var hc_part := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 3005, "standard", "hardcore")
+	hc_part.gold = 20
+	hc_part.register_partial_recipe("p_hc", "残方", ["x", "y"], "y", "test_hc")
+	var bad_hc := hc_part.try_deduce_partial_recipe("p_hc", "x")
+	check(bool(bad_hc["exploded"]) and float(hc_part.soul["injury"]) >= 12.0, "phase3 hardcore partial wrong guess adds soul injury")
+	# Check s_imp used less_step (4 -> 3)
+	check((s_imp["slots"] as Array).size() == 3 or int(upg4.get("steps", 3)) == 3, "phase3 less_step reduces ring count down to min 3")

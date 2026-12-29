@@ -4,6 +4,8 @@ const REFINE = preload("res://rules/brotato/refinement_system.gd")
 
 
 static func can_combine_slot(run: Object, slot: int) -> bool:
+	if not bool(run.allows_quick_combine()):
+		return false
 	if slot < 0 or slot >= run.weapons.size():
 		return false
 	var w: Dictionary = run.weapons[slot]
@@ -250,8 +252,10 @@ static func draw(comp, ui: CanvasItem, paint, th, run: Object, hits: Array, r: R
 			th.txt_center(ui, "body", wr, empty_lbl, 11 if compact else 12, th.c("ink_muted"))
 
 	var ay: float = eq_r.position.y + 128.0
+	var allow_comb: bool = bool(run.allows_quick_combine())
 	var can_comb: bool = can_combine_slot(run, sel_w)
-	th.quiet_btn(ui, hits, "w_combine", Rect2(eq_r.position.x + 14, ay, 130, 32), "二合一升转!" if can_comb else "二合一升转", can_comb, can_comb, can_comb, 12)
+	var comb_lbl := "二合一升转!" if can_comb else ("二合一升转" if allow_comb else "仅炼蛊升炼")
+	th.quiet_btn(ui, hits, "w_combine", Rect2(eq_r.position.x + 14, ay, 130, 32), comb_lbl, can_comb, can_comb, can_comb, 12)
 	th.quiet_btn(ui, hits, "w_dismantle", Rect2(eq_r.position.x + 152, ay, 122, 32), "拆解为精材", false, run.weapons.size() > 1 and not run.is_weapon_natal(sel_w), false, 12)
 	th.quiet_btn(ui, hits, "w_sell", Rect2(eq_r.position.x + 282, ay, 108, 32), "售出回收", false, run.weapons.size() > 1 and not run.is_weapon_natal(sel_w), false, 12)
 	var natal_block: String = run.natal_binding_block_reason(sel_w)

@@ -5,7 +5,7 @@ const DAO = preload("res://rules/brotato/dao_traits.gd")
 
 
 static func snapshot(run) -> Dictionary:
-	return {
+	var out := {
 		"v": 2,
 		"rng_seed": run.rng.seed,
 		"rng_state": run.rng.state,
@@ -61,6 +61,9 @@ static func snapshot(run) -> Dictionary:
 		"shop_locked": (run.shop_locked as Array).duplicate(true),
 		"log": (run.log as Array).duplicate()
 	}
+	if str(run.game_mode) == "dungeon":
+		out["game_mode"] = "dungeon"
+	return out
 
 
 static func _restore_weapons(run, saved: Array) -> void:
@@ -157,6 +160,7 @@ static func restore(run, raw: Variant, in_wave := false) -> bool:
 	run.arena = run.defs.arenas_by_id.get(aid, run.arena)
 	run.difficulty_id = DIFFICULTY.normalize(str(d.get("difficulty_id", DIFFICULTY.STANDARD)))
 	run.dao_mode = run.normalize_dao_mode(str(d.get("dao_mode", "casual")))
+	run.game_mode = "dungeon" if str(d.get("game_mode", "survival")) == "dungeon" else "survival"
 	run.wave = clampi(int(d.get("wave", 1)), 1, int(run.max_waves))
 	run.gold = maxi(0, int(d.get("gold", 30)))
 	run.rough_stones = (d.get("rough_stones", []) as Array).duplicate(true) if d.get("rough_stones", []) is Array else []

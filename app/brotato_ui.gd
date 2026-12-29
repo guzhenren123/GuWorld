@@ -841,6 +841,10 @@ func on_key(ev: InputEventKey) -> String:
 	if phase == Phase.SHOP and ref_ui.is_open():
 		if kc == KEY_SPACE or kc == KEY_ENTER:
 			return on_action("orb_done" if ref_ui.session.get("phase") == "done" else "orb_drop")
+		if kc == KEY_Q or kc == KEY_1:
+			return on_action("orb_steady")
+		if kc == KEY_E or kc == KEY_2:
+			return on_action("orb_suppress")
 		return ""
 
 	if phase == Phase.WAVE and sim != null:

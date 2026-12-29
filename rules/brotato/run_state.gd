@@ -95,6 +95,7 @@ var char_def: Dictionary = {}
 var arena: Dictionary = {}
 var difficulty_id := DIFFICULTY.STANDARD
 var dao_mode := DAO_MODE_CASUAL
+var game_mode := "survival"
 
 var wave := 1
 var max_waves := 20
@@ -260,6 +261,10 @@ func aptitude_label() -> String:
 
 func is_hardcore() -> bool:
 	return dao_mode == DAO_MODE_HARDCORE
+
+
+func allows_quick_combine() -> bool:
+	return not is_hardcore() and game_mode != "dungeon"
 
 
 func cicada_luck_cost() -> int:
@@ -682,8 +687,20 @@ func preview_recipe_check(recipe: Dictionary, options: Dictionary) -> Dictionary
 	var use_dao: bool = bool(options.get("use_dao_material", false))
 	var use_sub: bool = bool(options.get("use_substitute", false))
 	var slot: int = int(options.get("weapon_slot", -1))
+	var recipe_id: String = str(recipe.get("id", ""))
+	var improved_mode := str(options.get("improved_mode", (refinement.get("improved_recipes", {}) as Dictionary).get(recipe_id, "")))
 	var req_gold: int = 0 if resume_id != "" else (int(recipe.get("gold", 0)) + (REFINE.HUMAN_EXTRA_GOLD if style == "human" and ["weapon_upgrade", "canon_fusion", "liquor"].has(cat) else 0))
 	var req_mats: Dictionary = {} if resume_id != "" else recipe.get("materials", {}).duplicate()
+	if resume_id == "" and req_mats.has("mortal"):
+		var m_amt := int(req_mats["mortal"])
+		if style == "hairy" and REFINE.can_use_hairy_style(refinement, int(insight.get("refinement", 0))):
+			m_amt = maxi(0, m_amt - 1)
+		if improved_mode == "less_mat":
+			m_amt = maxi(0, m_amt - 1)
+		if m_amt <= 0:
+			req_mats.erase("mortal")
+		else:
+			req_mats["mortal"] = m_amt
 
 	if gold < req_gold:
 		return {"ok": false, "reason": "需 %d 元石" % req_gold, "gold": req_gold}
@@ -746,7 +763,103 @@ func preview_recipe_check(recipe: Dictionary, options: Dictionary) -> Dictionary
 				if int(items.get(str(r_id), 0)) < 1:
 					return {"ok": false, "reason": "缺少酒材：%s" % str((defs.items_by_id.get(str(r_id), {}) as Dictionary).get("name", str(r_id))), "gold": req_gold}
 
-	return {"ok": true, "gold": req_gold, "materials": req_mats}
+	var eff_prof := REFINE.effective_proficiency(cult, refinement)
+	var start_ag := clampf((REFINE.AGITATION_HAIRY_START if style == "hairy" else REFINE.AGITATION_HUMAN_START) + (REFINE.AGITATION_SUB_ADD if use_sub else 0.0), 0.0, REFINE.AGITATION_START_CAP)
+	var guaranteed := REFINE.is_guaranteed_pity(refinement, recipe_id, dao_mode)
+	var base_ch := 1.0 if guaranteed else clampf(float(recipe.get("base_rate", 0.78)) + minf(0.20, eff_prof / 5000.0 * 0.42) + (0.05 if use_dao else 0.0) + (0.04 if style == "hairy" else 0.0) + (0.05 if improved_mode == "plus_rate" else 0.0), 0.15, 0.98)
+	var worst_risk := "硬核：躁动≥80或毛民有25%毁非本命主蛊" if is_hardcore() else "休闲：失败主蛊轻伤，不毁主蛊"
+	return {
+		"ok": true,
+		"gold": req_gold,
+		"materials": req_mats,
+		"start_agitation": start_ag,
+		"base_chance": base_ch,
+		"pity_guaranteed": guaranteed,
+		"worst_risk": worst_risk,
+		"improved_mode": improved_mode
+	}
+
+
+func can_improve_recipe(recipe: Dictionary) -> Dictionary:
+	var rid := str(recipe.get("id", ""))
+	if rid.is_empty():
+		return {"ok": false, "reason": "无效配方", "modes": []}
+	var improved: Dictionary = refinement.get("improved_recipes", {})
+	if improved.has(rid):
+		return {"ok": false, "reason": "本局已改良", "modes": [], "current": str(improved[rid])}
+	var ref_p := REFINE.effective_proficiency(cult, refinement)
+	var wis_p := float((cult.get("proficiency", {}) as Dictionary).get("wisdom", 0.0))
+	var ok_master := ref_p >= 301.0 or wis_p >= 301.0 or path_mastery_level("refinement") >= 50 or path_mastery_level("wisdom") >= 50
+	if not ok_master:
+		return {"ok": false, "reason": "需炼道或智道大师", "modes": []}
+	var modes: Array[String] = ["less_mat", "plus_rate"]
+	if int(recipe.get("steps", 3)) >= 4:
+		modes.append("less_step")
+	return {"ok": true, "reason": "", "modes": modes}
+
+
+func improve_recipe(recipe: Dictionary, mode: String) -> Dictionary:
+	var chk := can_improve_recipe(recipe)
+	if not bool(chk["ok"]):
+		return chk
+	var modes: Array = chk["modes"]
+	if not modes.has(mode):
+		return {"ok": false, "reason": "不支持的改良方向"}
+	var rid := str(recipe.get("id", ""))
+	var improved: Dictionary = refinement.get("improved_recipes", {})
+	improved[rid] = mode
+	refinement["improved_recipes"] = improved
+	var m_lbl := "少一份凡材" if mode == "less_mat" else ("成率+5%" if mode == "plus_rate" else "减一工序环")
+	add_log("改良蛊方 · %s（%s）" % [str(recipe.get("name", rid)), m_lbl])
+	return {"ok": true, "mode": mode}
+
+
+func register_partial_recipe(partial_id: String, title: String, candidates: Array, answer_id: String, unlock_recipe_id: String) -> void:
+	var partials: Dictionary = refinement.get("partial_recipes", {})
+	if partials.has(partial_id):
+		return
+	partials[partial_id] = {
+		"id": partial_id,
+		"name": title,
+		"candidates": candidates.duplicate(),
+		"excluded": [],
+		"answer_id": answer_id,
+		"unlock_recipe_id": unlock_recipe_id,
+		"solved": false
+	}
+	refinement["partial_recipes"] = partials
+
+
+func try_deduce_partial_recipe(partial_id: String, guess_id: String) -> Dictionary:
+	var partials: Dictionary = refinement.get("partial_recipes", {})
+	if not partials.has(partial_id):
+		return {"ok": false, "reason": "未知残方"}
+	var p: Dictionary = partials[partial_id]
+	if bool(p.get("solved", false)):
+		return {"ok": false, "reason": "此残方已补全"}
+	var excluded: Array = p.get("excluded", [])
+	if excluded.has(guess_id):
+		return {"ok": false, "reason": "该候选已排除"}
+	if guess_id == str(p.get("answer_id", "")):
+		p["solved"] = true
+		var unlocked: Array = refinement.get("unlocked_recipes", [])
+		var rec_id := str(p.get("unlock_recipe_id", ""))
+		if rec_id != "" and not unlocked.has(rec_id):
+			unlocked.append(rec_id)
+		refinement["unlocked_recipes"] = unlocked
+		add_log("破译残方 · %s" % str(p.get("name", partial_id)))
+		return {"ok": true, "solved": true, "unlock_recipe_id": rec_id}
+	if gold < 2:
+		return {"ok": false, "reason": "推演需 2 元石"}
+	gold -= 2
+	if is_hardcore():
+		SOUL.add_injury(soul, 12.0)
+		add_log("硬核残方猜错：扣 2 元石，魂伤 +12%")
+		return {"ok": true, "solved": false, "exploded": true, "soul_injury": 12.0}
+	excluded.append(guess_id)
+	p["excluded"] = excluded
+	add_log("残方推演排错：扣 2 元石，已排除候选")
+	return {"ok": true, "solved": false, "exploded": false, "excluded": excluded.duplicate()}
 
 
 func begin_orbit_refinement(recipe: Dictionary, options: Dictionary) -> Dictionary:
@@ -758,7 +871,7 @@ func begin_orbit_refinement(recipe: Dictionary, options: Dictionary) -> Dictiona
 	session_options["dao_mode"] = dao_mode
 	session_options["is_natal"] = str(recipe.get("category", "")) == "weapon_upgrade" \
 		and is_weapon_natal(int(options.get("weapon_slot", -1)))
-	var sess := REFINE.start_orbit_session(recipe, session_options, cult, insight, int(st.get("luck", 0)))
+	var sess := REFINE.start_orbit_session(recipe, session_options, cult, insight, int(st.get("luck", 0)), rng)
 	if not bool(sess.get("ok", false)):
 		return sess
 	gold -= int(chk["gold"])

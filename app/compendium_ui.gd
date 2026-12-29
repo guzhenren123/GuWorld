@@ -360,6 +360,13 @@ func handle_action(act: String, run: Object, ref_ui, tut_ui) -> String:
 			run.add_item(rid, 1)
 			notice = "购入酒材：%s" % str((run.defs.items_by_id.get(rid, {}) as Dictionary).get("name", rid))
 		return "stay"
+	if act.begins_with("improve_rec:"):
+		var irid := act.substr(12)
+		var irec := _find_recipe(run, irid)
+		if not irec.is_empty():
+			var ires: Dictionary = run.improve_recipe(irec, "plus_rate")
+			notice = "已改良 %s（成率 +5%%）" % str(irec.get("name", irid)) if bool(ires.get("ok", false)) else str(ires.get("reason", ""))
+		return "stay"
 	if act.begins_with("craft_orbit:"):
 		var rid := act.substr(12)
 		var rec := _find_recipe(run, rid)
@@ -578,8 +585,12 @@ func _draw_refine_tab(ui: CanvasItem, paint, th, run: Object, hits: Array, r: Re
 		var chk: Dictionary = run.preview_recipe_check(rec, {"style": ref_style, "weapon_slot": sel_weapon, "use_dao_material": use_dao_mat, "use_substitute": use_sub_mat})
 		th.panel(ui, cr, "bg_card_alt" if bool(chk["ok"]) else "bg_sidebar", "accent" if bool(chk["ok"]) else "border_warm", 1.5 if bool(chk["ok"]) else 1.0)
 		var pity := REFINE.is_guaranteed_pity(run.refinement, str(rec["id"]), run.dao_mode)
-		th.txt(ui, "bold", cr.position + Vector2(12, 22), "%s · %d元石%s" % [str(rec["name"]), int(chk.get("gold", rec["gold"])), " [双败必成!]" if pity else ""], 14, th.c("ink_title"))
-		th.draw_wrapped(ui, "body", cr.position + Vector2(12, 40), cr.size.x - 165, str(rec.get("desc", "")), 11, th.c("ink_primary"), 15.0, 2)
+		var imp_tag := "" if str(chk.get("improved_mode", "")).is_empty() else " [已改良]"
+		th.txt(ui, "bold", cr.position + Vector2(12, 22), "%s · %d元石%s%s" % [str(rec["name"]), int(chk.get("gold", rec["gold"])), " [双败必成!]" if pity else "", imp_tag], 13, th.c("ink_title"))
+		th.draw_wrapped(ui, "body", cr.position + Vector2(12, 40), cr.size.x - 165, str(rec.get("desc", "")), 10, th.c("ink_primary"), 14.0, 2)
+		var imp_chk: Dictionary = run.can_improve_recipe(rec)
+		if bool(imp_chk.get("ok", false)):
+			th.quiet_btn(ui, hits, "improve_rec:%s" % str(rec["id"]), Rect2(cr.end.x - 216, cr.position.y + 8, 68, 22), "改良+5%", false, true, false, 10)
 		var b_lbl := "入炉炼制" if bool(chk["ok"]) else str(chk.get("reason", "不可"))
 		th.btn(ui, hits, "craft_orbit:%s" % str(rec["id"]), Rect2(cr.position.x + cr.size.x - 142, cr.position.y + 16, 130, 38), b_lbl, bool(chk["ok"]), bool(chk["ok"]), bool(chk["ok"]), 12)
 		ry += 76.0
@@ -596,14 +607,14 @@ func _draw_refine_tab(ui: CanvasItem, paint, th, run: Object, hits: Array, r: Re
 			th.btn(ui, hits, "reverse:%s" % str(rev["id"]), Rect2(rr.position.x + rr.size.x - 118, rr.position.y + 10, 106, 32), "转炼", false, run.fusion_material_count(str(rev["input_id"])) > 0, false, 12)
 			ry += 58.0
 
-	# Bottom-left Furnace Lore & Quality Reference Strip (fills empty space cleanly!)
+	# Bottom-left Furnace Lore & Agitation Reference Strip (fills empty space cleanly!)
 	var tip_h := left.end.y - ry - 20.0
 	if tip_h >= 78.0:
 		var tip_r := Rect2(left.position.x + 20, ry + 6.0, left.size.x - 40, minf(tip_h - 6.0, 112.0))
 		th.panel(ui, tip_r, "bg_sidebar", "border_gold", 1.1)
-		th.txt(ui, "bold", tip_r.position + Vector2(14, 21), "炉法流派与成色要诀", 13, th.c("ink_title"))
-		var guide_s := "· 人族隔绝流（+8元石）：稳妥护蛊，炸炉不毁主蛊（最多轻伤 1 波可用凡材温养恢复）。\n· 毛民天地流（免加费）：更高几率出灵品/极品/异变成色，但非本命主蛊炸炉有 25% 销毁风险。\n· 精准火候：全槽完美落入绿区 → 【极品 / 异变】；同一配方连败两次触发「双败必成」保底。"
-		th.draw_wrapped(ui, "body", tip_r.position + Vector2(14, 40), tip_r.size.x - 28, guide_s, 11, th.c("ink_primary"), 17.0, 4)
+		th.txt(ui, "bold", tip_r.position + Vector2(14, 21), "炉法、躁动与手段要诀", 13, th.c("ink_title"))
+		var guide_s := "· 人族隔绝流（起始躁动35，+8石）：稳妥控炉。毛民天地流（起始躁动45，免加费且省1凡材）：伴随变速/逆转/干扰。\n· 躁动区间：<40 稳定(+10%成率) · 40–79 波动(0%) · 80–99 危急(-25%) · 100 立刻炸炉（硬核≥80或毛民有25%毁非本命主蛊）。\n· 临场手段：稳火[Q]降速扩弧、魂念镇压[E]抵消下次正向躁动、智道大师预告下环、进度≥33%可主动封胚续炼。"
+		th.draw_wrapped(ui, "body", tip_r.position + Vector2(14, 40), tip_r.size.x - 28, guide_s, 10, th.c("ink_primary"), 16.0, 4)
 
 	# Right Column: 4 Crisp Bordered Mini-Cards (zero overlap)
 	var rx := right.position.x + 20.0
@@ -613,9 +624,10 @@ func _draw_refine_tab(ui: CanvasItem, paint, th, run: Object, hits: Array, r: Re
 	# Card 1: Proficiency & Materials
 	var mc1 := Rect2(rx, r_y, rw_full, 82.0)
 	th.panel(ui, mc1, "bg_sidebar", "border_gold", 1.2)
-	var ref_prof := float(run.refinement.get("proficiency", 0.0))
-	th.txt(ui, "bold", mc1.position + Vector2(12, 22), "炼道造诣：%d 级" % int(ref_prof), 15, th.c("ink_title"))
-	th.bar(ui, Rect2(mc1.position.x + 12, mc1.position.y + 30, mc1.size.x - 24, 16), fmod(ref_prof, 1.0) if ref_prof < 10.0 else 1.0, th.c("accent"), "每炼一次提升火候与成率", 10)
+	var ref_prof := REFINE.effective_proficiency(run.cult, run.refinement)
+	var ref_info := CULT_V2.get_proficiency_info(run.cult, "refinement")
+	th.txt(ui, "bold", mc1.position + Vector2(12, 22), "炼道造诣：%.0f · %s" % [ref_prof, str(ref_info.get("name", "无"))], 14, th.c("ink_title"))
+	th.bar(ui, Rect2(mc1.position.x + 12, mc1.position.y + 30, mc1.size.x - 24, 16), clampf(ref_prof / 301.0, 0.0, 1.0), th.c("accent"), "大师(301)开启毛民流与改良方", 10)
 	_draw_material_stock(ui, paint, th, run.refinement, Rect2(mc1.position + Vector2(12, 51), Vector2(mc1.size.x - 24, 26)), true)
 	r_y = mc1.end.y + 10.0
 

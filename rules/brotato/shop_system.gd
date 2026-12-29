@@ -420,10 +420,11 @@ static func shop_offer_status(run, off: Dictionary) -> Dictionary:
 			result["mode"] = "equipped"
 		else:
 			var merge_slot := -1
-			for s in role_slots:
-				if str(run.weapons[s]["id"]) == id and int(run.weapons[s]["tier"]) == tier and tier < 3:
-					merge_slot = s
-					break
+			if bool(run.allows_quick_combine()):
+				for s in role_slots:
+					if str(run.weapons[s]["id"]) == id and int(run.weapons[s]["tier"]) == tier and tier < 3:
+						merge_slot = s
+						break
 			if merge_slot >= 0:
 				result["weapon_slot"] = merge_slot
 				result["mode"] = "combined"

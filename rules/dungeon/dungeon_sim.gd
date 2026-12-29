@@ -43,6 +43,7 @@ func start_expedition(defs, char_id: String, weapon_id: String, start_arena_id: 
 	rng_init.seed = seed_val
 	state.init_expedition(start_arena_id, rng_init)
 	run = RUN_STATE.new(defs, char_id, weapon_id, state.arena_id, seed_val, difficulty_id, dao_mode)
+	run.game_mode = "dungeon"
 	run.awakening_pending = false
 	state.start_weapon_id = str(run.weapons[0]["id"])
 	campaign_won = false
@@ -397,6 +398,7 @@ func _restore_frame(defs, frame: Variant, opener := false) -> Dictionary:
 	var candidate_run = RUN_STATE.new(defs, raw.char_id, "", state.arena_id, raw.rng_seed, raw.difficulty_id)
 	if not _compatible_record(candidate_run.snapshot(), raw, true) or not candidate_run.restore(raw, true):
 		return {}
+	candidate_run.game_mode = "dungeon"
 	# No extra random choices are rolled on restore.
 	candidate_run.rng.state = raw.rng_state
 	var candidate_sim = ARENA_SNAPSHOT.restore(candidate_run, battle)
