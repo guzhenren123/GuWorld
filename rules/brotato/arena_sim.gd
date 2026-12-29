@@ -18,6 +18,7 @@ const CAST_SCHED = preload("res://rules/brotato/cast_scheduler.gd")
 const WEAPON_KM = preload("res://rules/brotato/weapon_and_km.gd")
 const GU_VFX = preload("res://rules/brotato/gu_vfx_atlas.gd")
 const ENEMY_GRID = preload("res://rules/brotato/enemy_grid.gd")
+const FLAW = preload("res://rules/brotato/flaw_system.gd")
 const ENEMY_AI = preload("res://rules/brotato/enemy_ai.gd")
 const BOSS_HP_BY_WAVE := ENEMY_AI.BOSS_HP_BY_WAVE
 const HIT_FEEDBACK = preload("res://rules/brotato/hit_feedback.gd")
@@ -912,6 +913,7 @@ func _physique_slow(origin: Vector2, radius: float, slow_ratio: float, duration:
 		if origin.distance_squared_to(enemy["pos"]) <= radius * radius:
 			enemy["physique_slow_until"] = elapsed + duration
 			enemy["physique_slow_ratio"] = slow_ratio
+			FLAW.on_enemy_control_applied(enemy, elapsed, false, slow_ratio)
 
 
 func _clear_tairi_shots(radius: float) -> void:
@@ -1067,12 +1069,21 @@ func _damage_enemy(e: Dictionary, raw_dmg: float, allow_crit: bool, trigger_trai
 	if float(e.get("law_mark_t", 0.0)) > 0.0 and int(run.items.get("item_ri_rule_two_gu", 0)) > 0:
 		dmg *= 1.15
 
+	var origin := kb_from if kb_from != Vector2.ZERO else player_pos
 	var is_crit := false
+	var flaw_hit := false
 	if allow_crit:
+		# Check & consume existing flaw BEFORE applying this hit's slow/control so a hit never consumes its own flaw.
+		var flaw_res := FLAW.try_consume_flaw(e, elapsed, origin, weapon_opts, path, str(run.char_id))
+		var passive_crit := false
 		var crit_ch := float(weapon_opts.get("crit_chance", float(cached_stats.get("crit_chance", 0)) / 100.0))
-		var crit_mult := float(weapon_opts.get("crit_damage", 1.5))
+		var passive_mult := maxf(1.25, float(weapon_opts.get("crit_damage", 1.5)))
 		if run.rng.randf() < clampf(crit_ch, 0.0, 0.95):
-			dmg *= maxf(1.25, crit_mult)
+			passive_crit = true
+		if bool(flaw_res["triggered"]) or passive_crit:
+			flaw_hit = bool(flaw_res["triggered"])
+			var mult := maxf(float(flaw_res["mult"]) if flaw_hit else 1.0, passive_mult if passive_crit else 1.0)
+			dmg *= mult
 			is_crit = true
 
 	if int(run.insight.get("soul", 0)) >= 25 or path == "soul":
@@ -1080,6 +1091,7 @@ func _damage_enemy(e: Dictionary, raw_dmg: float, allow_crit: bool, trigger_trai
 	if slow_s > 0.0:
 		e["slow_t"] = maxf(float(e.get("slow_t", 0.0)), slow_s)
 		e["slow_ratio"] = clampf(float(e.get("slow_ratio", 0.0)) + 0.15, 0.25, 0.55)
+		FLAW.on_enemy_control_applied(e, elapsed, false, float(e["slow_ratio"]))
 	if burn_s > 0.0:
 		var custom_bdps := float(weapon_opts.get("burn_dps", 0.0))
 		var bdps := custom_bdps if custom_bdps > 0.0 else (6.0 + float(cached_stats.get("elemental_damage", 0)) * 0.4)
@@ -1096,7 +1108,6 @@ func _damage_enemy(e: Dictionary, raw_dmg: float, allow_crit: bool, trigger_trai
 		var d_armor := float(e.get("armor", 0.0))
 		if d_armor > 0.0:
 			dmg *= 1.0 - d_armor / (d_armor + 18.0)
-	var origin := kb_from if kb_from != Vector2.ZERO else player_pos
 	var push_dir := origin.direction_to(e["pos"])
 	var impulse := Vector2.ZERO
 	if kb_force > 0.0 and not is_dummy:
@@ -1124,7 +1135,7 @@ func _damage_enemy(e: Dictionary, raw_dmg: float, allow_crit: bool, trigger_trai
 		_report_hit(e, path, minf(before_hp, dmg), is_crit, push_dir, impulse, resistance, weapon_opts, contact)
 	if path != "":
 		run.wave_damage_paths[path] = int(run.wave_damage_paths.get(path, 0)) + int(round(dmg))
-	_spawn_damage_label(e, dmg, Color("ffe875") if is_crit else Color.WHITE, is_crit)
+	_spawn_damage_label(e, dmg, Color("ff9e58") if flaw_hit else (Color("ffe875") if is_crit else Color.WHITE), is_crit)
 
 	if trigger_traits:
 		DAO.on_player_hit_enemy(self, e, dmg, is_crit, before_hp, path)

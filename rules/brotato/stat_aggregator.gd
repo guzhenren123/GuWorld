@@ -151,7 +151,8 @@ static func effective_weapon_stats(run, slot: int, st: Dictionary) -> Dictionary
 	var primary_bonus := 0.12 if (str(cult.get("essence_policy", "balanced")) == "primary_gu" and slot == int(cult.get("primary_weapon_slot", 0))) else 0.0
 	var tkey := "slot_%d" % slot
 	var injury_pen := -0.15 if int(((run.refinement as Dictionary).get("injured_weapons", {}) as Dictionary).get(tkey, 0)) > 0 else 0.0
-	var status_mod := pct_dmg + path_dmg + rank_suppress + essence_delta + houji_bonus + primary_bonus + injury_pen
+	var hunger_pen := -0.15 if bool(run.is_weapon_hungry(slot)) else 0.0
+	var status_mod := pct_dmg + path_dmg + rank_suppress + essence_delta + houji_bonus + primary_bonus + injury_pen + hunger_pen
 	var status_mult := maxf(0.35, 1.0 + status_mod)
 
 	# Factor 4: Gu-specific passives & migrated path specialties (no quality tier, no hidden slot-sharing penalties).
@@ -193,6 +194,7 @@ static func effective_weapon_stats(run, slot: int, st: Dictionary) -> Dictionary
 			"houji_bonus": houji_bonus,
 			"primary_bonus": primary_bonus,
 			"injury_penalty": injury_pen,
+			"hunger_penalty": hunger_pen,
 		},
 		"cooldown": eff_cd,
 		"cooldown_frames": cd_frames,
@@ -225,10 +227,10 @@ static func effective_weapon_cooldown(cult: Dictionary, frames: float, stats: Di
 
 static func weapon_essence_cost(run, slot: int, stats: Dictionary) -> float:
 	return calc_weapon_essence_cost(run, run.weapons[slot], float(stats["cooldown_frames"]),
-		float(stats["essence_save_pct"]), run.cult)
+		float(stats["essence_save_pct"]), run.cult, slot)
 
 
-static func calc_weapon_essence_cost(run, weapon: Dictionary, frames: float, path_discount: float, cultivation: Dictionary) -> float:
+static func calc_weapon_essence_cost(run, weapon: Dictionary, frames: float, path_discount: float, cultivation: Dictionary, slot: int = -1) -> float:
 	var definition: Dictionary = (run.defs.weapons_by_id as Dictionary).get(str(weapon.get("id", "")), {})
 	var cost_weight := float(definition.get("essence_weight", 1.0))
 	if bool(definition.get("utility", false)):
@@ -241,8 +243,13 @@ static func calc_weapon_essence_cost(run, weapon: Dictionary, frames: float, pat
 		cost_weight *= 1.5
 	elif bool(cultivation.get("overcast_enabled", false)) and int(run.get_weapon_gu_rank(weapon)) == int(cultivation.get("zhuanshu", 1)) + 1:
 		cost_weight *= 2.2
-	if int(cultivation.get("gu_feed_due", 0)) > 0:
+	var hungry := (slot >= 0 and bool(run.is_weapon_hungry(slot))) or int(cultivation.get("gu_feed_due", 0)) > 0
+	if hungry:
 		cost_weight *= 1.25
+	if slot >= 0 and bool(run.is_weapon_natal(slot)):
+		cost_weight *= 0.85
+	elif slot >= 0 and not hungry and bool(((run.refinement as Dictionary).get("nurtured_weapons", {}) as Dictionary).get("slot_%d" % slot, false)):
+		cost_weight *= 0.92
 	var base := CULT_V2.compute_weapon_essence_cost(cultivation, int(run.get_weapon_gu_rank(weapon)),
 		frames, str(weapon.get("path", definition.get("path", "moon"))), cost_weight)
 	return base * (1.0 - clampf(path_discount, 0.0, 0.50))

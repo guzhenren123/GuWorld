@@ -1,6 +1,7 @@
 extends RefCounted
 
 const WILD_GU = preload("res://rules/brotato/wild_gu.gd")
+const FLAW = preload("res://rules/brotato/flaw_system.gd")
 
 const MAX_ENEMIES := 96
 const SPAWN_RING_MIN := 480.0
@@ -277,6 +278,7 @@ static func tick_enemies(sim, dt: float) -> void:
 				e["boss_enraged"] = true
 				e["phase_transition_t"] = 0.35
 				e["phase2_cd"] = 1.6
+				FLAW.clear_flaw(e)
 				if str(e.get("boss_arena_id", "")) == "":
 					e["boss_arena_id"] = str(sim.run.arena_id)
 				sim.add_screen_feel(0.04, 10.0)
@@ -371,6 +373,7 @@ static func enemy_attack_velocity(sim, e: Dictionary, target_pos: Vector2, slow_
 	if prep > 0.0:
 		e["attack_windup"] = maxf(0.0, prep - dt)
 		if prep <= dt:
+			FLAW.on_enemy_windup_end(e)
 			if e["active_attack"] == "stomp":
 				enemy_shockwave(sim, e, 106.0 if boss else 74.0)
 			else:
@@ -420,6 +423,8 @@ static func begin_enemy_attack(sim, e: Dictionary, attack: String, direction: Ve
 	e["attack_dir"] = direction
 	e["attack_windup"] = windup
 	e["attack_windup_max"] = windup
+	if windup > 0.0:
+		FLAW.on_enemy_windup_start(e, float(sim.elapsed))
 
 
 static func fire_enemy_volley(sim, e: Dictionary, attack: String, direction: Vector2) -> void:

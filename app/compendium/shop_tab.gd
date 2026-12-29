@@ -200,6 +200,9 @@ static func draw(comp, ui: CanvasItem, paint, th, run: Object, hits: Array, r: R
 			var is_s: bool = (w_idx == sel_w)
 			var is_nat: bool = run.is_weapon_natal(w_idx)
 			var injured: bool = int((run.refinement.get("injured_weapons", {}) as Dictionary).get("slot_%d" % w_idx, 0)) > 0
+			var dormant: bool = bool(run.is_weapon_dormant(w_idx))
+			var hungry: bool = bool(run.is_weapon_hungry(w_idx))
+			var nurtured: bool = bool((run.refinement.get("nurtured_weapons", {}) as Dictionary).get("slot_%d" % w_idx, false))
 			ui.draw_rect(wr, th.c("bg_card_alt" if is_s else "bg_sidebar"), true)
 			ui.draw_rect(Rect2(wr.position.x, wr.position.y, wr.size.x, 4.0), th.c("accent" if is_nat else "border_gold"), true)
 			ui.draw_rect(wr, th.c("accent") if is_s else th.c("border_warm"), false, 2.3 if is_s else 1.2)
@@ -225,7 +228,9 @@ static func draw(comp, ui: CanvasItem, paint, th, run: Object, hits: Array, r: R
 			th.txt_center(ui, "bold", r_pill, role_name, 9 if compact else 10, th.c("accent"))
 			var tag_s := "%d转" % run.get_weapon_gu_rank(w)
 			th.txt(ui, "bold", wr.position + Vector2(text_x, 39), tag_s, 9 if compact else 10, th.c("accent"))
-			if run.is_weapon_overcast(w_idx):
+			if dormant:
+				th.txt(ui, "bold", wr.position + Vector2(text_x, 53), "休眠·需喂", 9 if compact else 10, Color("b82e2e"))
+			elif run.is_weapon_overcast(w_idx):
 				th.txt(ui, "bold", wr.position + Vector2(text_x, 53), "越阶×2.2", 9 if compact else 10, Color("e86b52"))
 			elif not run.can_activate_weapon(w_idx):
 				var over_one: bool = run.get_weapon_gu_rank(w) == int(run.cult.get("zhuanshu", 1)) + 1
@@ -234,6 +239,10 @@ static func draw(comp, ui: CanvasItem, paint, th, run: Object, hits: Array, r: R
 				th.txt(ui, "bold", wr.position + Vector2(text_x, 53), "宝莲供元", 9 if compact else 10, th.c("accent"))
 			elif injured:
 				th.txt(ui, "bold", wr.position + Vector2(text_x, 53), "轻伤-15%", 9 if compact else 10, Color("d94a4a"))
+			elif hungry:
+				th.txt(ui, "bold", wr.position + Vector2(text_x, 53), "饥饿-15%", 9 if compact else 10, Color("d4882a"))
+			elif nurtured:
+				th.txt(ui, "bold", wr.position + Vector2(text_x, 53), "温养×0.92", 9 if compact else 10, th.c("accent"))
 			if is_nat:
 				th.txt(ui, "bold", Vector2(wr.end.x - (24 if compact else 34), wr.position.y + 53), "★命" if compact else "★本命", 9 if compact else 10, Color("c98a18"))
 
@@ -272,16 +281,22 @@ static func draw(comp, ui: CanvasItem, paint, th, run: Object, hits: Array, r: R
 		var ess_c: float = run.weapon_essence_cost(sel_w, sws)
 		var info_r := Rect2(eq_r.position.x + 14, ws_y, eq_r.size.x - 28, 28)
 		th.panel(ui, info_r, "pill_bg", "border_warm", 1.0)
-		var info := "【%s】%s · 耗元 %.1f · 冷却 %.2f 秒" % [str(swd.get("name", "")).split("（")[0], run.path_name(sw_path), ess_c, float(sws["cooldown"])]
+		var diet: Dictionary = run.weapon_diet_profile(sel_w)
+		var info := "【%s】%s · 耗元 %.1f · 冷却 %.2f秒 · 食性:%s" % [
+			str(swd.get("name", "")).split("（")[0], run.path_name(sw_path), ess_c, float(sws["cooldown"]),
+			str(diet.get("food_name", "元石代购"))
+		]
+		if run.is_weapon_natal(sel_w):
+			info += " · 本命×0.85"
+		elif bool((run.refinement.get("nurtured_weapons", {}) as Dictionary).get("slot_%d" % sel_w, false)) and not bool(run.is_weapon_hungry(sel_w)):
+			info += " · 温养×0.92"
 		if sw.id == "weapon_ri_white_boar_gu":
-			info += " · 淬体 %d/3 · 每波近身命中六次增长一层" % int(run.cult.get("boar_strength", 0))
+			info += " · 淬体 %d/3" % int(run.cult.get("boar_strength", 0))
 		elif sw.id == "weapon_ri_moon_blade":
-			info += " · 右键连发月刃 · " + ("小光蛊增伤 20%" if int(run.items.get("item_ri_little_light_gu", 0)) > 0 else "可配小光蛊")
-		elif bool(swd.get("utility", false)):
-			info += " · " + str(swd["description"])
-		else:
-			info += " · 暴击 %.0f%% · 穿透 %d · 弹数 %d" % [float(sws["crit_chance"]) * 100.0, int(sws["piercing"]), int(sws["nb_projectiles"])]
-		th.txt(ui, "bold", info_r.position + Vector2(10, 18), info, 11, th.c("ink_primary"))
+			info += " · " + ("小光+20%" if int(run.items.get("item_ri_little_light_gu", 0)) > 0 else "可配小光")
+		elif not bool(swd.get("utility", false)):
+			info += " · 暴%.0f%% · 穿%d · 弹%d" % [float(sws["crit_chance"]) * 100.0, int(sws["piercing"]), int(sws["nb_projectiles"])]
+		th.txt(ui, "bold", info_r.position + Vector2(10, 18), info, 10, th.c("ink_primary"))
 
 	var p_top: float = ws_y + 38.0
 	th.txt(ui, "bold", Vector2(eq_r.position.x + 14, p_top + 10), "辅助蛊囊 %d 种" % run.item_order.size(), 13, th.c("ink_title"))

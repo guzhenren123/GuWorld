@@ -613,8 +613,8 @@ func _draw_refine_tab(ui: CanvasItem, paint, th, run: Object, hits: Array, r: Re
 		var tip_r := Rect2(left.position.x + 20, ry + 6.0, left.size.x - 40, minf(tip_h - 6.0, 112.0))
 		th.panel(ui, tip_r, "bg_sidebar", "border_gold", 1.1)
 		th.txt(ui, "bold", tip_r.position + Vector2(14, 21), "炉法、躁动与手段要诀", 13, th.c("ink_title"))
-		var guide_s := "· 人族隔绝流（起始躁动35，+8石）：稳妥控炉。毛民天地流（起始躁动45，免加费且省1凡材）：伴随变速/逆转/干扰。\n· 躁动区间：<40 稳定(+10%成率) · 40–79 波动(0%) · 80–99 危急(-25%) · 100 立刻炸炉（硬核≥80或毛民有25%毁非本命主蛊）。\n· 临场手段：稳火[Q]降速扩弧、魂念镇压[E]抵消下次正向躁动、智道大师预告下环、进度≥33%可主动封胚续炼。"
-		th.draw_wrapped(ui, "body", tip_r.position + Vector2(14, 40), tip_r.size.x - 28, guide_s, 10, th.c("ink_primary"), 16.0, 4)
+		var guide_s := "· 人族流（躁35/+8石）稳控；毛民流（躁45/免加费省1凡材）伴变速逆转与干扰。\n· 躁动：<40 稳定(+10%) · 40–79 波动 · 80–99 危急(-25%) · 100 爆炉。\n· 手段：稳火[Q]降速扩弧 · 镇压[E]抵消躁动 · 智道预告 · ≥33% 可封胚续炼。"
+		th.draw_wrapped(ui, "body", tip_r.position + Vector2(14, 38), tip_r.size.x - 28, guide_s, 10, th.c("ink_primary"), 15.0, 4)
 
 	# Right Column: 4 Crisp Bordered Mini-Cards (zero overlap)
 	var rx := right.position.x + 20.0

@@ -280,7 +280,7 @@ func draw(ui: CanvasItem, paint, th, hits: Array, vp: Vector2) -> void:
 	sy += 26.0
 	var cur_ch := float(session.get("current_chance", 0.7))
 	th.bar(ui, Rect2(sx, sy, sw_in, 20), cur_ch, th.c("accent"), "预计成率 %.0f%% (基础%.0f%%)" % [cur_ch * 100.0, float(session.get("base_chance", 0.7)) * 100.0], 10)
-	sy += 30.0
+	sy += 36.0
 	th.txt(ui, "bold", Vector2(sx, sy), "工序轮次（%d / %d）" % [mini(active_idx, slots.size()), slots.size()], 12, th.c("ink_primary"))
 	sy += 10.0
 

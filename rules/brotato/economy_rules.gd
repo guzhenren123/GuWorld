@@ -4,6 +4,7 @@ const CULT_V2 = preload("res://rules/brotato/cultivation_v2.gd")
 const EXTREME = preload("res://rules/brotato/extreme_system.gd")
 const SOUL = preload("res://rules/brotato/soul_system.gd")
 const REFINE = preload("res://rules/brotato/refinement_system.gd")
+const FEEDING = preload("res://rules/brotato/feeding_system.gd")
 const DAO = preload("res://rules/brotato/dao_traits.gd")
 const DIFFICULTY = preload("res://rules/brotato/difficulty.gd")
 
@@ -123,6 +124,7 @@ static func settle_gu_upkeep(run) -> bool:
 		return false
 	run.gold = int(run.gold) - cost
 	cult["gu_feed_due"] = 0
+	FEEDING.clear_all_hunger(cult)
 	return true
 
 
@@ -169,6 +171,12 @@ static func finish_wave(run, sim_summary: Dictionary = {}) -> Dictionary:
 		cult["gu_feed_due"] = upkeep
 		if settle_gu_upkeep(run):
 			upkeep_paid = upkeep
+			FEEDING.bump_battle_serial(cult)
+		elif upkeep > 0:
+			FEEDING.on_upkeep_unpaid(run)
+	REFINE.recover_injuries_after_battle(run.refinement)
+	if (run.refinement as Dictionary).has("nurtured_weapons"):
+		((run.refinement as Dictionary)["nurtured_weapons"] as Dictionary).clear()
 	var supply := REFINE.wave_supply(run.refinement, w, int(st.get("harvesting", 0)))
 	var insight_sum := DAO.settle_wave_insight(run, w)
 	run.insight_offers = DAO.generate_insight_offers(run.all_path_ids(), run)

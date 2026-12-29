@@ -234,6 +234,7 @@ func _settle_room(safe: bool, banner_msg: String) -> void:
 	else:
 		ARENA_SIM.PICKUPS.settle_wave_end_pickups(sim)
 		run.gain_xp(18.0 + float(state.chapter) * 10.0)
+		run.REFINE.recover_injuries_after_battle(run.refinement)
 	run.gold += state.clear_gold_reward()
 	sim.enemy_shots.clear()
 	sim.enemy_shockwaves.clear()

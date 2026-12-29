@@ -97,6 +97,7 @@ func _run() -> void:
 	_test_p3_boss_phase2()
 	_test_canon_phase2()
 	_test_canon_phase3()
+	_test_canon_phase4()
 	await _test_ui_and_screenshots()
 	print("BROTATO checks=", checks, " failures=", failures)
 	quit(int(failures > 0))
@@ -3592,7 +3593,6 @@ func _test_shop_binding(bt) -> void:
 	white_ice.add_weapon("item_ri_jade_skin_gu")
 	white_ice.add_weapon("item_ri_hidden_stone_gu")
 	white_ice.add_weapon("item_ri_control_ice")
-	white_ice.refinement["injured_weapons"] = {"slot_2": 1, "slot_3": 2}
 	white_ice.shop_offers = [
 		{"kind": "weapon", "id": moon, "name": "月光蛊", "path": "moon", "tier": 0, "price": 20, "bought": false},
 		{"kind": "weapon", "id": "item_ri_shadow_orb_gu", "name": "暗影珠蛊", "path": "dark", "tier": 0, "price": 15, "bought": false},
@@ -3600,6 +3600,7 @@ func _test_shop_binding(bt) -> void:
 	]
 	white_ice.shop_locked = [false, false, false, false]
 	white_ice.finish_wave()
+	white_ice.refinement["injured_weapons"] = {"slot_2": 1, "slot_3": 2}
 	white_ice.shop_offers = [
 		{"kind": "weapon", "id": moon, "name": "月光蛊", "path": "moon", "tier": 0, "price": 20, "bought": false},
 		{"kind": "item", "id": "item_ri_shadow_orb_gu", "name": "暗影珠蛊", "path": "dark", "tier": 0, "price": 15, "bought": false},
@@ -3944,3 +3945,122 @@ func _test_canon_phase3() -> void:
 	check(bool(bad_hc["exploded"]) and float(hc_part.soul["injury"]) >= 12.0, "phase3 hardcore partial wrong guess adds soul injury")
 	# Check s_imp used less_step (4 -> 3)
 	check((s_imp["slots"] as Array).size() == 3 or int(upg4.get("steps", 3)) == 3, "phase3 less_step reduces ring count down to min 3")
+
+
+func _test_canon_phase4() -> void:
+	var Feeding := preload("res://rules/brotato/feeding_system.gd")
+	var Flaw := preload("res://rules/brotato/flaw_system.gd")
+	var Snap := preload("res://rules/brotato/arena_snapshot.gd")
+	var cat := ModCatalog.new()
+	check(cat.load_all(), "phase4 load catalog")
+
+	# 1. Diet profiles
+	check(str(Feeding.diet_profile("weapon_ri_moon_blade", "moon", 1)["food_key"]) == "flower", "phase4 moon blade eats flower")
+	check(int(Feeding.diet_profile("item_ri_jade_skin_gu", "earth", 1)["qty"]) == 1, "phase4 jade skin eats 1 jade/battle")
+	var wj_diet := Feeding.diet_profile("item_ri_white_jade_gu", "earth", 2)
+	check(str(wj_diet["food_key"]) == "jade" and int(wj_diet["cycle"]) == 2 and int(wj_diet["qty"]) == 4, "phase4 white jade eats 4 jade / 2 battles")
+	check(str(Feeding.diet_profile("weapon_ri_white_boar_gu", "strength", 1)["food_key"]) == "flesh", "phase4 white boar eats flesh")
+	check(bool(Feeding.diet_profile("cicada", "time", 6)["exempt"]), "phase4 cicada exempt from food")
+
+	# 2. Casual feeding caps at hungry; hardcore escalates to dormant & protects natal/last Gu
+	var cas := RunState.new(cat, "character_ri_bai_ning_bing", "weapon_ri_moon_blade", "qingmao", 4001, "standard", "casual")
+	cas.gold = 0
+	Feeding.on_upkeep_unpaid(cas)
+	Feeding.on_upkeep_unpaid(cas)
+	check(Feeding.missed_count(cas.cult, 0) == 1 and not cas.is_weapon_dormant(0), "phase4 casual caps hunger at 1")
+
+	var hc := RunState.new(cat, "character_ri_bai_ning_bing", "weapon_ri_moon_blade", "qingmao", 4002, "standard", "hardcore")
+	hc.refinement["natal_gu"] = {"type": "weapon", "id": "weapon_ri_moon_blade", "slot": 0, "locked": false}
+	hc.gold = 0
+	var base_ws := hc.effective_weapon_stats(0, hc.compute_stats())
+	var natal_cost := hc.weapon_essence_cost(0, base_ws)
+	hc.refinement["natal_gu"] = {}
+	var normal_cost := hc.weapon_essence_cost(0, base_ws)
+	check(is_equal_approx(natal_cost, normal_cost * 0.85), "phase4 natal Gu gets 0.85x essence cost")
+
+	# Nurture 0.92x cost when fed, disabled when hungry
+	hc.refinement["nurtured_weapons"] = {"slot_0": true}
+	var nurt_cost := hc.weapon_essence_cost(0, base_ws)
+	check(is_equal_approx(nurt_cost, normal_cost * 0.92), "phase4 nurtured Gu gets 0.92x essence cost")
+
+	Feeding.on_upkeep_unpaid(hc)
+	check(hc.is_weapon_hungry(0) and not hc.is_weapon_dormant(0), "phase4 hardcore 1st unpaid => hungry")
+	var hungry_ws := hc.effective_weapon_stats(0, hc.compute_stats())
+	check(is_equal_approx(float(hungry_ws["status_breakdown"]["hunger_penalty"]), -0.15), "phase4 hungry applies -15% in factor 3")
+	check(is_equal_approx(hc.weapon_essence_cost(0, hungry_ws), normal_cost * 1.25), "phase4 hungry applies 1.25x once and disables nurture")
+
+	Feeding.on_upkeep_unpaid(hc)
+	check(hc.is_weapon_dormant(0) and not hc.can_activate_weapon(0), "phase4 hardcore 2nd unpaid => dormant blocks activation")
+	var upg: Dictionary = hc.ext.recipes_full["weapon_upgrade"][0]
+	hc.gold = 200
+	hc.refinement["materials"] = {"mortal": 5}
+	check(not bool(hc.preview_recipe_check(upg, {"style": "human", "weapon_slot": 0})["ok"]), "phase4 dormant Gu cannot enter furnace")
+	check(bool(hc.feed_weapon_slot(0)["ok"]) and not hc.is_weapon_dormant(0) and hc.can_activate_weapon(0), "phase4 feeding dormant Gu wakes it up")
+
+	# A07 slot shift keeps feeding state aligned
+	hc.soul["value"] = 100.0
+	hc.add_weapon("weapon_ri_ice_blade", 0)
+	hc.cult["feeding"] = {"missed": {"slot_1": 2}, "dormant": {"slot_1": true}, "battle_serial": 1}
+	hc.refinement["injured_weapons"] = {"slot_1": 1}
+	hc.weapons.remove_at(0)
+	hc._shift_slot_maps_after_remove(0)
+	check(hc.is_weapon_dormant(0) and int(hc.refinement["injured_weapons"].get("slot_0", 0)) == 1,
+		"phase4 slot shift keeps dormant & injury aligned without bleed")
+
+	# Injury does NOT heal during start_new_wave prep; heals after battle finishes
+	var inj_ref := Refine.new_refinement()
+	inj_ref["injured_weapons"] = {"slot_0": 1}
+	Refine.start_new_wave(inj_ref)
+	check(int(inj_ref["injured_weapons"].get("slot_0", 0)) == 1, "phase4 start_new_wave does not prematurely heal injuries")
+	Refine.recover_injuries_after_battle(inj_ref)
+	check(not inj_ref["injured_weapons"].has("slot_0"), "phase4 injuries heal after battle finishes")
+
+	# 3. Active flaw / weakpoint system (§6.3)
+	var fight := ArenaSim.new(RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 4003))
+	fight.enemies.clear()
+	fight.enemies.append({
+		"uid": 99, "name": "荒兽", "icon": "", "kind": "boar", "pos": Vector2(400, 300), "vel": Vector2.RIGHT * 80.0,
+		"hp": 1000.0, "max_hp": 1000.0, "speed": 80.0, "dmg": 5, "radius": 20.0,
+		"is_boss": false, "is_elite": false, "spawn_t": 0.0, "attack_cd": 1.0, "attacks": ["lunge"],
+		"attack_index": 0, "boss_enraged": false, "phase": 1, "phase_transition_t": 0.0, "phase2_cd": 0.0,
+		"attack_dir": Vector2.RIGHT, "attack_windup": 0.4, "attack_windup_max": 0.4,
+		"slow_t": 0.0, "slow_ratio": 0.0, "burn_t": 0.0, "burn_dps": 0.0, "bleed_stacks": [],
+		"poison_stacks": 0, "poison_t": 0.0, "poison_tick": 0.0, "poison_dmg": 0.0,
+		"law_mark_t": 0.0, "haunted_t": 0.0, "star_mark_t": 0.0, "dream_mark_t": 0.0, "wisdom_mark_t": 0.0, "flash_t": 0.0
+	})
+	var en: Dictionary = fight.enemies[0]
+	# Windup open -> DoT does not consume -> direct hit consumes & enters cooldown
+	Flaw.on_enemy_windup_start(en, fight.elapsed)
+	check(Flaw.has_active_flaw(en, fight.elapsed) == "windup", "phase4 windup opens flaw")
+	var hp0 := float(en["hp"])
+	fight._damage_enemy(en, 10.0, false, false, "moon")
+	check(is_equal_approx(hp0 - float(en["hp"]), 10.0) and Flaw.has_active_flaw(en, fight.elapsed) == "windup", "phase4 DoT does not consume flaw")
+	hp0 = float(en["hp"])
+	fight._damage_enemy(en, 10.0, true, false, "moon", 0.0, 0.0, Vector2(460, 300), 0.0, {"crit_chance": 0.0, "crit_damage": 1.5})
+	check(is_equal_approx(hp0 - float(en["hp"]), 15.0), "phase4 windup flaw grants 1.5x damage")
+	check(Flaw.has_active_flaw(en, fight.elapsed) == "", "phase4 consumed flaw enters cooldown")
+
+	# Control slow >= 40%: hit that applies slow does NOT self-consume; next hit consumes
+	fight.elapsed += 2.0
+	en["slow_ratio"] = 0.30
+	hp0 = float(en["hp"])
+	fight._damage_enemy(en, 10.0, true, false, "ice", 1.5, 0.0, Vector2(460, 300), 0.0, {"crit_chance": 0.0, "crit_damage": 1.5})
+	check(is_equal_approx(hp0 - float(en["hp"]), 10.0) and Flaw.has_active_flaw(en, fight.elapsed) == "control",
+		"phase4 slow>=40% opens control flaw for NEXT hit, not self")
+	hp0 = float(en["hp"])
+	fight._damage_enemy(en, 10.0, true, false, "ice", 0.0, 0.0, Vector2(460, 300), 0.0, {"crit_chance": 0.0, "crit_damage": 1.5})
+	check(is_equal_approx(hp0 - float(en["hp"]), 15.0), "phase4 next hit consumes control flaw")
+
+	# Backstab angle check & snapshot round-trip
+	fight.elapsed += 2.0
+	check(Flaw.is_backstab_angle(en, Vector2(300, 300)) and not Flaw.is_backstab_angle(en, Vector2(500, 300)),
+		"phase4 backstab triggers behind enemy only")
+	en["is_boss"] = true
+	en["phase_transition_t"] = 0.35
+	Flaw.clear_flaw(en)
+	Flaw.on_enemy_windup_start(en, fight.elapsed)
+	check(Flaw.has_active_flaw(en, fight.elapsed, Vector2(300, 300)) == "", "phase4 boss phase transition blocks flaw")
+	var ar_snap := Snap.capture(fight)
+	var ar_restored = Snap.restore(fight.run, ar_snap)
+	check(ar_restored != null and is_equal_approx(float(ar_restored.enemies[0]["flaw_cd_until"]), float(en["flaw_cd_until"])),
+		"phase4 flaw cooldown persists in arena snapshot")

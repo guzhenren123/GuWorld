@@ -124,7 +124,10 @@ static func start_new_wave(ref: Dictionary) -> void:
 	ref["caravan_buys_wave"] = 0
 	ref["dao_engrave_wave"] = false
 	ref["dao_converge_wave"] = false
-	# Light injuries naturally recover after 1 wave
+
+
+static func recover_injuries_after_battle(ref: Dictionary) -> void:
+	# Light injuries only recover after an actual battle completes, never during wave prep or safe rooms.
 	var inj: Dictionary = ref.get("injured_weapons", {})
 	for k in inj.keys():
 		var left: int = int(inj[k]) - 1

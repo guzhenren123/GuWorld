@@ -12,6 +12,7 @@ const SERIALIZER = preload("res://rules/brotato/run_serializer.gd")
 const ECON = preload("res://rules/brotato/economy_rules.gd")
 const SLOTS = preload("res://rules/brotato/slot_manager.gd")
 const STATS = preload("res://rules/brotato/stat_aggregator.gd")
+const FEEDING = preload("res://rules/brotato/feeding_system.gd")
 const MOD_EXT = preload("res://rules/brotato/mod_catalog_ext.gd")
 const MOD_CATALOG = preload("res://rules/brotato/mod_catalog.gd")
 
@@ -305,8 +306,45 @@ func is_weapon_overcast(slot: int) -> bool:
 func can_activate_weapon(slot: int) -> bool:
 	if slot < 0 or slot >= weapons.size():
 		return false
+	if FEEDING.is_dormant(cult, slot):
+		return false
 	var weapon: Dictionary = weapons[slot]
 	return get_weapon_gu_rank(weapon) <= int(cult.get("zhuanshu", 1)) or can_use_lotus_bridge(weapon) or is_weapon_overcast(slot)
+
+
+func is_weapon_hungry(slot: int) -> bool:
+	if slot < 0 or slot >= weapons.size():
+		return false
+	return FEEDING.is_hungry(cult, slot)
+
+
+func is_weapon_dormant(slot: int) -> bool:
+	if slot < 0 or slot >= weapons.size():
+		return false
+	return FEEDING.is_dormant(cult, slot)
+
+
+func weapon_diet_profile(slot: int) -> Dictionary:
+	if slot < 0 or slot >= weapons.size():
+		return {}
+	var w: Dictionary = weapons[slot]
+	return FEEDING.diet_profile(str(w["id"]), str(w.get("path", "")), get_weapon_gu_rank(w))
+
+
+func feed_weapon_slot(slot: int) -> Dictionary:
+	if slot < 0 or slot >= weapons.size():
+		return {"ok": false, "reason": "无效槽位"}
+	var prof := weapon_diet_profile(slot)
+	var cost := int(prof.get("proxy_gold", 1))
+	if not is_weapon_hungry(slot) and not is_weapon_dormant(slot):
+		return {"ok": false, "reason": "该蛊当前无需补喂"}
+	if gold < cost:
+		return {"ok": false, "reason": "补喂需要 %d 元石" % cost}
+	gold -= cost
+	FEEDING.clear_slot_hunger(cult, slot)
+	cult["gu_feed_due"] = maxi(0, int(cult.get("gu_feed_due", 0)) - cost)
+	add_log("补喂唤醒：%s（-%d 元石）" % [str((defs.weapons_by_id.get(str(weapons[slot]["id"]), {}) as Dictionary).get("name", "")), cost])
+	return {"ok": true, "cost": cost}
 
 
 func can_use_lotus_bridge(weapon: Dictionary) -> bool:
@@ -566,8 +604,8 @@ func weapon_essence_cost(slot: int, stats: Dictionary) -> float:
 	return STATS.weapon_essence_cost(self, slot, stats)
 
 
-func _weapon_essence_cost(weapon: Dictionary, frames: float, path_discount: float, cultivation: Dictionary) -> float:
-	return STATS.calc_weapon_essence_cost(self, weapon, frames, path_discount, cultivation)
+func _weapon_essence_cost(weapon: Dictionary, frames: float, path_discount: float, cultivation: Dictionary, slot: int = -1) -> float:
+	return STATS.calc_weapon_essence_cost(self, weapon, frames, path_discount, cultivation, slot)
 
 
 func _matches_requirements(req_list: Array, w_counts: Dictionary, max_w_rank: Dictionary = {}) -> bool:
@@ -718,6 +756,8 @@ func preview_recipe_check(recipe: Dictionary, options: Dictionary) -> Dictionary
 			var from_r: int = int(recipe.get("from_rank", 1))
 			if slot < 0 or slot >= weapons.size():
 				return {"ok": false, "reason": "请选择装备中的武器蛊", "gold": req_gold}
+			if is_weapon_dormant(slot):
+				return {"ok": false, "reason": "休眠蛊需先补粮唤醒", "gold": req_gold}
 			if get_weapon_gu_rank(weapons[slot]) != from_r:
 				return {"ok": false, "reason": "该武器不是 %d 转" % from_r, "gold": req_gold}
 			if style == "hairy" and not is_weapon_natal(slot) and weapons.size() <= 1:
@@ -904,6 +944,8 @@ func finish_orbit_refinement(sess: Dictionary, forced_roll: float = -1.0) -> Dic
 	var cat: String = str(recipe.get("category", ""))
 	var slot: int = int(sess.get("weapon_slot", -1))
 	var status: String = str(outcome.get("status", "exploded"))
+	if slot >= 0 and bool(sess.get("nurtured", false)):
+		((refinement as Dictionary).get("nurtured_weapons", {}) as Dictionary).erase("slot_%d" % slot)
 
 	if ref_marks_wave < 6:
 		var m_amt := mini(2 if status == "success" else 1, 6 - ref_marks_wave)

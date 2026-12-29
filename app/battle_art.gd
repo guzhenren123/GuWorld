@@ -3,6 +3,7 @@ extends RefCounted
 const ATLAS := "res://art/mod/enemy_battle_atlas"
 const SIM = preload("res://rules/brotato/arena_sim.gd")
 const MOTION = preload("res://app/battle_motion.gd")
+const FLAW = preload("res://rules/brotato/flaw_system.gd")
 const GU_ATTACK_ART = preload("res://app/gu_attack_art.gd")
 const ENEMY_ROOT := "res://art/mod/enemies/"
 const DANGER := Color("ff775f")
@@ -538,9 +539,10 @@ func draw_single_enemy_ui(ui: CanvasItem, paint, entry: VisibleEnemy, cam,
 	var elite := bool(e["is_elite"])
 	var marked := float(e.get("wisdom_mark_t", 0.0)) > 0.0
 	var control_left := float(e.get("control_until", 0.0)) - motion.time
+	var has_flaw := FLAW.has_active_flaw(e, motion.time) != ""
 	var life := clampf(float(e["hp"]) / maxf(1.0, float(e["max_hp"])), 0.0, 1.0)
-	# Keep nearby targets, active threats and damaged enemies easy to read.
-	if reduce_bars and life >= 0.99 and not (boss or elite or marked or control_left > 0.0):
+	# Keep nearby targets, active threats, flaws and damaged enemies easy to read.
+	if reduce_bars and life >= 0.99 and not (boss or elite or marked or has_flaw or control_left > 0.0):
 		if (float(e.get("attack_windup", 0.0)) <= 0.0 and float(e.get("charge_t", 0.0)) <= 0.0
 				and entry.world.distance_squared_to(motion.player) > 158.0 * 158.0
 				and entry.world.distance_squared_to(aim_world) > 58.0 * 58.0):
@@ -572,6 +574,13 @@ func draw_single_enemy_ui(ui: CanvasItem, paint, entry: VisibleEnemy, cam,
 		ui.draw_rect(control_bar.grow(1), Color("131016"))
 		var color: Color = e.get("control_color", Color.WHITE)
 		ui.draw_rect(Rect2(control_bar.position, Vector2(bw * fill, 2.0)), color.lightened(0.20))
+	if has_flaw:
+		# High-contrast flaw diamond remains visible even with battle VFX disabled.
+		var fp: Vector2 = cam.project(entry.world, altitude + rad + 18.0) if is_25d else (p + Vector2(0, -rad_s - 18.0 * sc))
+		var ds := (7.0 if boss else 5.5) * sc
+		var diamond := PackedVector2Array([fp + Vector2(0, -ds), fp + Vector2(ds, 0), fp + Vector2(0, ds), fp + Vector2(-ds, 0)])
+		ui.draw_colored_polygon(diamond, Color("ff9e3d"))
+		ui.draw_polyline(PackedVector2Array([diamond[0], diamond[1], diamond[2], diamond[3], diamond[0]]), Color("4a0e0e"), 1.6, true)
 
 
 # A06/A08: Ground-projected enemy attack telegraphs directly from authoritative combat shapes.

@@ -479,7 +479,7 @@ static func shop_weapon_timing(run, off: Dictionary, status: Dictionary, stats: 
 	var is_attack := not bool(run.is_utility_gu(str(weapon["id"])))
 	var cd: float = float(run._effective_weapon_cooldown(frames, stats, mods, 24.0 if not is_attack else 3.2))
 	return {
-		"essence": float(run._weapon_essence_cost(weapon, frames, float(mods.get("essence_save_pct", 0.0)), cultivation)),
+		"essence": float(run._weapon_essence_cost(weapon, frames, float(mods.get("essence_save_pct", 0.0)), cultivation, slot if mode == "combined" else -1)),
 		"cooldown": cd,
 	}
 

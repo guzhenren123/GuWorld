@@ -3,6 +3,7 @@ extends RefCounted
 const CULT_V2 = preload("res://rules/brotato/cultivation_v2.gd")
 const SOUL = preload("res://rules/brotato/soul_system.gd")
 const REFINE = preload("res://rules/brotato/refinement_system.gd")
+const FEEDING = preload("res://rules/brotato/feeding_system.gd")
 
 
 static func weapon_role(run, id: String) -> String:
@@ -260,6 +261,7 @@ static func shift_slot_maps_after_remove(run, removed_slot: int) -> void:
 			else:
 				states.erase(slot_key)
 		states.erase("slot_%d" % weapons.size())
+	FEEDING.shift_after_remove(cult, removed_slot, weapons.size())
 
 
 static func sell_weapon(run, slot: int) -> Dictionary:
