@@ -340,29 +340,80 @@ static func draw(comp, ui: CanvasItem, paint, th, run: Object, hits: Array, r: R
 
 	var stats_panel := Rect2(r.end.x - 306, r.position.y, 306, r.size.y)
 	ui.draw_rect(stats_panel, th.c("bg_card"))
-	var sx: float = stats_panel.position.x + 16.0
+	var sx: float = stats_panel.position.x + 14.0
+	var sw: float = stats_panel.size.x - 28.0
 	var sy: float = stats_panel.position.y
 	var stats_open: bool = bool(comp.shop_stats_open)
-	th.txt(ui, "ui_bold", Vector2(sx, sy + 26), "蛊师属性", 17, th.c("ink_title"))
-	th.quiet_btn(ui, hits, "shop_stats", Rect2(stats_panel.end.x - 104, sy + 9, 90, 27),
-		"收起" if stats_open else "全部属性", stats_open, true, false, 11)
-	var shown: Array = run.STAT_ORDER if stats_open else [
-		"stat_max_hp", "stat_percent_damage", "stat_attack_speed", "stat_armor", "stat_speed", "stat_luck"
-	]
-	sy += 43.0
-	for key in shown:
-		var val := int(st.get(key, 0))
-		var ink: Color = th.c("cinnabar") if val < 0 else (th.c("accent") if val > 0 else th.c("ink_muted"))
-		th.txt(ui, "ui", Vector2(sx, sy + 14), str(run.STAT_NAMES[key]), 14, th.c("ink_primary"))
-		th.txt_center(ui, "ui_bold", Rect2(stats_panel.end.x - 72, sy, 58, 18), run.format_stat_value(key, val, true), 15, ink)
-		sy += 21.0
-	sy += 12.0
-	ui.draw_rect(Rect2(sx, sy, stats_panel.size.x - 32, 1.0), th.c("border_warm"))
-	th.txt(ui, "bold", Vector2(sx, sy + 26), "炼蛊精材", 13, th.c("ink_title"))
-	comp._draw_material_stock(ui, paint, th, run.refinement, Rect2(sx, sy + 34, stats_panel.size.x - 32, 24))
-	th.txt(ui, "body", Vector2(sx, sy + 74), "道痕精材 %d  ·  蛊胚 %d" % [REFINE.total_dao_materials(run.refinement), (run.refinement.get("embryos", []) as Array).size()], 11, th.c("ink_muted"))
-	sy += 96.0
-	ui.draw_rect(Rect2(sx, sy, stats_panel.size.x - 32, 1.0), th.c("border_warm"))
-	th.txt(ui, "body", Vector2(sx, sy + 24), run.essence_stage_label(), 13, th.c("ink_primary"))
-	th.txt(ui, "body", Vector2(sx, sy + 46), "等级 %d   ·   真元 %.0f / %.0f" % [run.level, float(run.cult.get("zhenyuan", 0.0)), float(run.cult.get("zuida_zhenyuan", 440.0))], 12, th.c("ink_muted"))
-	th.txt(ui, "body", Vector2(sx, sy + 68), "本命蛊  %s" % str(run.natal_gu_profile()["name"]), 12, th.c("ink_muted"))
+	th.txt(ui, "ui_bold", Vector2(sx, sy + 26), "蛊师四维", 17, th.c("ink_title"))
+	th.quiet_btn(ui, hits, "shop_stats", Rect2(stats_panel.end.x - 102, sy + 9, 88, 27),
+		"收起" if stats_open else "展开全部", stats_open, true, false, 11)
+	sy += 42.0
+	if not stats_open:
+		var pillars: Array = run.four_pillar_summary(st)
+		var card_h := 70.0
+		var gap := 6.0
+		for pi in range(pillars.size()):
+			var p: Dictionary = pillars[pi]
+			var cr := Rect2(sx, sy, sw, card_h)
+			th.panel(ui, cr, "bg_sidebar", "border_warm", 1.0)
+			th.txt(ui, "ui_bold", cr.position + Vector2(9, 17), str(p["title"]), 12, th.c("ink_title"))
+			var hl := str(p["headline"])
+			var hl_font: Font = th.font("ui_bold")
+			var hl_w: float = hl_font.get_string_size(hl, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+			th.txt(ui, "ui_bold", Vector2(cr.end.x - hl_w - 8, cr.position.y + 17), hl, 11, th.c("accent"))
+			var p_rows: Array = p.get("rows", [])
+			for ri in range(mini(2, p_rows.size())):
+				var row: Array = p_rows[ri]
+				var ry := cr.position.y + 35.0 + float(ri) * 16.0
+				th.txt(ui, "ui", Vector2(cr.position.x + 9, ry), "%s %s" % [str(row[0]), str(row[1])], 10, th.c("ink_primary"))
+				var r_det := str(row[2])
+				var rd_w: float = th.font("body").get_string_size(r_det, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+				th.txt(ui, "body", Vector2(cr.end.x - rd_w - 8, ry), r_det, 10, th.c("ink_muted"))
+			if str(p["id"]) == "body" and not run.body_cultivation_entries().is_empty():
+				var det := str(p.get("details", ""))
+				var d_w: float = th.font("body").get_string_size(det, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x
+				ui.draw_rect(Rect2(cr.position.x + 6, cr.end.y - 4, cr.size.x - 12, 2), th.c("accent"), true)
+				if d_w <= cr.size.x - 16:
+					th.txt(ui, "body", cr.position + Vector2(9, cr.size.y - 6), det, 9, th.c("accent"))
+			sy += card_h + gap
+		sy += 6.0
+	else:
+		var shown: Array = run.CANON_STAT_ORDER
+		for key in shown:
+			var val := int(st.get(key, 0))
+			var ink: Color = th.c("cinnabar") if val < 0 else (th.c("accent") if val > 0 else th.c("ink_muted"))
+			th.txt(ui, "ui", Vector2(sx, sy + 13), str(run.STAT_NAMES[key]), 12, th.c("ink_primary"))
+			th.txt_center(ui, "ui_bold", Rect2(stats_panel.end.x - 74, sy, 60, 17), run.format_stat_value(key, val, true), 13, ink)
+			sy += 19.0
+		sy += 6.0
+		var bc_entries: Array = run.body_cultivation_entries()
+		var bc_line := "淬体：" + ("无" if bc_entries.is_empty() else "")
+		if not bc_entries.is_empty():
+			var bparts := PackedStringArray()
+			for e in bc_entries:
+				bparts.append("%s %s" % [str(e["label"]), str(e["bonus"])])
+			bc_line += " · ".join(bparts)
+		th.txt(ui, "body", Vector2(sx, sy + 11), bc_line, 10, th.c("accent") if not bc_entries.is_empty() else th.c("ink_muted"))
+		sy += 18.0
+		var legacy_parts := PackedStringArray()
+		for lk in run.LEGACY_STAT_KEYS:
+			var lv := int(st.get(lk, 0))
+			if lv != 0:
+				legacy_parts.append("%s %+d" % [str(run.STAT_NAMES.get(lk, lk)), lv])
+		if not legacy_parts.is_empty():
+			th.txt(ui, "body", Vector2(sx, sy + 11), "旧档遗留：" + " · ".join(legacy_parts), 9, th.c("ink_muted"))
+			sy += 16.0
+		var dao_mode_lbl := "硬核" if str(run.dao_mode) == "hardcore" else "休闲"
+		var luck_v := int(st.get("luck", 0))
+		th.txt(ui, "body", Vector2(sx, sy + 11), "气运档：%s(%+d) · %s道途" % [run.luck_tier_label(luck_v), luck_v, dao_mode_lbl], 10, th.c("ink_primary"))
+		sy += 20.0
+	ui.draw_rect(Rect2(sx, sy, sw, 1.0), th.c("border_warm"))
+	th.txt(ui, "bold", Vector2(sx, sy + 20), "炼蛊精材", 12, th.c("ink_title"))
+	comp._draw_material_stock(ui, paint, th, run.refinement, Rect2(sx, sy + 26, sw, 22))
+	th.txt(ui, "body", Vector2(sx, sy + 62), "道痕精材 %d  ·  蛊胚 %d" % [REFINE.total_dao_materials(run.refinement), (run.refinement.get("embryos", []) as Array).size()], 10, th.c("ink_muted"))
+	sy += 74.0
+	if sy + 62.0 <= stats_panel.end.y:
+		ui.draw_rect(Rect2(sx, sy, sw, 1.0), th.c("border_warm"))
+		th.txt(ui, "body", Vector2(sx, sy + 20), run.essence_stage_label(), 12, th.c("ink_primary"))
+		th.txt(ui, "body", Vector2(sx, sy + 39), "等级 %d  ·  真元 %.0f / %.0f" % [run.level, float(run.cult.get("zhenyuan", 0.0)), float(run.cult.get("zuida_zhenyuan", 440.0))], 11, th.c("ink_muted"))
+		th.txt(ui, "body", Vector2(sx, sy + 57), "本命蛊  %s" % str(run.natal_gu_profile()["name"]), 11, th.c("ink_muted"))

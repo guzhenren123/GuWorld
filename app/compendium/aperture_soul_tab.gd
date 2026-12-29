@@ -46,7 +46,8 @@ static func draw_aperture(_comp, ui: CanvasItem, paint, th, run: Object, hits: A
 		ui.draw_rect(Rect2(edge - 1.5, footer_y - 11.5, 3, 3), brass)
 
 	th.txt(ui, "brush", Vector2(x + 3, ar.position.y + (32 if mcs else 41)), "空  窍", 28 if mcs else 30, th.c("ink_title"))
-	th.txt(ui, "body", Vector2(x + 108, ar.position.y + (30 if mcs else 38)), run.essence_stage_label(), 14 if mcs else 15, th.c("ink_primary"))
+	var dao_tag := "硬核道途" if str(run.dao_mode) == "hardcore" else "休闲道途"
+	th.txt(ui, "body", Vector2(x + 108, ar.position.y + (30 if mcs else 38)), "%s · %s" % [run.essence_stage_label(), dao_tag], 13 if mcs else 14, th.c("ink_primary"))
 	_aperture_value(ui, th, Rect2(right_edge - 175, ar.position.y + (6 if mcs else 15), 174, 34), "持有元石", "%d" % run.gold)
 	var shop_y: float = ar.position.y + (9.0 if mcs else 18.0)
 	if EXTREME.is_active_extreme(cult):
@@ -75,6 +76,12 @@ static func draw_aperture(_comp, ui: CanvasItem, paint, th, run: Object, hits: A
 		var lr := Rect2(left.position + Vector2(0, 31 + i * 40), Vector2(left.size.x, 35))
 		_aperture_value(ui, th, lr, str(line[0]), str(line[1]))
 	th.draw_wrapped(ui, "body", left.position + Vector2(0, 209), left.size.x, str(natal["detail"]), 12, muted, 17.0, 2)
+	var bc_list: Array = run.body_cultivation_entries()
+	if not bc_list.is_empty():
+		var bc_parts := PackedStringArray()
+		for be in bc_list:
+			bc_parts.append("%s %s" % [str(be["label"]), str(be["bonus"])])
+		th.txt(ui, "body", left.position + Vector2(0, 238), "常驻淬体：" + " · ".join(bc_parts), 10, th.c("accent"))
 	ui.draw_line(left.position + Vector2(0, 244), left.position + Vector2(left.size.x, 244), th.c("border_warm"), 1.0)
 	if EXTREME.is_active_extreme(cult):
 		var profile := EXTREME.get_profile(EXTREME.get_physique_key(cult))
@@ -210,8 +217,9 @@ static func draw_soul(_comp, ui: CanvasItem, paint, th, run: Object, hits: Array
 	var x: float = sr.position.x + (14.0 if mcs else 24.0)
 	var right_edge: float = sr.end.x - (14.0 if mcs else 24.0)
 	var content_y: float = sr.position.y + (50.0 if mcs else 66.0)
+	var s_atk_cur := 4 if stier_idx >= 5 else (3 if stier_idx >= 3 else (2 if stier_idx >= 1 else 1))
 	th.txt(ui, "brush", Vector2(x + 2, sr.position.y + (30 if mcs else 40)), "魂  魄", 26 if mcs else 28, th.c("ink_title"))
-	th.txt(ui, "body", Vector2(x + 106, sr.position.y + (29 if mcs else 38)), "%s · 七阶魂魄观想台" % str(stier["name"]), 13 if mcs else 14, th.c("ink_primary"))
+	th.txt(ui, "body", Vector2(x + 106, sr.position.y + (29 if mcs else 38)), "%s · 一心%d用 · 攻%d槽" % [str(stier["name"]), s_atk_cur, s_atk_cur], 13 if mcs else 14, th.c("ink_primary"))
 	_aperture_value(ui, th, Rect2(right_edge - 210, sr.position.y + (6 if mcs else 14), 210, 34), "本波可魂修", "%d / %d 次" % [maxi(0, ops_left), SOUL.MAX_SHOP_OPS_V2], ops_left > 0)
 	ui.draw_line(Vector2(x, content_y - 8), Vector2(right_edge, content_y - 8), brass, 1.0)
 
@@ -265,7 +273,7 @@ static func draw_soul(_comp, ui: CanvasItem, paint, th, run: Object, hits: Array
 		th.txt(ui, "bold", tr_r.position + Vector2(8, tr_r.size.y * 0.68), "%s%s" % ["▶ " if is_cur else ("✓ " if is_past else "· "), str(tinfo["name"])], 11, th.c("accent") if is_cur else (th.c("ink_primary") if is_past else th.c("ink_muted")))
 		th.txt(ui, "body", tr_r.position + Vector2(118, tr_r.size.y * 0.68), "门槛 %.0f" % float(tinfo["min"]), 10, th.c("ink_muted"))
 		var atk_unlock := 4 if ti >= 5 else (3 if ti >= 3 else (2 if ti >= 1 else 1))
-		th.txt(ui, "body", tr_r.position + Vector2(tr_r.size.x - 178, tr_r.size.y * 0.68), "攻%d槽 · 伤+%d%% · 兽%d" % [atk_unlock, int(tinfo["pct"]), int(tinfo["summon_cap"])], 10, th.c("accent") if is_cur else th.c("ink_muted"))
+		th.txt(ui, "body", tr_r.position + Vector2(tr_r.size.x - 196, tr_r.size.y * 0.68), "%d用 · 攻%d槽 · 伤+%d%% · 兽%d" % [atk_unlock, atk_unlock, int(tinfo["pct"]), int(tinfo["summon_cap"])], 10, th.c("accent") if is_cur else th.c("ink_muted"))
 
 	var rx: float = right.position.x + 4.0
 	var ry: float = right.position.y + 18.0

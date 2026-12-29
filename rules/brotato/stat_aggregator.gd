@@ -53,8 +53,11 @@ static func compute_stats(run, trait_temp_stats: Dictionary = {}, added_weapon_p
 					out[str(sk)] = int(out.get(str(sk), 0)) + int(sb[sk]) * mult
 
 	var cult: Dictionary = run.cult
-	# White Boar Gu changes the body. This survives sale or fusion of the Gu.
-	out["stat_melee_damage"] += clampi(int(cult.get("boar_strength", 0)), 0, 3)
+	# Permanent body cultivation gains survive Gu sale or fusion.
+	# Never double-count legacy cult.boar_strength with body_cultivation.white_boar.
+	var body_bonuses := body_cultivation_bonuses(cult)
+	for bk in body_bonuses.keys():
+		out[str(bk)] = int(out.get(str(bk), 0)) + int(body_bonuses[bk])
 	if EXTREME.is_active_extreme(cult):
 		var prof := EXTREME.get_profile(EXTREME.get_physique_key(cult))
 		var sb: Dictionary = prof.get("stat_bonuses", {})
@@ -112,7 +115,7 @@ static func effective_weapon_stats(run, slot: int, st: Dictionary) -> Dictionary
 	for pair in scalings:
 		if pair is Array and (pair as Array).size() >= 2:
 			var skey: String = str(pair[0])
-			if skey in ["stat_elemental_damage", "stat_ranged_damage", "stat_engineering", "stat_harvesting"]:
+			if skey in ["stat_elemental_damage", "stat_ranged_damage", "stat_engineering", "stat_harvesting", "stat_luck"]:
 				continue
 			var coef: float = float(pair[1])
 			base_dmg += float(st.get(skey, 0)) * coef
@@ -151,8 +154,22 @@ static func effective_weapon_stats(run, slot: int, st: Dictionary) -> Dictionary
 	var status_mod := pct_dmg + path_dmg + rank_suppress + essence_delta + houji_bonus + primary_bonus + injury_pen
 	var status_mult := maxf(0.35, 1.0 + status_mod)
 
-	# Factor 4: Gu-specific passives (no quality tier, no hidden role/slot-sharing penalties).
-	var passive_mult := 1.20 if (str(w.id) == "weapon_ri_moon_blade" and int(run.items.get("item_ri_little_light_gu", 0)) > 0) else 1.0
+	# Factor 4: Gu-specific passives & migrated path specialties (no quality tier, no hidden slot-sharing penalties).
+	var moon_light_mult := 1.20 if (str(w.id) == "weapon_ri_moon_blade" and int(run.items.get("item_ri_little_light_gu", 0)) > 0) else 1.0
+	var fire_claw_bonus := 0.0
+	var fuel_oil_bonus := 0.0
+	var sword_sharpener_bonus := 0.0
+	if path == "flame":
+		fire_claw_bonus = 0.03 * float(clampi(int(run.items.get("item_ri_fire_claw_gu", 0)), 0, 4))
+		if int(run.items.get("item_ri_fuel_oil_gu", 0)) > 0:
+			fuel_oil_bonus = 0.08
+	elif path == "sword":
+		if int(run.items.get("item_ri_sword_sharpener", 0)) > 0:
+			sword_sharpener_bonus = 0.08
+	var char_path_map: Dictionary = (run.char_def as Dictionary).get("path_damage_bonus", {})
+	var char_path_bonus := float(char_path_map.get(path, 0.0))
+	var path_passive_add := fire_claw_bonus + fuel_oil_bonus + sword_sharpener_bonus + char_path_bonus
+	var passive_mult := moon_light_mult * (1.0 + path_passive_add)
 	var dmg: float = maxf(1.0, base_dmg * dao_mult * status_mult * passive_mult)
 	var eff_cd := effective_weapon_cooldown(cult, cd_frames, st, pmods, 24.0 if not is_attack else 3.2)
 	return {
@@ -161,6 +178,13 @@ static func effective_weapon_stats(run, slot: int, st: Dictionary) -> Dictionary
 		"dao_mult": dao_mult,
 		"status_mult": status_mult,
 		"passive_mult": passive_mult,
+		"passive_breakdown": {
+			"moon_light_mult": moon_light_mult,
+			"fire_claw_bonus": fire_claw_bonus,
+			"fuel_oil_bonus": fuel_oil_bonus,
+			"sword_sharpener_bonus": sword_sharpener_bonus,
+			"char_path_bonus": char_path_bonus,
+		},
 		"status_breakdown": {
 			"percent_damage": pct_dmg,
 			"path_dmg_pct": path_dmg,
@@ -222,3 +246,109 @@ static func calc_weapon_essence_cost(run, weapon: Dictionary, frames: float, pat
 	var base := CULT_V2.compute_weapon_essence_cost(cultivation, int(run.get_weapon_gu_rank(weapon)),
 		frames, str(weapon.get("path", definition.get("path", "moon"))), cost_weight)
 	return base * (1.0 - clampf(path_discount, 0.0, 0.50))
+
+
+static func body_cultivation_bonuses(cult: Dictionary) -> Dictionary:
+	var bc: Dictionary = cult.get("body_cultivation", {}) if cult.get("body_cultivation") is Dictionary else {}
+	var white_boar := clampi(maxi(int(cult.get("boar_strength", 0)), int(bc.get("white_boar", 0))), 0, 3)
+	var black_boar := clampi(int(bc.get("black_boar", 0)), 0, 3)
+	var iron_bone := clampi(int(bc.get("iron_bone", 0)), 0, 1)
+	var steel_tendon := clampi(int(bc.get("steel_tendon", 0)), 0, 3)
+	var blood_vitality := clampi(int(bc.get("blood_vitality", 0)), 0, 3)
+	return {
+		"stat_melee_damage": white_boar + black_boar,
+		"stat_armor": iron_bone * 2 + steel_tendon,
+		"stat_max_hp": blood_vitality * 5,
+	}
+
+
+static func body_cultivation_summary(cult: Dictionary) -> Array:
+	var bc: Dictionary = cult.get("body_cultivation", {}) if cult.get("body_cultivation") is Dictionary else {}
+	var entries: Array = []
+	var white_boar := clampi(maxi(int(cult.get("boar_strength", 0)), int(bc.get("white_boar", 0))), 0, 3)
+	if white_boar > 0:
+		entries.append({"key": "white_boar", "label": "白豕之力", "level": white_boar, "max": 3, "bonus": "力量+%d" % white_boar})
+	var black_boar := clampi(int(bc.get("black_boar", 0)), 0, 3)
+	if black_boar > 0:
+		entries.append({"key": "black_boar", "label": "黑豕之力", "level": black_boar, "max": 3, "bonus": "力量+%d" % black_boar})
+	var iron_bone := clampi(int(bc.get("iron_bone", 0)), 0, 1)
+	if iron_bone > 0:
+		entries.append({"key": "iron_bone", "label": "铁骨", "level": iron_bone, "max": 1, "bonus": "体魄+%d" % (iron_bone * 2)})
+	var steel_tendon := clampi(int(bc.get("steel_tendon", 0)), 0, 3)
+	if steel_tendon > 0:
+		entries.append({"key": "steel_tendon", "label": "钢筋", "level": steel_tendon, "max": 3, "bonus": "体魄+%d" % steel_tendon})
+	var blood_vitality := clampi(int(bc.get("blood_vitality", 0)), 0, 3)
+	if blood_vitality > 0:
+		entries.append({"key": "blood_vitality", "label": "血肉滋养", "level": blood_vitality, "max": 3, "bonus": "气血+%d" % (blood_vitality * 5)})
+	return entries
+
+
+static func soul_atk_slots(tier_idx: int) -> int:
+	if tier_idx >= 5:
+		return 4
+	if tier_idx >= 3:
+		return 3
+	if tier_idx >= 1:
+		return 2
+	return 1
+
+
+static func four_pillar_summary(run, st: Dictionary) -> Array:
+	var cult: Dictionary = run.cult
+	var soul: Dictionary = run.soul
+	var essence := float(cult.get("zhenyuan", 0.0))
+	var cap := maxf(1.0, float(cult.get("zuida_zhenyuan", 440.0)))
+	var bc_entries := body_cultivation_summary(cult)
+	var bc_text := "无常驻淬体"
+	if not bc_entries.is_empty():
+		var parts := PackedStringArray()
+		for e in bc_entries:
+			parts.append("%s %s" % [str(e["label"]), str(e["bonus"])])
+		bc_text = " · ".join(parts)
+
+	var s_val := float(soul.get("value", 10.0))
+	var s_tier: Dictionary = SOUL.get_tier(s_val)
+	var s_idx := int(s_tier.get("index", 0))
+	var atk_slots := soul_atk_slots(s_idx)
+	var s_inj := float(soul.get("injury", 0.0))
+	var s_imp := float(soul.get("impurity", 0.0))
+
+	var main_p := str(cult.get("main_path", ""))
+	var luck_val := int(st.get("luck", 0))
+	var luck_tier: String = run.luck_tier_label(luck_val)
+	var dao_mode_label := "硬核" if str(run.dao_mode) == "hardcore" else "休闲"
+	var main_name := "未立道"
+	var main_detail := "尚未定主修流派"
+	if not main_p.is_empty():
+		var p_info: Dictionary = CULT_V2.get_proficiency_info(cult, main_p)
+		main_name = run.path_name(main_p)
+		main_detail = "道痕 %d · %s" % [int(run.marks.get(main_p, 0)), str(p_info.get("name", "无"))]
+
+	var body_rows := [
+		["气血", "%d" % int(st.get("max_hp", 15)), "回复 %+d · 汲血 %d" % [int(st.get("hp_regeneration", 0)), int(st.get("lifesteal", 0))]],
+		["体魄 / 力量", "%d / %d" % [int(st.get("armor", 0)), int(st.get("melee_damage", 0))], "身法 %+d%% · 闪避 %d%%" % [int(st.get("speed", 0)), int(st.get("dodge", 0))]],
+	]
+	var apt_rows := [
+		["元海", "%.0f / %.0f" % [essence, cap], run.aptitude_label()],
+		["杀伐 / 流速", "%+d%% / %+d%%" % [int(st.get("percent_damage", 0)), int(st.get("attack_speed", 0))], "控距 %+d · 要害 %d%%" % [int(st.get("range", 0)), int(st.get("crit_chance", 0))]],
+	]
+	if EXTREME.is_active_extreme(cult):
+		var pr := float(cult.get("yali", 0.0))
+		var pt := EXTREME.get_pressure_tier(cult)
+		apt_rows.append(["十绝压力", "%.0f / 100" % pr, EXTREME.get_pressure_tier_label(pt)])
+
+	var soul_rows := [
+		["底蕴", "%.0f" % s_val, "一心%d用 · 攻%d槽 · 兽%d" % [atk_slots, atk_slots, int(s_tier.get("summon_cap", 1))]],
+		["魂伤 / 杂浊", "%.0f%% / %.0f%%" % [s_inj, s_imp], "重伤-15%%" if SOUL.is_injured(soul) else "稳固"],
+	]
+	var dao_rows := [
+		["主修", main_name, main_detail],
+		["气运", "%+d · %s" % [luck_val, luck_tier], "%s道途 · 回溯 %d/2" % [dao_mode_label, int(run.cicada_uses)]],
+	]
+
+	return [
+		{"id": "body", "title": "肉身", "headline": "血 %d · 魄 %d · 力 %d" % [int(st.get("max_hp", 15)), int(st.get("armor", 0)), int(st.get("melee_damage", 0))], "rows": body_rows, "details": bc_text},
+		{"id": "aperture", "title": "空窍", "headline": run.essence_stage_label(), "rows": apt_rows, "details": "元海 %.0f / %.0f" % [essence, cap]},
+		{"id": "soul", "title": "魂魄", "headline": "%s · 一心%d用" % [str(s_tier.get("name", "常人魂")), atk_slots], "rows": soul_rows, "details": "魂伤 %.0f%% · 杂浊 %.0f%%" % [s_inj, s_imp]},
+		{"id": "dao_luck", "title": "道途与气运", "headline": "%s · %s(%+d)" % [main_name, luck_tier, luck_val], "rows": dao_rows, "details": "%s · %s" % [main_detail, dao_mode_label]},
+	]

@@ -11,23 +11,35 @@ static func _draw_cultivation_glance(game, ui: CanvasItem, r: Rect2) -> void:
 	var th = game.th
 	var run = game.run
 	var cult: Dictionary = run.cult
+	var st: Dictionary = run.compute_stats()
 	var essence := float(cult.get("zhenyuan", 0.0))
 	var capacity := maxf(1.0, float(cult.get("zuida_zhenyuan", 440.0)))
 	var purified := CULT_V2.get_purified_essence(cult)
 	var progress := clampf(float(cult.get("xiulian_current", 0.0)) / maxf(1.0, float(cult.get("xiulian_target", 340.0))), 0.0, 1.0)
-	var natal: Dictionary = run.natal_gu_profile()
+	var bc_entries: Array = run.body_cultivation_entries()
+	var bc_detail := "气血 %d · 体魄 %d · 力量 %d" % [int(st.get("max_hp", 15)), int(st.get("armor", 0)), int(st.get("melee_damage", 0))]
+	if not bc_entries.is_empty():
+		var parts := PackedStringArray()
+		for e in bc_entries:
+			parts.append("%s %s" % [str(e["label"]), str(e["bonus"])])
+		bc_detail = " · ".join(parts)
+	var s_tier: Dictionary = SOUL.get_tier(float(run.soul.get("value", 10.0)))
+	var s_idx := int(s_tier.get("index", 0))
+	var atk_slots := 4 if s_idx >= 5 else (3 if s_idx >= 3 else (2 if s_idx >= 1 else 1))
 	var path := str(cult.get("main_path", ""))
+	var luck_val := int(st.get("luck", 0))
+	var dao_mode_lbl := "硬核" if str(run.dao_mode) == "hardcore" else "休闲"
 	var path_status := "未定主修"
-	var path_detail := ""
+	var path_detail := "%s(%+d) · %s道途" % [run.luck_tier_label(luck_val), luck_val, dao_mode_lbl]
 	if not path.is_empty():
-		var dao := DAO.compute_multiplier_from_marks(run.marks, run.insight, path, cult, run.diverse_path_count())
-		path_status = "%s · 道痕 %d · 心印 %d" % [run.path_name(path), int(dao["target_marks"]), int(run.insight.get(path, 0))]
-		path_detail = "同道增幅 %.1f%% · 异道相斥 %.1f%%" % [float(dao["same_bonus"]) * 100.0, float(dao["conflict_penalty"]) * 100.0]
+		var p_info: Dictionary = CULT_V2.get_proficiency_info(cult, path)
+		path_status = "%s · %s" % [run.path_name(path), str(p_info.get("name", "无"))]
+		path_detail = "道痕 %d · %s(%+d) · %s" % [int(run.marks.get(path, 0)), run.luck_tier_label(luck_val), luck_val, dao_mode_lbl]
 	var entries := [
-		["空窍境界", run.essence_stage_label(), "%s · 窍壁修为 %.0f%%" % [run.aptitude_label(), progress * 100.0]],
-		["元海真元", "%.0f / %.0f" % [essence, capacity], "内含提纯精元 %.0f" % purified if purified > 0.0 else ""],
-		["本命蛊", str(natal["name"]), str(natal["detail"])],
-		["本道修持", path_status, path_detail],
+		["肉身淬体", "血%d · 魄%d · 力%d" % [int(st.get("max_hp", 15)), int(st.get("armor", 0)), int(st.get("melee_damage", 0))], bc_detail],
+		["空窍元海", "%.0f / %.0f" % [essence, capacity], ("精元 %.0f · " % purified if purified > 0.0 else "") + "%s · 修为 %.0f%%" % [run.essence_stage_label(), progress * 100.0]],
+		["魂魄底蕴", "%s · 一心%d用" % [str(s_tier.get("name", "常人魂")), atk_slots], "攻%d槽 · 魂伤 %.0f%% · 杂浊 %.0f%%" % [atk_slots, float(run.soul.get("injury", 0.0)), float(run.soul.get("impurity", 0.0))]],
+		["道途与气运", path_status, path_detail],
 	]
 	var w := (r.size.x - 24.0) * 0.25
 	for i in range(entries.size()):
@@ -35,9 +47,9 @@ static func _draw_cultivation_glance(game, ui: CanvasItem, r: Rect2) -> void:
 		var cell := Rect2(r.position + Vector2(float(i) * (w + 8), 0), Vector2(w, r.size.y))
 		th.panel(ui, cell, "bg_card", "border_warm", 1.0)
 		th.txt(ui, "bold", cell.position + Vector2(12, 19), str(entry[0]), 12, th.c("ink_muted"))
-		th.txt(ui, "bold", cell.position + Vector2(12, 39), str(entry[1]), 15, th.c("ink_title"))
+		th.txt(ui, "bold", cell.position + Vector2(12, 39), str(entry[1]), 14, th.c("ink_title"))
 		if not str(entry[2]).is_empty():
-			th.txt(ui, "body", cell.position + Vector2(12, 58), str(entry[2]), 11, th.c("ink_muted"))
+			th.txt(ui, "body", cell.position + Vector2(12, 58), str(entry[2]), 10, th.c("ink_muted"))
 		if i == 1:
 			th.bar(ui, Rect2(cell.position + Vector2(12, cell.size.y - 11), Vector2(w - 24, 4)),
 				essence / capacity, run.essence_color())
@@ -90,8 +102,8 @@ static func draw_levelup(game, ui: CanvasItem, paint, vp: Vector2) -> void:
 			th.txt(ui, "brush", strip_r.position + Vector2(16, 22), "蛊师本领一览（按 1～4 参悟）", 15, th.c("ink_title"))
 			var cols_s := 4
 			var sw_s := (strip_r.size.x - 32.0) / float(cols_s)
-			for si in range(run.STAT_ORDER.size()):
-				var sk: String = run.STAT_ORDER[si]
+			for si in range(run.CANON_STAT_ORDER.size()):
+				var sk: String = run.CANON_STAT_ORDER[si]
 				var v: int = int(st.get(sk, 0))
 				var col_x := strip_r.position.x + 16.0 + float(si % cols_s) * sw_s
 				var row_y := strip_r.position.y + 44.0 + float(int(si / cols_s)) * 22.0
@@ -131,8 +143,8 @@ static func draw_levelup(game, ui: CanvasItem, paint, vp: Vector2) -> void:
 		th.txt(ui, "bold", strip_r.position + Vector2(16, 22), "蛊师本领一览（按 1～4 参悟）", 13, th.c("ink_title"))
 		var cols_s := 4
 		var sw_s := (strip_r.size.x - 32.0) / float(cols_s)
-		for si in range(run.STAT_ORDER.size()):
-			var sk: String = run.STAT_ORDER[si]
+		for si in range(run.CANON_STAT_ORDER.size()):
+			var sk: String = run.CANON_STAT_ORDER[si]
 			var v: int = int(st.get(sk, 0))
 			var col_x := strip_r.position.x + 16.0 + float(si % cols_s) * sw_s
 			var row_y := strip_r.position.y + 48.0 + float(int(si / cols_s)) * 28.0

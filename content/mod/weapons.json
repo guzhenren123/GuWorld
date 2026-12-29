@@ -1682,12 +1682,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_luck",
-            0.18
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_luck_koi_2",
@@ -1705,12 +1700,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_luck",
-            0.18
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_luck_koi_3",
@@ -1728,12 +1718,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_luck",
-            0.18
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_luck_koi_4",
@@ -1751,12 +1736,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_luck",
-            0.18
-          ]
-        ]
+        "scaling": []
       }
     ]
   },

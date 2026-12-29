@@ -128,7 +128,8 @@ static func new_cultivation(paths: Array) -> Dictionary:
 		"main_path_locked": false,
 		"main_path_change_wave": -1,
 		"proficiency": prof,
-		"perks": []
+		"perks": [],
+		"body_cultivation": {}
 	}
 
 

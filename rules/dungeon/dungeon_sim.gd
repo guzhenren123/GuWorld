@@ -637,6 +637,8 @@ static func _valid_run_payload(raw: Dictionary) -> bool:
 	var cult: Dictionary = raw.cult
 	if not _numeric_fields(cult, ["zhenyuan", "zuida_zhenyuan", "purified_essence", "zhuanshu", "jieduan", "xiulian_current", "xiulian_target"]) or not cult.get("proficiency") is Dictionary:
 		return false
+	if cult.has("body_cultivation") and not (cult.body_cultivation is Dictionary):
+		return false
 	if cult.zuida_zhenyuan <= 0 or cult.zhenyuan < 0 or cult.purified_essence < 0 or cult.zhuanshu < 1 or cult.zhuanshu > 5 or cult.jieduan < 1 or cult.jieduan > 4:
 		return false
 	if not _numeric_fields(raw.soul, ["value", "injury", "impurity", "wave_captures"]):

@@ -34,19 +34,19 @@ const STAT_DETAILS := {
 	"stat_max_hp": "壮养体魄，提高气血上限",
 	"stat_hp_regeneration": "生机流转，战中自行回复气血",
 	"stat_lifesteal": "攻伐命中时，有机会汲血疗伤",
-	"stat_percent_damage": "增幅主战蛊与杀招的伤害",
-	"stat_melee_damage": "增幅贴身攻伐类蛊术的伤害",
-	"stat_ranged_damage": "增幅隔空攻伐类蛊术的伤害",
-	"stat_elemental_damage": "增幅冰、火、雷等术法的威能",
+	"stat_percent_damage": "增幅主战蛊与杀招的杀伐威能",
+	"stat_melee_damage": "淬炼筋骨气力，增幅贴身与兽力攻伐",
+	"stat_ranged_damage": "旧档遗留属性（新规则已改由各蛊底值决定）",
+	"stat_elemental_damage": "旧档遗留属性（新规则已改由道痕与各蛊决定）",
 	"stat_attack_speed": "缩短主战蛊两次催动的间隔",
-	"stat_crit_chance": "提高攻伐时打出会心重击的几率",
-	"stat_engineering": "增幅部分阵道手段的威能",
+	"stat_crit_chance": "提高命中要害与破绽的几率",
+	"stat_engineering": "旧档遗留属性（新规则已改由魂魄容量决定）",
 	"stat_range": "延长主战蛊可触及的距离",
-	"stat_armor": "护持周身，减轻受击伤害",
+	"stat_armor": "护持周身肉身体魄，减轻受击伤害",
 	"stat_dodge": "提高受击时避开伤害的几率",
 	"stat_speed": "加快蛊师走位与腾挪",
-	"stat_luck": "利于觅得珍稀货品与破境机缘",
-	"stat_harvesting": "扩大拾取范围，增加波末收成",
+	"stat_luck": "利于觅得珍稀货品、顽石与破境机缘，不直接加伤",
+	"stat_harvesting": "旧档遗留属性（新规则已拆分拾取与元石奖励）",
 }
 
 const PERCENT_STATS: Array[String] = [
@@ -60,23 +60,29 @@ const STAT_ORDER: Array[String] = [
 	"stat_dodge", "stat_speed", "stat_luck", "stat_harvesting"
 ]
 
+const CANON_STAT_ORDER: Array[String] = [
+	"stat_max_hp", "stat_hp_regeneration", "stat_lifesteal", "stat_armor",
+	"stat_melee_damage", "stat_dodge", "stat_speed", "stat_percent_damage",
+	"stat_attack_speed", "stat_range", "stat_crit_chance", "stat_luck"
+]
+
+const LEGACY_STAT_KEYS: Array[String] = [
+	"stat_ranged_damage", "stat_elemental_damage", "stat_engineering", "stat_harvesting"
+]
+
 const UPGRADE_POOL := [
 	{"stat": "stat_max_hp", "title": "强体锻骨", "values": [3, 6, 9, 12]},
 	{"stat": "stat_hp_regeneration", "title": "生机滋养", "values": [2, 3, 5, 8]},
 	{"stat": "stat_lifesteal", "title": "血道汲取", "values": [1, 2, 4, 6]},
 	{"stat": "stat_percent_damage", "title": "杀伐凌厉", "values": [5, 8, 12, 18]},
-	{"stat": "stat_melee_damage", "title": "近身摧折", "values": [2, 4, 6, 9]},
-	{"stat": "stat_ranged_damage", "title": "驭蛊击远", "values": [2, 4, 6, 9]},
-	{"stat": "stat_elemental_damage", "title": "灵韵暴涨", "values": [2, 4, 6, 9]},
+	{"stat": "stat_melee_damage", "title": "筋骨添力", "values": [2, 4, 6, 9]},
 	{"stat": "stat_attack_speed", "title": "催蛊迅捷", "values": [5, 10, 15, 22]},
 	{"stat": "stat_crit_chance", "title": "要害洞察", "values": [3, 5, 8, 12]},
-	{"stat": "stat_armor", "title": "铁皮护体", "values": [1, 2, 4, 6]},
+	{"stat": "stat_armor", "title": "体魄坚韧", "values": [1, 2, 4, 6]},
 	{"stat": "stat_dodge", "title": "幻影身法", "values": [3, 6, 9, 12]},
 	{"stat": "stat_speed", "title": "疾风御行", "values": [3, 5, 8, 11]},
 	{"stat": "stat_luck", "title": "气运加身", "values": [5, 10, 15, 22]},
-	{"stat": "stat_harvesting", "title": "收拢战利", "values": [5, 8, 12, 18]},
-	{"stat": "stat_range", "title": "催蛊及远", "values": [15, 25, 40, 60]},
-	{"stat": "stat_engineering", "title": "阵道精巧", "values": [2, 4, 6, 9]}
+	{"stat": "stat_range", "title": "催蛊及远", "values": [15, 25, 40, 60]}
 ]
 
 var defs
@@ -521,6 +527,22 @@ func diverse_path_count() -> int:
 
 func compute_stats(trait_temp_stats: Dictionary = {}, added_weapon_path := "") -> Dictionary:
 	return STATS.compute_stats(self, trait_temp_stats, added_weapon_path)
+
+
+static func luck_tier_label(luck_val: int) -> String:
+	if luck_val >= 20:
+		return "鸿运"
+	if luck_val <= -16:
+		return "煞运"
+	return "平运"
+
+
+func body_cultivation_entries() -> Array:
+	return STATS.body_cultivation_summary(cult)
+
+
+func four_pillar_summary(st: Dictionary) -> Array:
+	return STATS.four_pillar_summary(self, st)
 
 
 func effective_weapon_stats(slot: int, st: Dictionary) -> Dictionary:

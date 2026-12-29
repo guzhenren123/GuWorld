@@ -153,16 +153,20 @@ static func tick_items_and_allies(sim: Object, dt: float) -> void:
 
 static func train_boar_strength(sim) -> void:
 	var cult: Dictionary = sim.run.cult
-	var strength := int(cult.get("boar_strength", 0))
+	var bc: Dictionary = cult.get("body_cultivation", {}) if cult.get("body_cultivation") is Dictionary else {}
+	var strength := maxi(int(cult.get("boar_strength", 0)), int(bc.get("white_boar", 0)))
 	var hits := int(sim.weapon_runtime.get("boar_training", 0))
 	if strength >= 3 or hits >= 6:
 		return
 	sim.weapon_runtime["boar_training"] = hits + 1
 	if hits + 1 == 6:
-		cult["boar_strength"] = strength + 1
-		var label := "一猪之力已成" if strength == 2 else "白豕淬体 %d/3" % (strength + 1)
-		sim.run.add_log(label + " · 本局贴身攻伐 +1")
-		sim._spawn_float(sim.player_pos + Vector2(0, -54), label + " · 贴身 +1", Color("ffce8e"), true)
+		var next_val := strength + 1
+		cult["boar_strength"] = next_val
+		bc["white_boar"] = next_val
+		cult["body_cultivation"] = bc
+		var label := "一猪之力已成" if strength == 2 else "白豕淬体 %d/3" % next_val
+		sim.run.add_log(label + " · 本局肉身力量 +1")
+		sim._spawn_float(sim.player_pos + Vector2(0, -54), label + " · 力量 +1", Color("ffce8e"), true)
 
 
 static func boar_strike(sim, dir: Vector2, reach: float, damage: float, opts: Dictionary, empowered := false) -> void:
@@ -573,10 +577,13 @@ static func cast_killer_move(sim: Object, km: Dictionary, momentum_mult: float =
 	var dmg: float = float(km.get("damage", 32))
 	var scalings: Dictionary = km.get("scaling", {})
 	for sk in scalings.keys():
-		var short_k := str(sk).replace("stat_", "")
-		dmg += float(st.get(short_k, st.get(str(sk), 0))) * float(scalings[sk])
+		var sk_str := str(sk)
+		if sk_str in ["stat_elemental_damage", "stat_ranged_damage", "stat_engineering", "stat_harvesting", "stat_luck"]:
+			continue
+		var short_k := sk_str.replace("stat_", "")
+		dmg += float(st.get(short_k, st.get(sk_str, 0))) * float(scalings[sk])
 	dmg *= 1.0 + float(st.get("percent_damage", 0)) / 100.0
-	var d_mult := DAO.compute_multiplier_from_marks(run.marks, run.insight, kpath, run.cult, run.diverse_path_count())
+	var d_mult: Dictionary = run.dao_multiplier_for(kpath)
 	var damage_scale := float(d_mult["multiplier"]) * essence_power
 	dmg *= damage_scale
 	if stage >= 2:

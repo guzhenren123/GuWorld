@@ -95,6 +95,7 @@ func _run() -> void:
 	_test_p1_fang_yuan_rebalance()
 	_test_p2_feedback_and_badges()
 	_test_p3_boss_phase2()
+	_test_canon_phase2()
 	await _test_ui_and_screenshots()
 	print("BROTATO checks=", checks, " failures=", failures)
 	quit(int(failures > 0))
@@ -3754,3 +3755,81 @@ func _capture_map_props(bt) -> void:
 	bt.sim = old_sim
 	bt.detail = old_detail
 	ui.set_physics_process(true)
+
+
+func _test_canon_phase2() -> void:
+	var cat := ModCatalog.new()
+	check(cat.load_all(), "phase2 load catalog")
+	var banned := ["stat_ranged_damage", "stat_elemental_damage", "stat_engineering", "stat_harvesting"]
+	for sk in banned:
+		check(not (sk in RunState.CANON_STAT_ORDER), "phase2 CANON_STAT_ORDER excludes " + sk)
+	for entry in RunState.UPGRADE_POOL:
+		check(not (str(entry["stat"]) in banned), "phase2 UPGRADE_POOL excludes " + str(entry["stat"]))
+
+	var r := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 2026)
+	r.pending_levelups = 1
+	r.roll_levelup_choices()
+	check(r.levelup_choices.size() == 4, "phase2 levelup rolls 4 choices")
+	var pick_stat := str(r.levelup_choices[0]["stat"])
+	var before_val := int(r.stats_bonus.get(pick_stat, 0))
+	var add_val := int(r.levelup_choices[0]["value"])
+	check(r.pick_levelup_stat(0) and int(r.stats_bonus.get(pick_stat, 0)) == before_val + add_val, "phase2 pick_levelup_stat applies")
+
+	for iid in ["item_ri_fire_claw_gu", "item_ri_fuel_oil_gu", "item_ri_sword_sharpener"]:
+		var it_stats: Dictionary = (cat.items_by_id.get(iid, {}) as Dictionary).get("stats", {})
+		check(it_stats.is_empty(), "phase2 obsolete item stats cleared: " + iid)
+
+	var flame_run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_fire_snake", "qingmao", 2027)
+	var base_flame := flame_run.effective_weapon_stats(0, flame_run.compute_stats())
+	check(is_equal_approx(float(base_flame["passive_mult"]), 1.0), "phase2 base flame passive_mult == 1.0")
+	flame_run.add_item("item_ri_fire_claw_gu", 4)
+	flame_run.add_item("item_ri_fuel_oil_gu", 1)
+	var buff_flame := flame_run.effective_weapon_stats(0, flame_run.compute_stats())
+	check(is_equal_approx(float(buff_flame["passive_mult"]), 1.20), "phase2 flame passive_mult == 1.20 (4x fire_claw + fuel_oil)")
+
+	var sword_run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_sword_gu", "qingmao", 2028)
+	sword_run.add_item("item_ri_sword_sharpener", 1)
+	var buff_sword := sword_run.effective_weapon_stats(0, sword_run.compute_stats())
+	check(is_equal_approx(float(buff_sword["passive_mult"]), 1.08), "phase2 sword passive_mult == 1.08 (sharpener)")
+
+	var bai_stats: Dictionary = (cat.characters_by_id["character_ri_bai_ning_bing"] as Dictionary).get("stats", {})
+	check(not bai_stats.has("stat_elemental_damage"), "phase2 bai_ning_bing has no stat_elemental_damage")
+	var bai_ice := RunState.new(cat, "character_ri_bai_ning_bing", "weapon_ri_ice_blade", "qingmao", 2029)
+	check(is_equal_approx(float(bai_ice.effective_weapon_stats(0, bai_ice.compute_stats())["passive_mult"]), 1.08), "phase2 bai_ning_bing +8% ice bonus")
+	var bai_moon := RunState.new(cat, "character_ri_bai_ning_bing", "weapon_ri_moon_blade", "qingmao", 2030)
+	check(is_equal_approx(float(bai_moon.effective_weapon_stats(0, bai_moon.compute_stats())["passive_mult"]), 1.0), "phase2 bai_ning_bing no bonus on non-ice")
+
+	var koi_run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_luck_koi", "qingmao", 2031)
+	var koi_base_dmg := float(koi_run.effective_weapon_stats(0, koi_run.compute_stats())["damage"])
+	koi_run.stats_bonus["stat_luck"] = 100
+	var koi_high_luck_dmg := float(koi_run.effective_weapon_stats(0, koi_run.compute_stats())["damage"])
+	check(is_equal_approx(koi_base_dmg, koi_high_luck_dmg), "phase2 luck koi damage independent of stat_luck")
+
+	var body_run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_white_boar_gu", "qingmao", 2032)
+	var base_melee := int(body_run.compute_stats()["stat_melee_damage"])
+	var base_armor := int(body_run.compute_stats()["stat_armor"])
+	var base_hp := int(body_run.compute_stats()["stat_max_hp"])
+	body_run.cult["boar_strength"] = 2
+	body_run.cult["body_cultivation"] = {"white_boar": 2, "iron_bone": 1, "steel_tendon": 1, "blood_vitality": 1}
+	var trained := body_run.compute_stats()
+	check(int(trained["stat_melee_damage"]) == base_melee + 2, "phase2 white_boar not double-counted with boar_strength")
+	check(int(trained["stat_armor"]) == base_armor + 3, "phase2 iron_bone(2)+steel_tendon(1) == +3 armor")
+	check(int(trained["stat_max_hp"]) == base_hp + 5, "phase2 blood_vitality(1) == +5 max_hp")
+	body_run.add_weapon("item_ri_jade_skin_gu", 0)
+	check(body_run.cult.get("body_cultivation", {}).get("jade_skin", 0) == 0, "phase2 jade_skin does not add permanent body_cultivation")
+	var snap := body_run.snapshot()
+	var restored := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 1)
+	check(restored.restore(snap) and restored.cult["body_cultivation"] == body_run.cult["body_cultivation"], "phase2 body_cultivation persists through snapshot")
+	var DungeonSim := preload("res://rules/dungeon/dungeon_sim.gd")
+	check(DungeonSim._valid_run_payload(snap), "phase2 dungeon validator accepts body_cultivation")
+
+	var dmg_run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 2033)
+	dmg_run.marks["moon"] = 100
+	var no_talent := float(dmg_run.dao_multiplier_for("moon")["multiplier"])
+	dmg_run.dao_talents["moon"] = {"root": 1, "m1": 1}
+	var with_talent := float(dmg_run.dao_multiplier_for("moon")["multiplier"])
+	check(with_talent > no_talent, "phase2 dao_multiplier_for reflects same_mark_bonus_pct talent")
+	var pillars := dmg_run.four_pillar_summary(dmg_run.compute_stats())
+	check(pillars.size() == 4, "phase2 four_pillar_summary returns 4 pillars")
+	for p in pillars:
+		check(not str((p as Dictionary).get("title", "")).is_empty(), "phase2 pillar has title")

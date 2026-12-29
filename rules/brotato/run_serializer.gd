@@ -189,6 +189,12 @@ static func restore(run, raw: Variant, in_wave := false) -> bool:
 	if d.get("cult") is Dictionary:
 		if not run.cult.has("overcast_enabled"):
 			run.cult["overcast_enabled"] = false
+		if not run.cult.has("body_cultivation") or not (run.cult["body_cultivation"] is Dictionary):
+			var bc := {}
+			var old_boar := clampi(int(run.cult.get("boar_strength", 0)), 0, 3)
+			if not d.has("dao_mode") and old_boar > 0:
+				bc["white_boar"] = old_boar
+			run.cult["body_cultivation"] = bc
 		run.cult.erase("rank_overrides")
 		run.cult.erase("yali_suppressed_wave")
 		var former_ownership: Dictionary = run.cult.get("control_gu_owned", {})

@@ -176,9 +176,7 @@
     "range": 410.0,
     "radius": 150.0,
     "damage": 24,
-    "scaling": {
-      "stat_luck": 0.18
-    },
+    "scaling": {},
     "required_gu": [
       {
         "gu_id": "weapon_ri_luck_koi",

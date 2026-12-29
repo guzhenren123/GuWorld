@@ -32,9 +32,11 @@
     "id": "character_ri_bai_ning_bing",
     "name": "白凝冰",
     "stats": {
-      "stat_elemental_damage": 2.0,
       "stat_speed": 5.0,
       "stat_max_hp": 0.0
+    },
+    "path_damage_bonus": {
+      "ice": 0.08
     },
     "starting_weapons": [
       "weapon_ri_ice_blade",
@@ -42,7 +44,7 @@
       "weapon_ri_moon_blade"
     ],
     "icon": "res://art/mod/icons/c_character_ri_bai_ning_bing.png",
-    "description": "天生十绝体「北冥冰魄体」：以十成满盈（1000 真元）开窍，冰道道痕 +60、熟练度 +60。真元 ≥ 60% 时扩散极寒冰环，压力 ≥ 50 触发北冥冰潮。满压持续 4 秒将爆窍，可在商店镇压或为爆窍预备永固蛊加固。",
+    "description": "天生十绝体「北冥冰魄体」：以十成满盈（1000 真元）开窍，冰道道痕 +60、熟练度 +60，冰道攻伐威能 +8%。真元 ≥ 60% 时扩散极寒冰环，压力 ≥ 50 触发北冥冰潮。满压持续 4 秒将爆窍，可在商店镇压或为爆窍预备永固蛊加固。",
     "awakening_mode": "fixed_extreme",
     "physique": "beiming_bingpo",
     "physique_name": "北冥冰魄体（十绝体 · 冰道）",
@@ -51,7 +53,7 @@
       "refinement",
       "food"
     ],
-    "bio": "先天十成北冥冰魄满海，开局获冰道 60 心印与 60 熟练度，真元≥60%每4秒触发寒冰环；需留心空窍压力与潮涌。"
+    "bio": "先天十成北冥冰魄满海，开局获冰道 60 心印与 60 熟练度，冰道攻伐威能 +8%，真元≥60%每4秒触发寒冰环；需留心空窍压力与潮涌。"
   },
   {
     "id": "character_ri_hei_lou_lan",
