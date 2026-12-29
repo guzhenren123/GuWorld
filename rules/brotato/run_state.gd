@@ -9,6 +9,11 @@ const DAO_TALENT = preload("res://rules/brotato/dao_talent_tree.gd")
 const DIFFICULTY = preload("res://rules/brotato/difficulty.gd")
 const SHOP_SYS = preload("res://rules/brotato/shop_system.gd")
 const SERIALIZER = preload("res://rules/brotato/run_serializer.gd")
+const ECON = preload("res://rules/brotato/economy_rules.gd")
+const SLOTS = preload("res://rules/brotato/slot_manager.gd")
+const STATS = preload("res://rules/brotato/stat_aggregator.gd")
+const FEEDING = preload("res://rules/brotato/feeding_system.gd")
+const CUSTOM_KM = preload("res://rules/brotato/custom_km_builder.gd")
 const MOD_EXT = preload("res://rules/brotato/mod_catalog_ext.gd")
 const MOD_CATALOG = preload("res://rules/brotato/mod_catalog.gd")
 
@@ -17,6 +22,13 @@ const SLOT_ROLES: Array[String] = ["attack", "defense", "movement", "control"]
 const ROLE_NAMES := {"attack": "攻", "defense": "防", "movement": "移", "control": "辅"}
 const SHOP_SLOTS := 4
 const CICADA_LUCK_COST := 10
+const CICADA_HARDCORE_LUCK_COST := 15
+const DAO_MODE_CASUAL := "casual"
+const DAO_MODE_HARDCORE := "hardcore"
+
+
+static func normalize_dao_mode(mode: String) -> String:
+	return DAO_MODE_HARDCORE if mode == DAO_MODE_HARDCORE else DAO_MODE_CASUAL
 
 const STAT_NAMES := MOD_CATALOG.STAT_LABELS
 
@@ -24,19 +36,19 @@ const STAT_DETAILS := {
 	"stat_max_hp": "壮养体魄，提高气血上限",
 	"stat_hp_regeneration": "生机流转，战中自行回复气血",
 	"stat_lifesteal": "攻伐命中时，有机会汲血疗伤",
-	"stat_percent_damage": "增幅主战蛊与杀招的伤害",
-	"stat_melee_damage": "增幅贴身攻伐类蛊术的伤害",
-	"stat_ranged_damage": "增幅隔空攻伐类蛊术的伤害",
-	"stat_elemental_damage": "增幅冰、火、雷等术法的威能",
+	"stat_percent_damage": "增幅主战蛊与杀招的杀伐威能",
+	"stat_melee_damage": "淬炼筋骨气力，增幅贴身与兽力攻伐",
+	"stat_ranged_damage": "旧档遗留属性（新规则已改由各蛊底值决定）",
+	"stat_elemental_damage": "旧档遗留属性（新规则已改由道痕与各蛊决定）",
 	"stat_attack_speed": "缩短主战蛊两次催动的间隔",
-	"stat_crit_chance": "提高攻伐时打出会心重击的几率",
-	"stat_engineering": "增幅部分阵道手段的威能",
+	"stat_crit_chance": "剑/风/暗/影/刀道提升被动要害率；其余流派转为破绽增伤（上限 ×2.0）",
+	"stat_engineering": "旧档遗留属性（新规则已改由魂魄容量决定）",
 	"stat_range": "延长主战蛊可触及的距离",
-	"stat_armor": "护持周身，减轻受击伤害",
+	"stat_armor": "护持周身肉身体魄，减轻受击伤害",
 	"stat_dodge": "提高受击时避开伤害的几率",
 	"stat_speed": "加快蛊师走位与腾挪",
-	"stat_luck": "利于觅得珍稀货品与破境机缘",
-	"stat_harvesting": "扩大拾取范围，增加波末收成",
+	"stat_luck": "利于觅得珍稀货品、顽石与破境机缘，不直接加伤",
+	"stat_harvesting": "旧档遗留属性（新规则已拆分拾取与元石奖励）",
 }
 
 const PERCENT_STATS: Array[String] = [
@@ -50,23 +62,29 @@ const STAT_ORDER: Array[String] = [
 	"stat_dodge", "stat_speed", "stat_luck", "stat_harvesting"
 ]
 
+const CANON_STAT_ORDER: Array[String] = [
+	"stat_max_hp", "stat_hp_regeneration", "stat_lifesteal", "stat_armor",
+	"stat_melee_damage", "stat_dodge", "stat_speed", "stat_percent_damage",
+	"stat_attack_speed", "stat_range", "stat_crit_chance", "stat_luck"
+]
+
+const LEGACY_STAT_KEYS: Array[String] = [
+	"stat_ranged_damage", "stat_elemental_damage", "stat_engineering", "stat_harvesting"
+]
+
 const UPGRADE_POOL := [
 	{"stat": "stat_max_hp", "title": "强体锻骨", "values": [3, 6, 9, 12]},
 	{"stat": "stat_hp_regeneration", "title": "生机滋养", "values": [2, 3, 5, 8]},
 	{"stat": "stat_lifesteal", "title": "血道汲取", "values": [1, 2, 4, 6]},
 	{"stat": "stat_percent_damage", "title": "杀伐凌厉", "values": [5, 8, 12, 18]},
-	{"stat": "stat_melee_damage", "title": "近身摧折", "values": [2, 4, 6, 9]},
-	{"stat": "stat_ranged_damage", "title": "驭蛊击远", "values": [2, 4, 6, 9]},
-	{"stat": "stat_elemental_damage", "title": "灵韵暴涨", "values": [2, 4, 6, 9]},
+	{"stat": "stat_melee_damage", "title": "筋骨添力", "values": [2, 4, 6, 9]},
 	{"stat": "stat_attack_speed", "title": "催蛊迅捷", "values": [5, 10, 15, 22]},
 	{"stat": "stat_crit_chance", "title": "要害洞察", "values": [3, 5, 8, 12]},
-	{"stat": "stat_armor", "title": "铁皮护体", "values": [1, 2, 4, 6]},
+	{"stat": "stat_armor", "title": "体魄坚韧", "values": [1, 2, 4, 6]},
 	{"stat": "stat_dodge", "title": "幻影身法", "values": [3, 6, 9, 12]},
 	{"stat": "stat_speed", "title": "疾风御行", "values": [3, 5, 8, 11]},
 	{"stat": "stat_luck", "title": "气运加身", "values": [5, 10, 15, 22]},
-	{"stat": "stat_harvesting", "title": "收拢战利", "values": [5, 8, 12, 18]},
-	{"stat": "stat_range", "title": "催蛊及远", "values": [15, 25, 40, 60]},
-	{"stat": "stat_engineering", "title": "阵道精巧", "values": [2, 4, 6, 9]}
+	{"stat": "stat_range", "title": "催蛊及远", "values": [15, 25, 40, 60]}
 ]
 
 var defs
@@ -78,6 +96,8 @@ var arena_id := "qingmao"
 var char_def: Dictionary = {}
 var arena: Dictionary = {}
 var difficulty_id := DIFFICULTY.STANDARD
+var dao_mode := DAO_MODE_CASUAL
+var game_mode := "survival"
 
 var wave := 1
 var max_waves := 20
@@ -125,12 +145,15 @@ var insight_offers: Array[String] = []
 var ref_marks_wave := 0
 
 var killer_moves: Array = []
+var custom_killer_moves: Array = []
+var _custom_km_seq := 0
 var km_cooldowns: Dictionary = {}
 var auto_cast_km := true
 
 var shop_offers: Array = []
 var shop_locked: Array = []
 
+var meta_run_id := Crypto.new().generate_random_bytes(16).hex_encode()
 var cicada_uses := 0
 var cicada_last_wave := -1
 var awakening_pending := true
@@ -138,12 +161,17 @@ var pending_perk_pick := false
 
 var kills_total := 0
 var wave_kills := 0
+var meta_wild_gu_refined := 0
+var meta_orbit_refined := 0
+var meta_orbit_extreme := 0
+var meta_rough_opened := 0
+var meta_bosses_slain := 0
 var wave_summary: Dictionary = {}
 var log: Array[String] = []
 
 
 func _init(p_defs, p_char_id: String, p_weapon_id: String, p_arena_id: String, seed_val: int = 42,
-		p_difficulty_id: String = DIFFICULTY.STANDARD) -> void:
+		p_difficulty_id: String = DIFFICULTY.STANDARD, p_dao_mode: String = DAO_MODE_CASUAL) -> void:
 	defs = p_defs
 	ext = MOD_EXT.new()
 	ext.ensure_loaded()
@@ -153,6 +181,7 @@ func _init(p_defs, p_char_id: String, p_weapon_id: String, p_arena_id: String, s
 	char_def = defs.characters_by_id.get(char_id, defs.characters[0] if not defs.characters.is_empty() else {})
 	arena = defs.arenas_by_id.get(arena_id, defs.arenas[0] if not defs.arenas.is_empty() else {})
 	difficulty_id = DIFFICULTY.normalize(p_difficulty_id)
+	dao_mode = normalize_dao_mode(p_dao_mode)
 	gold = int(DIFFICULTY.profile(difficulty_id)["opening_gold"])
 
 	var all_p: Array = all_path_ids()
@@ -234,11 +263,32 @@ func aptitude_label() -> String:
 	return str(CULT_V2.GRADE_LABELS.get(str(cult.get("grade", "bing")), "丙等")) + "资质"
 
 
+func is_hardcore() -> bool:
+	return dao_mode == DAO_MODE_HARDCORE
+
+
+func allows_quick_combine() -> bool:
+	return not is_hardcore() and game_mode != "dungeon"
+
+
+func cicada_luck_cost() -> int:
+	return CICADA_HARDCORE_LUCK_COST if is_hardcore() else CICADA_LUCK_COST
+
+
 func weapon_tier_data(w_entry: Dictionary) -> Dictionary:
 	var wdef: Dictionary = defs.weapons_by_id.get(str(w_entry.get("id", "")), {})
 	var tiers: Array = wdef.get("tiers", [])
+	if tiers.is_empty():
+		return {}
+	if bool(w_entry.get("rank5", false)):
+		var t5: Dictionary = (tiers[tiers.size() - 1] as Dictionary).duplicate(true)
+		t5["damage"] = maxf(1.0, round(float(t5.get("damage", 8.0)) * 1.30))
+		t5["cooldown"] = maxf(8.0, round(float(t5.get("cooldown", 45.0)) * 0.92))
+		t5["range"] = round(float(t5.get("range", 240.0)) * 1.12)
+		t5["crit_chance"] = float(t5.get("crit_chance", 0.05)) + 0.06
+		return t5
 	var tidx: int = clampi(int(w_entry.get("tier", 0)), 0, maxi(0, tiers.size() - 1))
-	return tiers[tidx] if not tiers.is_empty() else {}
+	return tiers[tidx]
 
 
 func get_weapon_gu_rank(w_entry: Dictionary) -> int:
@@ -259,8 +309,43 @@ func is_weapon_overcast(slot: int) -> bool:
 func can_activate_weapon(slot: int) -> bool:
 	if slot < 0 or slot >= weapons.size():
 		return false
+	if FEEDING.is_dormant(cult, slot):
+		return false
 	var weapon: Dictionary = weapons[slot]
 	return get_weapon_gu_rank(weapon) <= int(cult.get("zhuanshu", 1)) or can_use_lotus_bridge(weapon) or is_weapon_overcast(slot)
+
+
+func is_weapon_hungry(slot: int) -> bool:
+	if slot < 0 or slot >= weapons.size():
+		return false
+	return FEEDING.is_hungry(cult, slot)
+
+
+func is_weapon_dormant(slot: int) -> bool:
+	if slot < 0 or slot >= weapons.size():
+		return false
+	return FEEDING.is_dormant(cult, slot)
+
+
+func weapon_diet_profile(slot: int) -> Dictionary:
+	if slot < 0 or slot >= weapons.size():
+		return {}
+	var w: Dictionary = weapons[slot]
+	return FEEDING.diet_profile(str(w["id"]), str(w.get("path", "")), get_weapon_gu_rank(w))
+
+
+func feed_weapon_slot(slot: int) -> Dictionary:
+	if slot < 0 or slot >= weapons.size():
+		return {"ok": false, "reason": "无效槽位"}
+	if not is_weapon_hungry(slot) and not is_weapon_dormant(slot):
+		return {"ok": false, "reason": "该蛊当前无需补喂"}
+	var cost := FEEDING.slot_cost(self, slot)
+	if gold < cost:
+		return {"ok": false, "reason": "补喂需要 %d 元石" % cost}
+	gold -= cost
+	FEEDING.clear_slot_hunger(cult, slot)
+	add_log("补喂唤醒：%s（-%d 元石）" % [str((defs.weapons_by_id.get(str(weapons[slot]["id"]), {}) as Dictionary).get("name", "")), cost])
+	return {"ok": true, "cost": cost}
 
 
 func can_use_lotus_bridge(weapon: Dictionary) -> bool:
@@ -270,118 +355,51 @@ func can_use_lotus_bridge(weapon: Dictionary) -> bool:
 
 
 func weapon_role(id: String) -> String:
-	var k := str((defs.weapons_by_id.get(id, {}) as Dictionary).get("kind", "ranged"))
-	if k in ["defense", "movement", "control"]:
-		return k
-	return "attack"
+	return SLOTS.weapon_role(self, id)
 
 
 func attack_slot_cap() -> int:
-	var tier_idx := SOUL.get_tier_index(float(soul.get("value", 10.0)))
-	if tier_idx >= 5:
-		return 4
-	if tier_idx >= 3:
-		return 3
-	if tier_idx >= 1:
-		return 2
-	return 1
+	return SLOTS.attack_slot_cap(self)
 
 
 func role_slot_cap(role: String) -> int:
-	return attack_slot_cap() if role == "attack" else 1
+	return SLOTS.role_slot_cap(self, role)
 
 
 func max_weapon_slots() -> int:
-	return attack_slot_cap() + 3
+	return SLOTS.max_weapon_slots(self)
 
 
 func next_attack_slot_soul_req() -> Dictionary:
-	var cap := attack_slot_cap()
-	if cap <= 1:
-		return {"slot": 2, "tier_name": "十人魂", "min": 100}
-	if cap == 2:
-		return {"slot": 3, "tier_name": "千人魂", "min": 700}
-	if cap == 3:
-		return {"slot": 4, "tier_name": "十万人魂", "min": 2500}
-	return {}
+	return SLOTS.next_attack_slot_soul_req(self)
 
 
 func find_role_slots(role: String) -> Array[int]:
-	var out: Array[int] = []
-	for i in range(weapons.size()):
-		if weapon_role(str(weapons[i]["id"])) == role:
-			out.append(i)
-	return out
+	return SLOTS.find_role_slots(self, role)
 
 
 func find_role_slot(role: String) -> int:
-	for i in range(weapons.size()):
-		if weapon_role(str(weapons[i]["id"])) == role:
-			return i
-	return -1
+	return SLOTS.find_role_slot(self, role)
 
 
 func weapon_sell_price(slot: int) -> int:
-	if slot < 0 or slot >= weapons.size():
-		return 0
-	var td := weapon_tier_data(weapons[slot])
-	return maxi(5, int(round(float(td.get("value", 15)) * 0.60)))
+	return SLOTS.weapon_sell_price(self, slot)
 
 
-func add_weapon(fam_id: String, tier: int = 0, quality: String = "normal") -> bool:
-	if weapons.size() >= max_weapon_slots() or not defs.weapons_by_id.has(fam_id):
-		return false
-	var role := weapon_role(fam_id)
-	if find_role_slots(role).size() >= role_slot_cap(role):
-		return false
-	var w := _new_weapon_entry(fam_id, tier, quality)
-	weapons.append(w)
-	_record_owned_rank(fam_id, int(w["tier"]) + 1)
-	CULT_V2.add_proficiency(cult, str(w["path"]), 8.0, true)
-	refresh_killer_moves()
-	return true
+func add_weapon(fam_id: String, tier: int = 0) -> bool:
+	return SLOTS.add_weapon(self, fam_id, tier)
 
 
-func _new_weapon_entry(fam_id: String, tier: int, quality := "normal") -> Dictionary:
-	var wdef: Dictionary = defs.weapons_by_id[fam_id]
-	return {
-		"id": fam_id,
-		"tier": clampi(tier, int(wdef.get("minimum_tier", 0)), 3),
-		"rank5": false,
-		"quality": quality,
-		"path": str(wdef.get("path", "moon")),
-		"kills": 0,
-		"dmg": 0
-	}
+func _new_weapon_entry(fam_id: String, tier: int) -> Dictionary:
+	return SLOTS.new_weapon_entry(self, fam_id, tier)
 
 
 func _record_owned_rank(fam_id: String, rank: int) -> void:
-	var m: Dictionary = cult.get("owned_gu_ranks", {})
-	var arr: Array = m.get(fam_id, [])
-	if not arr.has(rank):
-		arr.append(rank)
-		arr.sort()
-	m[fam_id] = arr
-	cult["owned_gu_ranks"] = m
+	SLOTS.record_owned_rank(self, fam_id, rank)
 
 
-func replace_weapon_in_slot(slot: int, new_fam_id: String, tier: int, quality: String = "normal") -> bool:
-	if slot < 0 or slot >= weapons.size() or not defs.weapons_by_id.has(new_fam_id):
-		return false
-	var old: Dictionary = weapons[slot]
-	var path: String = str((defs.weapons_by_id[new_fam_id] as Dictionary).get("path", "moon"))
-	weapons[slot] = {
-		"id": new_fam_id,
-		"tier": clampi(tier, 0, 3),
-		"rank5": false,
-		"quality": quality,
-		"path": path,
-		"kills": int(old.get("kills", 0)),
-		"dmg": int(old.get("dmg", 0))
-	}
-	_inherit_natal_on_upgrade(slot, str(old["id"]), new_fam_id)
-	refresh_killer_moves()
-	return true
+func replace_weapon_in_slot(slot: int, new_fam_id: String, tier: int) -> bool:
+	return SLOTS.replace_weapon_in_slot(self, slot, new_fam_id, tier)
 
 
 func add_item(item_id: String, count: int = 1) -> bool:
@@ -425,14 +443,11 @@ func remove_item(item_id: String, count: int = 1) -> bool:
 
 
 func is_utility_gu(id: String) -> bool:
-	return bool((defs.weapons_by_id.get(id, {}) as Dictionary).get("utility", false))
+	return SLOTS.is_utility_gu(self, id)
 
 
 func equip_reserve_gu(id: String) -> bool:
-	if not is_utility_gu(id) or int(items.get(id, 0)) <= 0 or not add_weapon(id):
-		return false
-	remove_item(id)
-	return true
+	return SLOTS.equip_reserve_gu(self, id)
 
 
 func fusion_material_count(id: String) -> int:
@@ -458,6 +473,20 @@ func _consume_fusion_material(id: String, count: int) -> void:
 			count -= 1
 
 
+func path_mastery_level(path: String) -> int:
+	var prof_map: Dictionary = cult.get("proficiency", {})
+	return maxi(int(insight.get(path, 0)), CULT_V2.proficiency_to_milestone(float(prof_map.get(path, 0.0))))
+
+
+func sync_insight_from_proficiency() -> void:
+	var prof_map: Dictionary = cult.get("proficiency", {})
+	for p in all_path_ids():
+		var ps := str(p)
+		var derived := CULT_V2.proficiency_to_milestone(float(prof_map.get(ps, 0.0)))
+		if derived > int(insight.get(ps, 0)):
+			insight[ps] = derived
+
+
 func add_insight(path: String, amount: int, source: String = "") -> int:
 	if path == "" or amount <= 0:
 		return 0
@@ -468,7 +497,8 @@ func add_insight(path: String, amount: int, source: String = "") -> int:
 		marks[path] = mini(DAO.MAX_MARKS, int(marks.get(path, 0)) + gained)
 		CULT_V2.add_proficiency(cult, path, float(gained) * 0.8, false)
 		if source != "":
-			add_log("%s心印 +%d（当前 %d）" % [path_name(path), gained, int(insight[path])])
+			var info := CULT_V2.get_proficiency_info(cult, path)
+			add_log("%s流派造诣 +%d（%s）" % [path_name(path), gained, str(info.get("name", "普通"))])
 	return gained
 
 
@@ -540,212 +570,137 @@ func diverse_path_count() -> int:
 
 
 func compute_stats(trait_temp_stats: Dictionary = {}, added_weapon_path := "") -> Dictionary:
-	var out := {}
-	for s in STAT_ORDER:
-		out[s] = 0
-	out["stat_max_hp"] = 15
+	return STATS.compute_stats(self, trait_temp_stats, added_weapon_path)
 
-	var cstats: Dictionary = char_def.get("stats", {})
-	for k in cstats.keys():
-		out[str(k)] = int(out.get(str(k), 0)) + int(round(float(cstats[k])))
 
-	for iid in items.keys():
-		if is_utility_gu(str(iid)):
-			continue
-		var cnt: int = int(items[iid])
-		var istats: Dictionary = (defs.items_by_id.get(iid, {}) as Dictionary).get("stats", {})
-		for k in istats.keys():
-			out[str(k)] = int(out.get(str(k), 0)) + int(round(float(istats[k]))) * cnt
+static func luck_tier(luck_val: int) -> String:
+	if luck_val >= 20:
+		return "blessed"
+	if luck_val <= -16:
+		return "cursed"
+	return "neutral"
 
-	for k in stats_bonus.keys():
-		out[str(k)] = int(out.get(str(k), 0)) + int(stats_bonus[k])
 
-	if not dao_talents.is_empty():
-		var t_stats := DAO_TALENT.aggregate_stats(dao_talents, defs.paths)
-		for tk in t_stats.keys():
-			out[str(tk)] = int(out.get(str(tk), 0)) + int(t_stats[tk])
+static func luck_tier_label(luck_val: int) -> String:
+	match luck_tier(luck_val):
+		"blessed": return "鸿运"
+		"cursed": return "煞运"
+		_: return "平运"
 
-	var path_counts := {}
-	for w in weapons:
-		var wp: String = str(w.get("path", ""))
-		path_counts[wp] = int(path_counts.get(wp, 0)) + 1
-	if not added_weapon_path.is_empty():
-		path_counts[added_weapon_path] = int(path_counts.get(added_weapon_path, 0)) + 1
-	var syn: Dictionary = defs.paths.get("synergy", {})
-	for p in path_counts.keys():
-		var c: int = int(path_counts[p])
-		if c >= 2 and syn.has(p):
-			var mult: int = c / 2
-			var sb: Dictionary = syn[p]
-			for sk in sb.keys():
-				if sk != "color":
-					out[str(sk)] = int(out.get(str(sk), 0)) + int(sb[sk]) * mult
 
-	if EXTREME.is_active_extreme(cult):
-		var prof := EXTREME.get_profile(EXTREME.get_physique_key(cult))
-		var sb: Dictionary = prof.get("stat_bonuses", {})
-		for sk in sb.keys():
-			out[str(sk)] = int(out.get(str(sk), 0)) + int(sb[sk])
-		var pmod := EXTREME.get_pressure_modifiers(cult)
-		out["stat_percent_damage"] = int(out["stat_percent_damage"]) + int(pmod.get("damage_bonus", 0))
-		var hp_pen: float = float(pmod.get("hp_penalty_ratio", 0.0))
-		if hp_pen > 0.0:
-			out["stat_max_hp"] = maxi(1, int(round(float(out["stat_max_hp"]) * (1.0 - hp_pen))))
+static func luck_rare_weight_mult(luck_val: int) -> float:
+	match luck_tier(luck_val):
+		"blessed": return 1.15
+		"cursed": return 0.90
+		_: return 1.0
 
-	var s_tier := SOUL.get_tier(float(soul.get("value", 10.0)))
-	out["stat_max_hp"] = int(out["stat_max_hp"]) + int(s_tier.get("max_hp", 0))
-	out["stat_percent_damage"] = int(out["stat_percent_damage"]) + int(s_tier.get("pct", 0))
-	if SOUL.is_injured(soul):
-		out["stat_percent_damage"] = int(out["stat_percent_damage"]) - 15
 
-	for tk in trait_temp_stats.keys():
-		out[str(tk)] = int(out.get(str(tk), 0)) + int(trait_temp_stats[tk])
+static func luck_empty_stone_mult(luck_val: int) -> float:
+	match luck_tier(luck_val):
+		"blessed": return 0.90
+		"cursed": return 1.10
+		_: return 1.0
 
-	out["stat_luck"] = int(out["stat_luck"]) - cicada_uses * CICADA_LUCK_COST
-	var max_hp := maxi(5, int(out["stat_max_hp"]))
-	var move_spd := clampf(215.0 * (1.0 + float(out["stat_speed"]) / 100.0), 110.0, 440.0)
-	out["max_hp"] = max_hp
-	out["move_speed"] = move_spd
-	out["hp_regeneration"] = int(out["stat_hp_regeneration"])
-	out["lifesteal"] = int(out["stat_lifesteal"])
-	out["percent_damage"] = int(out["stat_percent_damage"])
-	out["melee_damage"] = int(out["stat_melee_damage"])
-	out["ranged_damage"] = int(out["stat_ranged_damage"])
-	out["elemental_damage"] = int(out["stat_elemental_damage"])
-	out["attack_speed"] = clampi(int(out["stat_attack_speed"]), -60, 260)
-	out["crit_chance"] = clampi(int(out["stat_crit_chance"]), 0, 95)
-	out["engineering"] = int(out["stat_engineering"])
-	out["range"] = clampi(int(out["stat_range"]), -120, 450)
-	out["armor"] = int(out["stat_armor"])
-	out["dodge"] = clampi(int(out["stat_dodge"]), 0, 65)
-	out["speed"] = int(out["stat_speed"])
-	out["luck"] = int(out["stat_luck"])
-	out["harvesting"] = int(out["stat_harvesting"])
-	return out
+
+func cicada_luck_penalty_per_use() -> int:
+	return 15 if is_hardcore() else 10
+
+
+func partial_exclude_scope_key() -> int:
+	return int(cult.get("dungeon_room_index", wave)) if game_mode == "dungeon" else wave
+
+
+func can_free_partial_exclude(partial_id: String = "") -> bool:
+	if char_id != "character_ri_fang_yuan_proto":
+		return false
+	if int(cult.get("free_partial_exclude_wave", -1)) == partial_exclude_scope_key():
+		return false
+	if partial_id == "":
+		return true
+	var partials: Dictionary = refinement.get("partial_recipes", {})
+	if not partials.has(partial_id):
+		return false
+	var p: Dictionary = partials[partial_id]
+	if bool(p.get("solved", false)):
+		return false
+	var answer := str(p.get("answer_id", ""))
+	var excluded: Array = p.get("excluded", [])
+	for c in p.get("candidates", []):
+		var cs := str(c)
+		if cs != answer and not excluded.has(cs):
+			return true
+	return false
+
+
+func exclude_partial_recipe_free(partial_id: String) -> Dictionary:
+	if not can_free_partial_exclude(partial_id):
+		return {"ok": false, "reason": "本轮免费排错已用或无错项可排"}
+	var partials: Dictionary = refinement.get("partial_recipes", {})
+	var p: Dictionary = partials[partial_id]
+	var answer := str(p.get("answer_id", ""))
+	var excluded: Array = p.get("excluded", [])
+	var picked := ""
+	for c in p.get("candidates", []):
+		var cs := str(c)
+		if cs != answer and not excluded.has(cs):
+			picked = cs
+			break
+	if picked == "":
+		return {"ok": false, "reason": "无错项可排"}
+	excluded.append(picked)
+	p["excluded"] = excluded
+	cult["free_partial_exclude_wave"] = partial_exclude_scope_key()
+	add_log("宿世记忆 · 免费排除残方错项")
+	return {"ok": true, "excluded_id": picked, "excluded": excluded.duplicate()}
+
+
+func can_yin_yang_turn() -> bool:
+	# Driven strictly by physique/story state, never by skin/appearance.
+	return EXTREME.is_active_extreme(cult) \
+		and EXTREME.get_physique_key(cult) == "beiming_bingpo" \
+		and not bool(cult.get("yin_yang_turned", false))
+
+
+func perform_yin_yang_turn() -> Dictionary:
+	if not can_yin_yang_turn():
+		return {"ok": false, "reason": "当前不满足阴阳转身条件"}
+	cult["grade"] = "jia"
+	cult["zuida_zhenyuan"] = 900.0
+	cult["zhenyuan"] = minf(float(cult.get("zhenyuan", 0.0)), 900.0)
+	cult["purified_essence"] = CULT_V2.get_purified_essence(cult)
+	cult["yali"] = 0.0
+	cult["extreme_sealed_waves"] = 0
+	cult["yin_yang_turned"] = true
+	add_log("阴阳转身：北冥冰魄暂转甲等（容量900，压力与十绝特权暂停）")
+	return {"ok": true, "zuida_zhenyuan": 900.0, "grade": "jia"}
+
+
+func body_cultivation_entries() -> Array:
+	return STATS.body_cultivation_summary(cult)
+
+
+func four_pillar_summary(st: Dictionary) -> Array:
+	return STATS.four_pillar_summary(self, st)
 
 
 func effective_weapon_stats(slot: int, st: Dictionary) -> Dictionary:
-	var w: Dictionary = weapons[slot]
-	var gu_rank := get_weapon_gu_rank(w)
-	var td := weapon_tier_data(w)
-	var base_dmg: float = float(td.get("damage", 8))
-	var scalings: Array = td.get("scaling", [])
-	for pair in scalings:
-		if pair is Array and pair.size() >= 2:
-			var skey: String = str(pair[0])
-			var coef: float = float(pair[1])
-			base_dmg += float(st.get(skey, 0)) * coef
-
-	var dmg_pct: float = 1.0 + float(st.get("percent_damage", 0)) / 100.0
-	var dmg: float = maxf(1.0, base_dmg * maxf(0.25, dmg_pct))
-	var rng_px: float = float(td.get("range", 240)) + float(st.get("range", 0)) * 0.55
-	var crit_ch: float = float(td.get("crit_chance", 0.05)) + float(st.get("crit_chance", 0)) / 100.0
-
-	if gu_rank == 5:
-		dmg *= 1.30
-		crit_ch += 0.06
-		rng_px *= 1.12
-
-	var qbonus := REFINE.quality_bonus_stats(str(w.get("quality", "normal")))
-	dmg *= float(qbonus["dmg_mult"])
-	var cd_frames := _weapon_cooldown_frames(gu_rank, td, qbonus)
-	crit_ch += float(qbonus["crit_add"])
-	rng_px *= float(qbonus["range_mult"])
-
-	var wdef: Dictionary = defs.weapons_by_id.get(str(w.get("id", "")), {})
-	var path: String = str(w.get("path", wdef.get("path", "moon")))
-	if wdef.get("kind", "") == "melee":
-		rng_px += 9.0
-	var pmods := DAO_TALENT.aggregate_path_mods(dao_talents, path, defs.paths)
-	var dao_mult := dao_multiplier_for(path)
-	dmg *= float(dao_mult["multiplier"])
-	dmg *= (1.0 + float(pmods.get("path_dmg_pct", 0.0)))
-	crit_ch += float(pmods.get("path_crit_add", 0.0))
-	rng_px += float(pmods.get("path_range_add", 0.0))
-
-	var prof_info := CULT_V2.get_proficiency_info(cult, path)
-	crit_ch += float(prof_info.get("crit", 0.0))
-
-	var p_rank: int = clampi(int(cult.get("zhuanshu", 1)), 1, 5)
-	if p_rank > gu_rank:
-		var per_rank := 0.09 if (cult.get("perks", []) as Array).has("yazhi") else 0.05
-		dmg *= (1.0 + float(p_rank - gu_rank) * per_rank)
-
-	dmg *= CULT_V2.combat_essence_power(cult)
-	if CULT_V2.combat_essence_ratio(cult) >= CULT_V2.ESSENCE_RICH_RATIO and (cult.get("perks", []) as Array).has("houji"):
-		dmg *= 1.12
-
-	if str(cult.get("essence_policy", "balanced")) == "primary_gu" and slot == int(cult.get("primary_weapon_slot", 0)):
-		dmg *= 1.12
-
-	var tkey := "slot_%d" % slot
-	if int((refinement.get("injured_weapons", {}) as Dictionary).get(tkey, 0)) > 0:
-		dmg *= 0.85
-
-	var is_attack := not bool(wdef.get("utility", false))
-	if is_attack:
-		var role_dmg_mults: Array = [2.10, 2.35, 2.65, 3.00]
-		dmg *= float(role_dmg_mults[clampi(gu_rank - 1, 0, 3)])
-		var atk_share_mults: Array = [1.00, 0.72, 0.58, 0.48]
-		var atk_cnt := clampi(find_role_slots("attack").size(), 1, 4)
-		dmg *= float(atk_share_mults[atk_cnt - 1])
-	var eff_cd := _effective_weapon_cooldown(cd_frames, st, pmods, 24.0 if not is_attack else 3.2)
-	if is_attack:
-		eff_cd = maxf(0.11, eff_cd * 0.68)
-	return {
-		"damage": maxf(1.0, dmg),
-		"cooldown": eff_cd,
-		"cooldown_frames": cd_frames,
-		"range": clampf(rng_px, 68.0, 760.0),
-		"crit_chance": clampf(crit_ch, 0.0, 0.95),
-		"crit_damage": float(td.get("crit_damage", 1.5)) + float(pmods.get("path_crit_dmg", 0.0)),
-		"piercing": int(td.get("piercing", 0)) + (1 if int(insight.get("space", 0)) >= 25 else 0) + int(pmods.get("path_pierce_add", 0)),
-		"bounce": int(td.get("bounce", 0)),
-		"nb_projectiles": int(td.get("nb_projectiles", 1)) + int(pmods.get("path_proj_add", 0)),
-		"spread": float(td.get("spread", 0.15)),
-		"projectile_speed": float(td.get("projectile_speed", 1100.0)),
-		"knockback": float(td.get("knockback", 3.0)),
-		"lifesteal": float(td.get("lifesteal", 0.0)),
-		"essence_save_pct": float(pmods.get("essence_save_pct", 0.0))
-	}
+	return STATS.effective_weapon_stats(self, slot, st)
 
 
-func _weapon_cooldown_frames(rank: int, tier: Dictionary, quality: Dictionary) -> float:
-	var rank_factor := 0.92 if rank == 5 else 1.0
-	return float(tier.get("cooldown", 45)) * rank_factor * float(quality["cd_mult"])
+func _weapon_cooldown_frames(rank: int, tier: Dictionary) -> float:
+	return STATS.weapon_cooldown_frames(rank, tier)
 
 
 func _effective_weapon_cooldown(frames: float, stats: Dictionary, path_mods: Dictionary, limit := 3.2) -> float:
-	var speed := 1.0 + float(stats.get("attack_speed", 0)) / 100.0 + float(path_mods.get("path_aspd_pct", 0.0))
-	if float(cult.get("stone_haste_timer", 0.0)) > 0.0:
-		speed += 0.25
-	if float(cult.get("depleted_timer", 0.0)) > 0.0:
-		speed *= 0.45
-	return clampf((frames / 60.0) / maxf(0.35, speed), 0.14, limit)
+	return STATS.effective_weapon_cooldown(cult, frames, stats, path_mods, limit)
 
 
 func weapon_essence_cost(slot: int, stats: Dictionary) -> float:
-	return _weapon_essence_cost(weapons[slot], float(stats["cooldown_frames"]),
-		float(stats["essence_save_pct"]), cult)
+	return STATS.weapon_essence_cost(self, slot, stats)
 
 
-func _weapon_essence_cost(weapon: Dictionary, frames: float, path_discount: float, cultivation: Dictionary) -> float:
-	var definition: Dictionary = defs.weapons_by_id.get(str(weapon.get("id", "")), {})
-	var cost_weight := float(definition.get("essence_weight", 1.0))
-	if bool(definition.get("utility", false)):
-		frames = 1.0
-		cost_weight = float(definition["cost"]) / 30.0
-	else:
-		cost_weight *= 0.78
-	if can_use_lotus_bridge(weapon):
-		cost_weight *= 1.5
-	elif bool(cultivation.get("overcast_enabled", false)) and get_weapon_gu_rank(weapon) == int(cultivation.get("zhuanshu", 1)) + 1:
-		cost_weight *= 2.2
-	if int(cultivation.get("gu_feed_due", 0)) > 0:
-		cost_weight *= 1.25
-	var base := CULT_V2.compute_weapon_essence_cost(cultivation, get_weapon_gu_rank(weapon),
-		frames, str(weapon.get("path", definition.get("path", "moon"))), cost_weight)
-	return base * (1.0 - clampf(path_discount, 0.0, 0.50))
+func _weapon_essence_cost(weapon: Dictionary, frames: float, path_discount: float, cultivation: Dictionary, slot: int = -1) -> float:
+	return STATS.calc_weapon_essence_cost(self, weapon, frames, path_discount, cultivation, slot)
 
 
 func _matches_requirements(req_list: Array, w_counts: Dictionary, max_w_rank: Dictionary = {}) -> bool:
@@ -793,11 +748,28 @@ func refresh_killer_moves(announce := true) -> void:
 			km_cooldowns[kid] = 0.0
 		if not old_ids.has(kid):
 			newly_unlocked.append(str(km["name"]))
+	for ckm in custom_killer_moves:
+		# A draft can become usable after a purchase, or lose a prerequisite.
+		# Update the same Dictionary so any UI selection keeps its local ID.
+		var rebuilt := CUSTOM_KM.validate_and_preview(self, ckm)
+		if not rebuilt.ok:
+			ckm.active = false
+			ckm.missing = [str(rebuilt.reason)]
+		else:
+			ckm.merge(rebuilt.km, true)
+			killer_moves.append(ckm)
+			var ckid := str(ckm["id"])
+			if not km_cooldowns.has(ckid):
+				km_cooldowns[ckid] = 0.0
+			if not old_ids.has(ckid):
+				newly_unlocked.append(str(ckm["name"]))
 	if announce and not newly_unlocked.is_empty():
 		add_log("领悟杀招：%s！" % "、".join(newly_unlocked))
 
 
 func can_activate_killer_move(km: Dictionary) -> bool:
+	if bool(km.get("is_custom", false)):
+		return bool(km.get("active", false)) and bool(CUSTOM_KM.validate_and_preview(self, km, {}, true, true).ok)
 	var usable := {}
 	var max_w_rank := {}
 	for slot in range(weapons.size()):
@@ -807,6 +779,88 @@ func can_activate_killer_move(km: Dictionary) -> bool:
 			max_w_rank[id] = maxi(int(max_w_rank.get(id, 0)), int(weapons[slot].get("tier", 0)) + 1)
 	return _matches_requirements(km.get("required_gu", []), usable, max_w_rank) \
 		or _matches_alt_requirements(km.get("alternate_required_gu", []), usable, max_w_rank)
+
+
+func preview_custom_km(draft: Dictionary) -> Dictionary:
+	return CUSTOM_KM.validate_and_preview(self, draft)
+
+
+func _new_custom_id() -> String:
+	while true:
+		_custom_km_seq += 1
+		var id := "custom_km_%d" % _custom_km_seq
+		if not km_cooldowns.has(id) and not custom_killer_moves.any(func(k): return k.id == id):
+			return id
+	return ""
+
+
+func save_custom_km(draft: Dictionary) -> Dictionary:
+	var prev := CUSTOM_KM.validate_and_preview(self, draft)
+	if not bool(prev["ok"]):
+		return prev
+	var km: Dictionary = prev["km"]
+	var kid := str(km.get("id", ""))
+	if kid.is_empty() or not custom_killer_moves.any(func(k): return k.id == kid):
+		kid = _new_custom_id()
+		km["id"] = kid
+		km.mastery_casts = 0
+	var replaced := false
+	for i in range(custom_killer_moves.size()):
+		if str(custom_killer_moves[i].get("id", "")) == kid:
+			km["mastery_casts"] = int(custom_killer_moves[i].get("mastery_casts", 0))
+			custom_killer_moves[i] = km
+			replaced = true
+			break
+	if not replaced:
+		custom_killer_moves.append(km)
+	if not km_cooldowns.has(kid):
+		km_cooldowns[kid] = 0.0
+	refresh_killer_moves(false)
+	add_log("%s自创杀招：%s" % ["更新" if replaced else "定型", str(km["name"])])
+	return {"ok": true, "km": km}
+
+
+func rename_custom_km(km_id: String, new_name: String) -> Dictionary:
+	var clean := new_name.strip_edges()
+	if clean.is_empty():
+		return {"ok": false, "reason": "招名不可为空"}
+	for ckm in custom_killer_moves:
+		if str(ckm.get("id", "")) == km_id:
+			ckm["name"] = clean
+			refresh_killer_moves(false)
+			return {"ok": true, "id": km_id, "name": clean}
+	return {"ok": false, "reason": "未找到该自创杀招"}
+
+
+func delete_custom_km(km_id: String) -> bool:
+	for i in range(custom_killer_moves.size()):
+		if str(custom_killer_moves[i].get("id", "")) == km_id:
+			custom_killer_moves.remove_at(i)
+			km_cooldowns.erase(km_id)
+			refresh_killer_moves(false)
+			return true
+	return false
+
+
+func import_custom_km_blueprint(bp: Dictionary) -> Dictionary:
+	var res := CUSTOM_KM.from_blueprint(self, bp)
+	if not bool(res["ok"]):
+		return res
+	var km: Dictionary = res["km"]
+	# A stored blueprint ID belongs to the library, never to a live cooldown.
+	km.id = _new_custom_id()
+	custom_killer_moves.append(km)
+	refresh_killer_moves(false)
+	return res
+
+
+func record_custom_km_cast(km_id: String, is_practice: bool) -> void:
+	if is_practice:
+		return
+	for ckm in custom_killer_moves:
+		if str(ckm.get("id", "")) == km_id:
+			ckm["mastery_casts"] = int(ckm.get("mastery_casts", 0)) + 1
+			break
 
 
 func _matches_alt_requirements(alt_groups: Array, w_counts: Dictionary, max_w_rank: Dictionary = {}) -> bool:
@@ -827,149 +881,188 @@ func offer_build_badge(off: Dictionary) -> Dictionary:
 
 
 func is_weapon_natal(slot: int) -> bool:
-	if slot < 0 or slot >= weapons.size():
-		return false
-	var nat: Dictionary = refinement.get("natal_gu", {})
-	return str(nat.get("type", "")) == "weapon" and int(nat.get("slot", -1)) == slot
+	return SLOTS.is_weapon_natal(self, slot)
 
 
 func natal_gu_profile() -> Dictionary:
-	var nat: Dictionary = refinement.get("natal_gu", {})
-	if str(nat.get("id", "")) == "cicada":
-		return {
-			"name": "春秋蝉",
-			"detail": "六转宙道 · 余 %d 次回溯 · 每次气运 -%d" % [maxi(0, 2 - cicada_uses), CICADA_LUCK_COST],
-		}
-	var slot := int(nat.get("slot", -1))
-	if is_weapon_natal(slot):
-		var weapon: Dictionary = weapons[slot]
-		var name := str((defs.weapons_by_id.get(str(weapon["id"]), {}) as Dictionary).get("name", "主战蛊"))
-		var rank := get_weapon_gu_rank(weapon)
-		return {
-			"name": name.split("（")[0],
-			"detail": "%d 转 · 本命已定" % rank,
-		}
-	return {"name": "尚未定蛊", "detail": "可在商铺立定一只本命蛊"}
+	return SLOTS.natal_gu_profile(self)
 
 
 func natal_binding_block_reason(slot: int) -> String:
-	if slot < 0 or slot >= weapons.size():
-		return "无效武器槽位"
-	var nat: Dictionary = refinement.get("natal_gu", {})
-	if bool(nat.get("locked", false)) or str(nat.get("id", "")) == "cicada":
-		return "春秋蝉已锁定"
-	if str(nat.get("id", "")) != "":
-		return "本命蛊已绑定"
-	return ""
+	return SLOTS.natal_binding_block_reason(self, slot)
 
 
 func bind_natal_weapon(slot: int) -> Dictionary:
-	var reason := natal_binding_block_reason(slot)
-	if not reason.is_empty():
-		return {"ok": false, "reason": reason}
-	refinement["natal_gu"] = {"type": "weapon", "id": str(weapons[slot]["id"]), "slot": slot, "locked": false}
-	add_log("绑定本命蛊：%s" % str((defs.weapons_by_id.get(str(weapons[slot]["id"]), {}) as Dictionary).get("name", "")))
-	return {"ok": true}
+	return SLOTS.bind_natal_weapon(self, slot)
 
 
-func _inherit_natal_on_upgrade(slot: int, _old_id: String, new_id: String) -> void:
-	var nat: Dictionary = refinement.get("natal_gu", {})
-	if str(nat.get("type", "")) == "weapon" and int(nat.get("slot", -1)) == slot:
-		nat["id"] = new_id
+func _inherit_natal_on_upgrade(slot: int, old_id: String, new_id: String) -> void:
+	SLOTS.inherit_natal_on_upgrade(self, slot, old_id, new_id)
 
 
 func nurture_weapon(slot: int) -> Dictionary:
-	if slot < 0 or slot >= weapons.size():
-		return {"ok": false, "reason": "无效槽位"}
-	if not REFINE.has_materials(refinement, {"mortal": 1}):
-		return {"ok": false, "reason": "需要 1 凡材"}
-	var tkey := "slot_%d" % slot
-	var inj: Dictionary = refinement.get("injured_weapons", {})
-	if int(inj.get(tkey, 0)) > 0:
-		REFINE.spend_materials(refinement, {"mortal": 1})
-		inj.erase(tkey)
-		add_log("温养愈合：%s 轻伤痊愈" % str((defs.weapons_by_id[weapons[slot]["id"]] as Dictionary).get("name", "")))
-		return {"ok": true, "mode": "heal"}
-	var nur: Dictionary = refinement.get("nurtured_weapons", {})
-	if bool(nur.get(tkey, false)):
-		return {"ok": false, "reason": "已完成护持"}
-	REFINE.spend_materials(refinement, {"mortal": 1})
-	nur[tkey] = true
-	return {"ok": true, "mode": "nurture"}
+	return SLOTS.nurture_weapon(self, slot)
 
 
 func dismantle_weapon(slot: int) -> Dictionary:
-	if weapons.size() <= 1 or slot < 0 or slot >= weapons.size():
-		return {"ok": false, "reason": "至少保留 1 只武器蛊"}
-	if is_weapon_natal(slot):
-		return {"ok": false, "reason": "本命蛊受保护不可拆解"}
-	var w: Dictionary = weapons[slot]
-	var r := get_weapon_gu_rank(w)
-	var p: String = str(w.get("path", ""))
-	var yields := REFINE.get_dismantle_yield(r, int(insight.get("refinement", 0)))
-	REFINE.add_materials(refinement, yields)
-	if p != "":
-		REFINE.add_dao_material(refinement, p, 1)
-	weapons.remove_at(slot)
-	_shift_slot_maps_after_remove(slot)
-	refresh_killer_moves()
-	add_log("拆解 %s：获精材与%s道痕精材 +1" % [str((defs.weapons_by_id[w["id"]] as Dictionary).get("name", "")), path_name(p)])
-	return {"ok": true, "materials": yields, "dao_path": p}
+	return SLOTS.dismantle_weapon(self, slot)
 
 
 func _shift_slot_maps_after_remove(removed_slot: int) -> void:
-	var primary := int(cult.get("primary_weapon_slot", 0))
-	if primary >= removed_slot:
-		cult["primary_weapon_slot"] = primary - 1 if primary > removed_slot else 0
-	for embryo in refinement.get("embryos", []):
-		var bound := int(embryo.get("weapon_slot", -1))
-		if bound >= removed_slot:
-			embryo["weapon_slot"] = bound - 1 if bound > removed_slot else -1
-	var nat: Dictionary = refinement.get("natal_gu", {})
-	if str(nat.get("type", "")) == "weapon":
-		var ns: int = int(nat.get("slot", -1))
-		if ns > removed_slot:
-			nat["slot"] = ns - 1
-		elif ns == removed_slot:
-			nat.clear()
-	for map_key in ["injured_weapons", "nurtured_weapons"]:
-		var states: Dictionary = refinement.get(map_key, {})
-		for slot in range(removed_slot, weapons.size()):
-			var slot_key := "slot_%d" % slot
-			var next_key := "slot_%d" % (slot + 1)
-			if states.has(next_key):
-				states[slot_key] = states[next_key]
-			else:
-				states.erase(slot_key)
-		states.erase("slot_%d" % weapons.size())
+	SLOTS.shift_slot_maps_after_remove(self, removed_slot)
+
+
+# Plan the exact equipped instances before charging. A worn auxiliary can
+# release the role needed by the output, even if a spare also sits in the bag.
+func fusion_plan(recipe: Dictionary, preferred: int) -> Dictionary:
+	var primary := str(recipe.get("input_weapon", ""))
+	var main := -1
+	if not primary.is_empty():
+		if preferred >= 0 and preferred < weapons.size() and weapons[preferred].id == primary:
+			main = preferred
+		else:
+			main = weapons.find_custom(func(w): return w.id == primary)
+		if main < 0:
+			return {"ok": false, "reason": "缺少主蛊 " + str(defs.weapons_by_id.get(primary, {}).get("name", primary))}
+		if is_weapon_dormant(main):
+			return {"ok": false, "reason": "休眠蛊需先补粮唤醒"}
+	var material := str(recipe.get("input_item", ""))
+	var alt := str(recipe.get("input_reward", ""))
+	var count := int(recipe.get("input_count", 0))
+	if not alt.is_empty() and fusion_material_count(material) < count:
+		material = alt
+		count = 1
+	var required := str(recipe.get("required_item", ""))
+	var needs := {}
+	if not material.is_empty() and count > 0:
+		needs[material] = count
+	if not required.is_empty():
+		needs[required] = int(needs.get(required, 0)) + 1
+	var output := str(recipe.get("out_id", ""))
+	var equip := bool(recipe.get("out_weapon", false)) or is_utility_gu(output)
+	var role := weapon_role(output) if equip else ""
+	var consumed: Array[int] = []
+	var taken := {}
+	for id in needs:
+		var left := int(needs[id])
+		var bag := mini(left, int(items.get(id, 0)))
+		# Do not destroy a bound Gu or use the same Gu in two positions.
+		for i in range(weapons.size() - 1, -1, -1):
+			if left <= 0 or (left <= bag and weapon_role(id) != role):
+				break
+			if i != main and weapons[i].id == id and not is_weapon_natal(i):
+				consumed.append(i)
+				left -= 1
+		if left > bag:
+			var name := str(defs.items_by_id.get(id, {}).get("name", id))
+			return {"ok": false, "reason": "缺少可用辅蛊 %s ×%d" % [name, needs[id]]}
+		if left > 0:
+			taken[id] = left
+	if equip:
+		var remaining := 0
+		for i in find_role_slots(role):
+			if i != main and i not in consumed:
+				remaining += 1
+		if remaining >= role_slot_cap(role):
+			return {"ok": false, "reason": "请先腾出成品所需的%s槽" % {"attack":"攻击", "defense":"防御", "control":"控制", "movement":"移动"}.get(role, "对应")}
+		if main < 0 and weapons.size() - consumed.size() >= max_weapon_slots():
+			return {"ok": false, "reason": "请先腾出成品蛊槽"}
+	else:
+		var limit := int(defs.items_by_id.get(output, {}).get("max_nb", -1))
+		if limit > 0 and int(items.get(output, 0)) >= limit:
+			return {"ok": false, "reason": "成品已达持有上限"}
+	consumed.sort()
+	consumed.reverse()
+	return {"ok": true, "slot": main, "remove": consumed, "bag": taken}
+
+
+func _apply_fusion(recipe: Dictionary, plan: Dictionary) -> void:
+	var slot := int(plan.slot)
+	for id in plan.bag:
+		remove_item(id, int(plan.bag[id]))
+	for i in plan.remove:
+		weapons.remove_at(i)
+		_shift_slot_maps_after_remove(i)
+		if i < slot:
+			slot -= 1
+	var output := str(recipe.out_id)
+	var tier := maxi(0, int(recipe.get("rank", 1)) - 1)
+	if slot >= 0 and bool(recipe.get("out_weapon", false)):
+		replace_weapon_in_slot(slot, output, tier)
+	elif is_utility_gu(output):
+		add_weapon(output, tier)
+	else:
+		add_item(output, 1)
 
 
 func preview_recipe_check(recipe: Dictionary, options: Dictionary) -> Dictionary:
-	var cat: String = str(recipe.get("category", ""))
-	var style: String = str(options.get("style", "human"))
-	var resume_id: String = str(options.get("resume_embryo_id", ""))
-	var use_dao: bool = bool(options.get("use_dao_material", false))
-	var use_sub: bool = bool(options.get("use_substitute", false))
-	var slot: int = int(options.get("weapon_slot", -1))
-	var req_gold: int = 0 if resume_id != "" else (int(recipe.get("gold", 0)) + (REFINE.HUMAN_EXTRA_GOLD if style == "human" and ["weapon_upgrade", "canon_fusion", "liquor"].has(cat) else 0))
-	var req_mats: Dictionary = {} if resume_id != "" else recipe.get("materials", {}).duplicate()
-
+	var cat := str(recipe.get("category", ""))
+	var recipe_id := str(recipe.get("id", ""))
+	if cat not in REFINE.ORBIT_CATEGORIES or not (ext.recipes_full.get(cat, []) as Array).has(recipe):
+		return {"ok": false, "reason": "蛊方无效"}
+	var slot := int(options.get("weapon_slot", -1))
+	var style := str(options.get("style", "human"))
+	if style not in ["human", "hairy"] or (style == "hairy" and not REFINE.can_use_hairy_style(refinement, int(insight.get("refinement", 0)), cult)):
+		return {"ok": false, "reason": "未解锁此炼蛊流派"}
+	var resume_id := str(options.get("resume_embryo_id", ""))
+	var is_resume := not resume_id.is_empty()
+	var egg := {}
+	var saved := {}
+	var improved_mode := str(refinement.get("improved_recipes", {}).get(recipe_id, ""))
+	var use_dao := bool(options.get("use_dao_material", false))
+	var use_sub := bool(options.get("use_substitute", false))
+	var path := str(recipe.get("path", ""))
+	if cat == "weapon_upgrade" and slot >= 0 and slot < weapons.size():
+		path = str(weapons[slot].get("path", defs.weapons_by_id.get(weapons[slot].id, {}).get("path", "")))
+	if is_resume:
+		egg = REFINE.find_embryo(refinement, resume_id, recipe_id)
+		if egg.is_empty() or egg.get("style", "human") != style or use_sub or use_dao:
+			return {"ok": false, "reason": "蛊胚不存在、蛊方不符或重复加料"}
+		var bound := int(egg.get("weapon_slot", -1))
+		if cat in ["weapon_upgrade", "canon_fusion"] and bound >= 0 and slot != bound:
+			return {"ok": false, "reason": "请选择封胚时的主蛊"}
+		if egg.has("orbit"):
+			if not egg.orbit is Dictionary:
+				return {"ok": false, "reason": "蛊胚记录损坏"}
+			saved = egg.orbit.duplicate(true)
+			saved.weapon_slot = slot
+			if not REFINE.valid_saved_orbit(saved, self) or saved.get("phase") != "orbiting" \
+					or saved.get("session_id") != resume_id or saved.get("recipe") != recipe or saved.get("style") != style \
+					or saved.get("dao_mode") != dao_mode or saved.get("active_index") != egg.completed_slots \
+					or saved.get("pity_guaranteed") != egg.get("pity_guaranteed"):
+				return {"ok": false, "reason": "蛊胚无法对应本炉"}
+		improved_mode = str(egg.get("improved_mode", ""))
+	if options.has("improved_mode") and options.improved_mode != improved_mode:
+		return {"ok": false, "reason": "尚未掌握此改良蛊方"}
+	var req_gold := 0 if is_resume else int(recipe.get("gold", 0))
+	if not is_resume and style == "human" and cat in ["weapon_upgrade", "canon_fusion", "liquor"]:
+		req_gold += REFINE.HUMAN_EXTRA_GOLD
+	var req_mats: Dictionary = {} if is_resume else recipe.get("materials", {}).duplicate()
+	var dao_count := int(use_dao) + int(use_sub)
+	if dao_count > 0:
+		if path.is_empty() or options.get("path", path) != path or REFINE.dao_material_count(refinement, path) < dao_count:
+			return {"ok": false, "reason": "需 %d 份同道精材" % dao_count, "gold": req_gold}
+	var mortal := maxi(0, int(req_mats.get("mortal", 0)) - int(style == "hairy") - int(improved_mode == "less_mat"))
+	if use_sub:
+		if mortal < 1:
+			return {"ok": false, "reason": "没有可替代的凡材", "gold": req_gold}
+		mortal -= 1
+	if mortal <= 0:
+		req_mats.erase("mortal")
+	else:
+		req_mats["mortal"] = mortal
 	if gold < req_gold:
 		return {"ok": false, "reason": "需 %d 元石" % req_gold, "gold": req_gold}
-	if not use_sub and not REFINE.has_materials(refinement, req_mats):
-		return {"ok": false, "reason": "炼蛊精材不足", "gold": req_gold}
-	if use_sub and REFINE.total_dao_materials(refinement) <= 0:
-		return {"ok": false, "reason": "无可用道痕精材替代", "gold": req_gold}
-	if use_dao:
-		var dp: String = str(options.get("path", recipe.get("path", "")))
-		if REFINE.dao_material_count(refinement, dp) <= 0 and REFINE.total_dao_materials(refinement) <= 0:
-			return {"ok": false, "reason": "无对应道痕精材助炼", "gold": req_gold}
+	if not REFINE.has_materials(refinement, req_mats):
+		return {"ok": false, "reason": "炼蛊精材不足", "gold": req_gold, "materials": req_mats}
 
 	match cat:
 		"weapon_upgrade":
 			var from_r: int = int(recipe.get("from_rank", 1))
 			if slot < 0 or slot >= weapons.size():
 				return {"ok": false, "reason": "请选择装备中的武器蛊", "gold": req_gold}
+			if is_weapon_dormant(slot):
+				return {"ok": false, "reason": "休眠蛊需先补粮唤醒", "gold": req_gold}
 			if get_weapon_gu_rank(weapons[slot]) != from_r:
 				return {"ok": false, "reason": "该武器不是 %d 转" % from_r, "gold": req_gold}
 			if style == "hairy" and not is_weapon_natal(slot) and weapons.size() <= 1:
@@ -981,31 +1074,10 @@ func preview_recipe_check(recipe: Dictionary, options: Dictionary) -> Dictionary
 			if EXTREME.is_active_extreme(cult) or int(refinement.get("aptitude_uses", 0)) >= REFINE.MAX_APTITUDE_USES or float(cult.get("zuida_zhenyuan", 0.0)) >= REFINE.MAX_APTITUDE_ZHUANYUAN:
 				return {"ok": false, "reason": "十绝体或资质已达上限(990/4次)", "gold": req_gold}
 		"canon_fusion":
-			var need_w: String = str(recipe.get("input_weapon", ""))
-			var need_i: String = str(recipe.get("input_item", ""))
-			var required_i: String = str(recipe.get("required_item", ""))
-			var need_c: int = int(recipe.get("input_count", 0))
-			var alt_i: String = str(recipe.get("input_reward", ""))
-			if need_w != "":
-				var found := -1
-				for i in range(weapons.size()):
-					if str(weapons[i]["id"]) == need_w:
-						found = i
-						break
-				if found < 0:
-					return {"ok": false, "reason": "缺少武器蛊：%s" % str((defs.weapons_by_id.get(need_w, {}) as Dictionary).get("name", need_w)), "gold": req_gold}
-			if not required_i.is_empty() and fusion_material_count(required_i) < 1:
-				return {"ok": false, "reason": "缺少辅蛊：%s" % str((defs.items_by_id.get(required_i, {}) as Dictionary).get("name", required_i)), "gold": req_gold}
-			if need_i != "" and need_c > 0:
-				var ok_item := fusion_material_count(need_i) >= need_c or (alt_i != "" and fusion_material_count(alt_i) >= 1)
-				if not ok_item:
-					return {"ok": false, "reason": "缺少辅蛊：%s×%d" % [str((defs.items_by_id.get(need_i, {}) as Dictionary).get("name", need_i)), need_c], "gold": req_gold}
-				if weapons.size() >= max_weapon_slots() and is_utility_gu(str(recipe.get("out_id", ""))) and not bool(recipe.get("out_weapon", false)) and need_w.is_empty():
-					var use_alt := fusion_material_count(need_i) < need_c
-					var material := alt_i if use_alt else need_i
-					var count := 1 if use_alt else need_c
-					if int(items.get(material, 0)) >= count and (required_i.is_empty() or int(items.get(required_i, 0)) > 0):
-						return {"ok": false, "reason": "请先腾出蛊槽，合炼成品将直接装入", "gold": req_gold}
+			var plan := fusion_plan(recipe, slot)
+			if not plan.ok:
+				return plan
+			slot = int(plan.slot)
 		"liquor":
 			var f_rank: int = int(recipe.get("from_rank", 0))
 			var w_cnt: int = int(recipe.get("worm_count", 0))
@@ -1015,7 +1087,110 @@ func preview_recipe_check(recipe: Dictionary, options: Dictionary) -> Dictionary
 				if int(items.get(str(r_id), 0)) < 1:
 					return {"ok": false, "reason": "缺少酒材：%s" % str((defs.items_by_id.get(str(r_id), {}) as Dictionary).get("name", str(r_id))), "gold": req_gold}
 
-	return {"ok": true, "gold": req_gold, "materials": req_mats}
+	var eff_prof := REFINE.effective_proficiency(cult, refinement)
+	var ag := REFINE.AGITATION_HAIRY_START if style == "hairy" else REFINE.AGITATION_HUMAN_START
+	var start_ag := float(egg.get("agitation", minf(REFINE.AGITATION_START_CAP, ag + (REFINE.AGITATION_SUB_ADD if use_sub else 0.0))))
+	var guaranteed := bool(egg.get("pity_guaranteed", REFINE.is_guaranteed_pity(refinement, recipe_id, dao_mode))) and not is_hardcore()
+	var nurtured := cat in ["weapon_upgrade", "canon_fusion"] and slot >= 0 and bool(refinement.nurtured_weapons.get("slot_%d" % slot, false))
+	var base_ch := float(saved.get("base_chance", REFINE.orbit_rate(recipe, eff_prof, style, improved_mode, nurtured, use_dao, guaranteed)))
+	var worst_risk := "硬核：躁动≥80或毛民有25%毁非本命主蛊" if is_hardcore() else "休闲：失败主蛊轻伤，不毁主蛊"
+	return {
+		"ok": true,
+		"gold": req_gold,
+		"materials": req_mats,
+		"dao_count": dao_count,
+		"path": path,
+		"weapon_slot": slot,
+		"nurtured": nurtured,
+		"start_agitation": start_ag,
+		"base_chance": base_ch,
+		"current_chance": 1.0 if guaranteed else clampf(base_ch + REFINE.agitation_chance_delta(start_ag), 0.15, 0.98),
+		"pity_guaranteed": guaranteed,
+		"worst_risk": worst_risk,
+		"improved_mode": improved_mode
+	}
+
+
+func can_improve_recipe(recipe: Dictionary) -> Dictionary:
+	var rid := str(recipe.get("id", ""))
+	if rid.is_empty():
+		return {"ok": false, "reason": "无效配方", "modes": []}
+	var improved: Dictionary = refinement.get("improved_recipes", {})
+	if improved.has(rid):
+		return {"ok": false, "reason": "本局已改良", "modes": [], "current": str(improved[rid])}
+	var ref_p := REFINE.effective_proficiency(cult, refinement)
+	var wis_p := float((cult.get("proficiency", {}) as Dictionary).get("wisdom", 0.0))
+	var ok_master := ref_p >= 301.0 or wis_p >= 301.0 or path_mastery_level("refinement") >= 50 or path_mastery_level("wisdom") >= 50
+	if not ok_master:
+		return {"ok": false, "reason": "需炼道或智道大师", "modes": []}
+	var modes: Array[String] = ["less_mat", "plus_rate"]
+	if int(recipe.get("steps", 3)) >= 4:
+		modes.append("less_step")
+	return {"ok": true, "reason": "", "modes": modes}
+
+
+func improve_recipe(recipe: Dictionary, mode: String) -> Dictionary:
+	var chk := can_improve_recipe(recipe)
+	if not bool(chk["ok"]):
+		return chk
+	var modes: Array = chk["modes"]
+	if not modes.has(mode):
+		return {"ok": false, "reason": "不支持的改良方向"}
+	var rid := str(recipe.get("id", ""))
+	var improved: Dictionary = refinement.get("improved_recipes", {})
+	improved[rid] = mode
+	refinement["improved_recipes"] = improved
+	var m_lbl := "少一份凡材" if mode == "less_mat" else ("成率+5%" if mode == "plus_rate" else "减一工序环")
+	add_log("改良蛊方 · %s（%s）" % [str(recipe.get("name", rid)), m_lbl])
+	return {"ok": true, "mode": mode}
+
+
+func register_partial_recipe(partial_id: String, title: String, candidates: Array, answer_id: String, unlock_recipe_id: String) -> void:
+	var partials: Dictionary = refinement.get("partial_recipes", {})
+	if partials.has(partial_id):
+		return
+	partials[partial_id] = {
+		"id": partial_id,
+		"name": title,
+		"candidates": candidates.duplicate(),
+		"excluded": [],
+		"answer_id": answer_id,
+		"unlock_recipe_id": unlock_recipe_id,
+		"solved": false
+	}
+	refinement["partial_recipes"] = partials
+
+
+func try_deduce_partial_recipe(partial_id: String, guess_id: String) -> Dictionary:
+	var partials: Dictionary = refinement.get("partial_recipes", {})
+	if not partials.has(partial_id):
+		return {"ok": false, "reason": "未知残方"}
+	var p: Dictionary = partials[partial_id]
+	if bool(p.get("solved", false)):
+		return {"ok": false, "reason": "此残方已补全"}
+	var excluded: Array = p.get("excluded", [])
+	if excluded.has(guess_id):
+		return {"ok": false, "reason": "该候选已排除"}
+	if guess_id == str(p.get("answer_id", "")):
+		p["solved"] = true
+		var unlocked: Array = refinement.get("unlocked_recipes", [])
+		var rec_id := str(p.get("unlock_recipe_id", ""))
+		if rec_id != "" and not unlocked.has(rec_id):
+			unlocked.append(rec_id)
+		refinement["unlocked_recipes"] = unlocked
+		add_log("破译残方 · %s" % str(p.get("name", partial_id)))
+		return {"ok": true, "solved": true, "unlock_recipe_id": rec_id}
+	if gold < 2:
+		return {"ok": false, "reason": "推演需 2 元石"}
+	gold -= 2
+	if is_hardcore():
+		SOUL.add_injury(soul, 12.0)
+		add_log("硬核残方猜错：扣 2 元石，魂伤 +12%")
+		return {"ok": true, "solved": false, "exploded": true, "soul_injury": 12.0}
+	excluded.append(guess_id)
+	p["excluded"] = excluded
+	add_log("残方推演排错：扣 2 元石，已排除候选")
+	return {"ok": true, "solved": false, "exploded": false, "excluded": excluded.duplicate()}
 
 
 func begin_orbit_refinement(recipe: Dictionary, options: Dictionary) -> Dictionary:
@@ -1024,47 +1199,53 @@ func begin_orbit_refinement(recipe: Dictionary, options: Dictionary) -> Dictiona
 		return chk
 	var st := compute_stats()
 	var session_options := options.duplicate()
-	session_options["is_natal"] = str(recipe.get("category", "")) == "weapon_upgrade" \
-		and is_weapon_natal(int(options.get("weapon_slot", -1)))
-	var sess := REFINE.start_orbit_session(recipe, session_options, cult, insight, int(st.get("luck", 0)))
+	for key in ["weapon_slot", "improved_mode", "nurtured", "path"]:
+		session_options[key] = chk[key]
+	session_options["dao_mode"] = dao_mode
+	session_options["is_natal"] = int(chk.weapon_slot) >= 0 and is_weapon_natal(int(chk.weapon_slot))
+	var sess := REFINE.start_orbit_session(recipe, session_options, cult, insight, int(st.get("luck", 0)), rng)
 	if not bool(sess.get("ok", false)):
 		return sess
-	gold -= int(chk["gold"])
-	var resume_id: String = str(options.get("resume_embryo_id", ""))
-	if resume_id == "":
-		if bool(options.get("use_substitute", false)):
-			REFINE.spend_any_dao_material(refinement, str(sess.get("path", "")))
-		else:
-			REFINE.spend_materials(refinement, chk["materials"])
-	if bool(options.get("use_dao_material", false)):
-		REFINE.spend_any_dao_material(refinement, str(sess.get("path", "")))
-	if resume_id != "":
-		var embs: Array = refinement.get("embryos", [])
-		for ei in range(embs.size()):
-			if str(embs[ei].get("id", "")) == resume_id:
-				embs.remove_at(ei)
-				break
-	sess["weapon_slot"] = int(options.get("weapon_slot", -1))
+	gold -= int(chk.gold)
+	REFINE.spend_materials(refinement, chk.materials)
+	if chk.dao_count > 0:
+		REFINE.spend_dao_material(refinement, chk.path, chk.dao_count)
+	var resume_id := str(options.get("resume_embryo_id", ""))
+	if not resume_id.is_empty():
+		var embs: Array = refinement.embryos
+		embs.remove_at(embs.find_custom(func(e): return e.id == resume_id))
+	if sess.pity_guaranteed:
+		refinement.recipe_failures.erase(sess.recipe_id)
 	return sess
 
 
 func finish_orbit_refinement(sess: Dictionary, forced_roll: float = -1.0) -> Dictionary:
 	if sess.get("phase") == "done":
 		return sess.get("outcome", {})
-	var outcome := REFINE.finalize_orbit(sess, cult, rng, forced_roll)
+	var plan := {}
+	if sess.get("recipe", {}).get("category") == "canon_fusion":
+		plan = fusion_plan(sess.recipe, int(sess.get("weapon_slot", -1)))
+		if not plan.ok:
+			return plan
+	var prof_mult: float = float(char_def.get("refinement_prof_mult", 1.0))
+	var outcome := REFINE.finalize_orbit(sess, cult, rng, forced_roll, prof_mult)
 	if not outcome.has("status"):
 		return outcome
 	var recipe: Dictionary = sess.get("recipe", {})
 	var cat: String = str(recipe.get("category", ""))
 	var slot: int = int(sess.get("weapon_slot", -1))
 	var status: String = str(outcome.get("status", "exploded"))
+	if slot >= 0 and bool(sess.get("nurtured", false)):
+		((refinement as Dictionary).get("nurtured_weapons", {}) as Dictionary).erase("slot_%d" % slot)
 
 	if ref_marks_wave < 6:
 		var m_amt := mini(2 if status == "success" else 1, 6 - ref_marks_wave)
 		ref_marks_wave += add_insight("refinement", m_amt, "炼道感悟")
 	if status == "success":
-		CULT_V2.add_proficiency(cult, "refinement", float(recipe.get("prof_win", 18.0)) * 0.4, false)
-		var qgrade: String = str(outcome.get("grade", "normal"))
+		meta_orbit_refined += 1
+		CULT_V2.add_proficiency(cult, "refinement", float(recipe.get("prof_win", 18.0)) * 0.4 * prof_mult, false)
+		if bool(outcome.get("all_perfect", false)):
+			meta_orbit_extreme += 1
 		match cat:
 			"weapon_upgrade":
 				if slot >= 0 and slot < weapons.size():
@@ -1073,10 +1254,9 @@ func finish_orbit_refinement(sess: Dictionary, forced_roll: float = -1.0) -> Dic
 						weapons[slot]["rank5"] = true
 					else:
 						weapons[slot]["tier"] = mini(3, int(weapons[slot]["tier"]) + 1)
-					weapons[slot]["quality"] = qgrade
 					_record_owned_rank(str(weapons[slot]["id"]), get_weapon_gu_rank(weapons[slot]))
 					refinement["injured_weapons"].erase("slot_%d" % slot)
-					if int(insight.get("refinement", 0)) >= 50:
+					if path_mastery_level("refinement") >= 50:
 						gold += 15
 			"relic":
 				CULT_V2.apply_relic_gu(cult, int(cult.get("zhuanshu", 1)))
@@ -1089,41 +1269,7 @@ func finish_orbit_refinement(sess: Dictionary, forced_roll: float = -1.0) -> Dic
 				if int(recipe.get("blood_marks", 0)) > 0:
 					add_marks("blood", int(recipe["blood_marks"]), "血颅术")
 			"canon_fusion":
-				var in_w: String = str(recipe.get("input_weapon", ""))
-				var in_i: String = str(recipe.get("input_item", ""))
-				var in_c: int = int(recipe.get("input_count", 0))
-				var alt_i: String = str(recipe.get("input_reward", ""))
-				var required_i: String = str(recipe.get("required_item", ""))
-				if in_i != "" and in_c > 0:
-					if alt_i != "" and fusion_material_count(alt_i) >= 1 and fusion_material_count(in_i) < in_c:
-						_consume_fusion_material(alt_i, 1)
-					else:
-						_consume_fusion_material(in_i, in_c)
-				if not required_i.is_empty():
-					_consume_fusion_material(required_i, 1)
-				if bool(recipe.get("out_weapon", false)):
-					var out_w: String = str(recipe.get("out_id", ""))
-					var wslot := -1
-					for i in range(weapons.size()):
-						if str(weapons[i]["id"]) == in_w:
-							wslot = i
-							break
-					if wslot >= 0:
-						replace_weapon_in_slot(wslot, out_w, maxi(1, int(recipe.get("rank", 2)) - 1), qgrade)
-					else:
-						add_weapon(out_w, maxi(1, int(recipe.get("rank", 2)) - 1), qgrade)
-				else:
-					if in_w != "":
-						for i in range(weapons.size()):
-							if str(weapons[i]["id"]) == in_w and weapons.size() > 1:
-								weapons.remove_at(i)
-								_shift_slot_maps_after_remove(i)
-								break
-					var output := str(recipe.get("out_id", ""))
-					if is_utility_gu(output) and weapons.size() < max_weapon_slots():
-						add_weapon(output, maxi(0, int(recipe.get("rank", 1)) - 1), qgrade)
-					else:
-						add_item(output, 1)
+				_apply_fusion(recipe, plan)
 			"liquor":
 				var fr: int = int(recipe.get("from_rank", 0))
 				var wc: int = int(recipe.get("worm_count", 0))
@@ -1132,10 +1278,10 @@ func finish_orbit_refinement(sess: Dictionary, forced_roll: float = -1.0) -> Dic
 				for r_id in recipe.get("reagents", []):
 					remove_item(str(r_id), 1)
 				add_item(str(recipe.get("out_id", "")), 1)
-		add_log("炼成 %s（%s）" % [str(recipe.get("name", "奇蛊")), str(REFINE.QUALITY_LABELS.get(qgrade, "凡品"))])
+		add_log("炼成 %s" % str(recipe.get("name", "奇蛊")))
 	else:
 		SOUL.add_injury(soul, float(outcome.get("soul_injury", 12.0)))
-		if cat == "weapon_upgrade" and slot >= 0 and slot < weapons.size():
+		if cat in ["weapon_upgrade", "canon_fusion"] and slot >= 0 and slot < weapons.size():
 			if bool(outcome.get("destroy_main_gu", false)) and not is_weapon_natal(slot) and weapons.size() > 1:
 				add_log("毛民流爆炉：主蛊 %s 损毁！" % str((defs.weapons_by_id[weapons[slot]["id"]] as Dictionary).get("name", "")))
 				weapons.remove_at(slot)
@@ -1221,46 +1367,11 @@ func buy_offer(slot: int) -> Dictionary:
 
 
 func sell_weapon(slot: int) -> Dictionary:
-	if weapons.size() <= 1 or slot < 0 or slot >= weapons.size():
-		return {"ok": false, "reason": "至少保留 1 只武器蛊"}
-	if is_weapon_natal(slot):
-		return {"ok": false, "reason": "本命蛊不可售出"}
-	var w: Dictionary = weapons[slot]
-	var td := weapon_tier_data(w)
-	var refund := maxi(5, int(round(float(td.get("value", 15)) * 0.60)))
-	gold += refund
-	weapons.remove_at(slot)
-	_shift_slot_maps_after_remove(slot)
-	refresh_killer_moves()
-	return {"ok": true, "gold": refund}
+	return SLOTS.sell_weapon(self, slot)
 
 
 func combine_weapon_slot(slot: int) -> Dictionary:
-	if slot < 0 or slot >= weapons.size():
-		return {"ok": false, "reason": "无效槽位"}
-	var w: Dictionary = weapons[slot]
-	var tier: int = int(w.get("tier", 0))
-	if tier >= 3:
-		return {"ok": false, "reason": "已达 4 转，请于炼蛊台破境 5 转"}
-	for other_slot in range(weapons.size()):
-		if other_slot == slot or weapons[other_slot]["id"] != w["id"] or int(weapons[other_slot]["tier"]) != tier:
-			continue
-		var upgraded_slot := slot
-		var consumed_slot := other_slot
-		if is_weapon_natal(other_slot):
-			upgraded_slot = other_slot
-			consumed_slot = slot
-		weapons[upgraded_slot]["tier"] = tier + 1
-		_record_owned_rank(str(w["id"]), tier + 2)
-		weapons.remove_at(consumed_slot)
-		_shift_slot_maps_after_remove(consumed_slot)
-		if consumed_slot < upgraded_slot:
-			upgraded_slot -= 1
-		if int(insight.get("refinement", 0)) >= 50:
-			gold += 15
-		refresh_killer_moves()
-		return {"ok": true, "new_tier": tier + 1, "weapon_slot": upgraded_slot}
-	return {"ok": false, "reason": "缺少另一只同种同转武器"}
+	return SLOTS.combine_weapon_slot(self, slot)
 
 
 func format_stat_value(stat_key: String, value: int, signed := false) -> String:
@@ -1537,96 +1648,27 @@ func perform_reverse_refine(rev_id: String) -> Dictionary:
 
 
 func rough_grade(id: String) -> Dictionary:
-	for grade in ROUGH_GRADES:
-		if grade["id"] == id:
-			return grade
-	return ROUGH_GRADES[0]
+	return ECON.rough_grade(self, id)
 
 
 func make_rough_stone(grade_id: String = "mixed") -> Dictionary:
-	var grade := rough_grade(grade_id)
-	var roll := rng.randi_range(1, 100)
-	var stone := {"grade": grade["id"], "kind": "empty"}
-	if roll <= int(grade["empty"]):
-		return stone
-	if roll <= int(grade["empty"]) + int(grade["material"]):
-		stone["kind"] = "material"
-		stone["amount"] = rng.randi_range(maxi(1, int(grade["materials"]) - 1), int(grade["materials"]) + 1)
-	elif roll <= 100 - int(grade["gu"]):
-		stone["kind"] = "gold"
-		stone["amount"] = rng.randi_range(int(grade["gold_min"]), int(grade["gold_max"]))
-	else:
-		var eligible := []
-		for item in defs.items:
-			if bool(item.get("can_loot", false)) and int(item.get("tier", 1)) <= 2 and int(item.get("shang_wave", 0)) <= wave:
-				eligible.append(str(item["id"]))
-		if eligible.is_empty():
-			stone["kind"] = "material"
-			stone["amount"] = 2
-		else:
-			stone["kind"] = "gu"
-			stone["id"] = eligible[rng.randi_range(0, eligible.size() - 1)]
-	return stone
+	return ECON.make_rough_stone(self, grade_id)
 
 
 func make_mine_rough_stone() -> Dictionary:
-	var roll := rng.randi_range(1, 100)
-	var index := 0 if roll <= 55 else (1 if roll <= 80 else (2 if roll <= 93 else (3 if roll <= 99 else 4)))
-	return make_rough_stone(str(ROUGH_GRADES[index]["id"]))
+	return ECON.make_mine_rough_stone(self)
 
 
 func buy_rough_stone(grade_id: String = "mixed") -> Dictionary:
-	var grade := rough_grade(grade_id)
-	if grade["id"] != grade_id:
-		return {"ok": false, "reason": "无效的顽石品相"}
-	if int(stone_shop_stock.get(grade_id, -1)) == wave or (grade_id == "mixed" and stone_shop_bought_wave == wave):
-		return {"ok": false, "reason": "本波此品顽石已售"}
-	var price: int = grade["price"]
-	if gold < price:
-		return {"ok": false, "reason": "需要 %d 元石" % price}
-	gold -= price
-	rough_stones.append(make_rough_stone(grade_id))
-	stone_shop_stock[grade_id] = wave
-	if grade_id == "mixed":
-		stone_shop_bought_wave = wave
-	return {"ok": true, "message": "购得%s，已收入石囊" % grade["name"]}
+	return ECON.buy_rough_stone(self, grade_id)
 
 
 func open_rough_stone() -> Dictionary:
-	if rough_stones.is_empty():
-		return {"ok": false, "reason": "石囊里没有顽石"}
-	var stone: Dictionary = rough_stones.pop_front()
-	var display_kind := str(stone.get("kind", "empty"))
-	var message := "石皮磨尽，内里空无一物"
-	match str(stone.get("kind", "empty")):
-		"material":
-			var amount := maxi(1, int(stone.get("amount", 1)))
-			REFINE.add_materials(refinement, {"mortal": amount})
-			message = "解得凡材 ×%d" % amount
-		"gold":
-			var amount := maxi(1, int(stone.get("amount", 8)))
-			gold += amount
-			message = "解得元石 ×%d" % amount
-		"gu":
-			var id := str(stone.get("id", ""))
-			if add_item(id, 1):
-				message = "解出蛊虫「%s」" % str((defs.items_by_id[id] as Dictionary).get("name", id))
-			else:
-				REFINE.add_materials(refinement, {"mortal": 2})
-				message = "蛊虫已达持有上限，化为凡材 ×2"
-				display_kind = "material"
-	add_log("解石：%s" % message)
-	return {"ok": true, "message": message, "display_kind": display_kind}
+	return ECON.open_rough_stone(self)
 
 
 func sell_rough_stone() -> Dictionary:
-	if rough_stones.is_empty():
-		return {"ok": false, "reason": "石囊里没有顽石"}
-	var stone: Dictionary = rough_stones.pop_front()
-	var price: int = rough_grade(str(stone.get("grade", "mixed")))["price"]
-	var proceeds := maxi(5, int(floor(price * 0.4)))
-	gold += proceeds
-	return {"ok": true, "message": "售出顽石，获得 %d 元石" % proceeds}
+	return ECON.sell_rough_stone(self)
 
 
 func reset_wave_combat_counters() -> void:
@@ -1638,86 +1680,19 @@ func reset_wave_combat_counters() -> void:
 
 
 func start_wave_prep() -> void:
-	reset_wave_combat_counters()
-	cult["combat_xiulian_wave"] = 0.0
-	cult["shop_cultivation_push_wave"] = false
-	cult["stabilize_uses_wave"] = 0
-	cult["liquor_purify_uses_wave"] = 0
-	cult["essence_restore_uses_wave"] = 0
-	cult["burst_cooldown"] = 0.0
-	cult["depleted_timer"] = 0.0
-	cult["stone_cooldown"] = 0.0
-	cult["stone_haste_timer"] = 0.0
-	SOUL.start_new_wave(soul)
-	REFINE.start_new_wave(refinement)
-	var ratio: float = clampf(float(refinement.get("next_wave_essence_ratio", 1.0)), 0.0, 1.0)
-	refinement["next_wave_essence_ratio"] = 1.0
-	var capacity := float(cult.get("zuida_zhenyuan", 440.0))
-	var carry := float(cult.get("zhenyuan", capacity)) + capacity * 0.15
-	cult["zhenyuan"] = minf(capacity, maxf(capacity * 0.40, carry)) * ratio
-	cult["purified_essence"] = CULT_V2.get_purified_essence(cult)
-	if EXTREME.is_active_extreme(cult) and int(cult.get("extreme_sealed_waves", 0)) > 0:
-		cult["extreme_sealed_waves"] = int(cult["extreme_sealed_waves"]) - 1
-		if int(cult["extreme_sealed_waves"]) <= 0:
-			cult["zuida_zhenyuan"] = 1000.0
+	ECON.start_wave_prep(self)
 
 
 func gu_upkeep_cost() -> int:
-	var cost := 0
-	for weapon in weapons:
-		cost += ceili(float(get_weapon_gu_rank(weapon)) / 2.0)
-	return cost
+	return ECON.gu_upkeep_cost(self)
 
 
 func settle_gu_upkeep() -> bool:
-	var cost := int(cult.get("gu_feed_due", 0))
-	if cost <= 0 or gold < cost:
-		return false
-	gold -= cost
-	cult["gu_feed_due"] = 0
-	return true
+	return ECON.settle_gu_upkeep(self)
 
 
 func finish_wave(sim_summary: Dictionary = {}) -> Dictionary:
-	var st := compute_stats()
-	var difficulty := DIFFICULTY.profile(difficulty_id)
-	var harvest_gold := int(st.get("harvesting", 0)) + 5 + wave * 2 + int(difficulty["wave_gold_bonus"])
-	if int(items.get("item_ri_heavenly_essence_lotus", 0)) > 0:
-		harvest_gold += 4
-	gold += harvest_gold
-	var upkeep_paid := 0
-	if wave < max_waves and int(cult.get("gu_feed_wave", 0)) != wave:
-		cult["gu_feed_wave"] = wave
-		var upkeep := gu_upkeep_cost()
-		cult["gu_feed_due"] = upkeep
-		if settle_gu_upkeep():
-			upkeep_paid = upkeep
-	var supply := REFINE.wave_supply(refinement, wave, int(st.get("harvesting", 0)))
-	var insight_sum := DAO.settle_wave_insight(self, wave)
-	insight_offers = DAO.generate_insight_offers(all_path_ids(), self)
-	if EXTREME.is_active_extreme(cult):
-		var gain_y := EXTREME.get_shop_pressure_gain(cult) * float(difficulty["pressure_gain"])
-		cult["yali"] = minf(EXTREME.PRESSURE_BURST, float(cult.get("yali", 0.0)) + gain_y)
-		if EXTREME.get_physique_key(cult) == "wanjin_miaohua":
-			var interest := mini(18, maxi(0, int(gold * 0.08)))
-			gold += interest
-	reroll_count = 0
-	var boss_harvest := wave in [5, 10, 15]
-	free_rerolls = (1 if (EXTREME.is_active_extreme(cult) and EXTREME.get_physique_key(cult) == "xiaoyao_zhixin") else 0) + (1 if boss_harvest else 0)
-	engrave_last_undo.clear()
-	roll_shop(false, boss_harvest)
-	if pending_levelups > 0 and levelup_choices.is_empty():
-		roll_levelup_choices()
-	wave_summary = {
-		"wave": wave,
-		"kills": wave_kills,
-		"harvest_gold": harvest_gold,
-		"gu_upkeep_paid": upkeep_paid,
-		"supply": supply,
-		"insight": insight_sum,
-		"sim": sim_summary
-	}
-	return wave_summary
+	return ECON.finish_wave(self, sim_summary)
 
 
 func gain_xp(amount: float) -> void:
@@ -1731,9 +1706,7 @@ func gain_xp(amount: float) -> void:
 
 
 func wave_duration() -> float:
-	if wave == 20:
-		return 55.0
-	return minf(60.0, 22.0 + float(wave) * 1.8)
+	return ECON.wave_duration(self)
 
 
 func add_log(line: String) -> void:

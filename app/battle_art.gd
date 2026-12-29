@@ -3,6 +3,7 @@ extends RefCounted
 const ATLAS := "res://art/mod/enemy_battle_atlas"
 const SIM = preload("res://rules/brotato/arena_sim.gd")
 const MOTION = preload("res://app/battle_motion.gd")
+const FLAW = preload("res://rules/brotato/flaw_system.gd")
 const GU_ATTACK_ART = preload("res://app/gu_attack_art.gd")
 const ENEMY_ROOT := "res://art/mod/enemies/"
 const DANGER := Color("ff775f")
@@ -227,7 +228,8 @@ func _draw_cast_silhouette(ui: CanvasItem, tex: Texture2D, src: Rect2, size: Vec
 func draw_shadows(ui: CanvasItem, paint, sim, view: Rect2, cam, detail: int,
 		pillars: Array = [], arena: Dictionary = {}, heroes_ref = null,
 		char_def: Dictionary = {}, hero_left: bool = false, hero_pose: String = "idle",
-		light_world: Vector2 = Vector2(-9999.0, -9999.0), light_energy: float = 0.0, pressure := 0.0) -> void:
+		light_world: Vector2 = Vector2(-9999.0, -9999.0), light_energy: float = 0.0, pressure := 0.0,
+		mobile_fast: bool = false) -> void:
 	# Read-only consumer: fallback collect only if caller skipped collect_visible_enemies.
 	if not _visible_collected:
 		collect_visible_enemies(sim, view, cam)
@@ -266,7 +268,7 @@ func draw_shadows(ui: CanvasItem, paint, sim, view: Rect2, cam, detail: int,
 			var strength := 0.46 * (1.0 - 0.42 * local)
 			var pivot := 0.864 if ore else 0.94
 			_draw_cast_silhouette(ui, ptex, Rect2(Vector2.ZERO, isz), psize, pivot, foot, false, sc, SUN_DIR, slope, strength)
-			if local > 0.06:
+			if not mobile_fast and local > 0.06:
 				var cast_l := toward.limit_length(115.0) / 130.0
 				if absf(cast_l.y) > 0.04:
 					_draw_cast_silhouette(ui, ptex, Rect2(Vector2.ZERO, isz), psize, pivot, foot, false, sc,
@@ -305,6 +307,8 @@ func draw_shadows(ui: CanvasItem, paint, sim, view: Rect2, cam, detail: int,
 				continue
 			shadow_opacity = 1.0 - smoothstep(shadow_reach - 48.0, shadow_reach, sqrt(distance_sq))
 		if not row.is_empty():
+			if mobile_fast and detail <= 1 and not boss:
+				continue
 			_prepare_enemy_pose(entry, true)
 			var src: Rect2 = row["frames"][entry.frame]
 			var fit := r * (4.0 if boss else 3.88) / maxf(src.size.x, src.size.y)
@@ -315,7 +319,7 @@ func draw_shadows(ui: CanvasItem, paint, sim, view: Rect2, cam, detail: int,
 			var local := light_energy * (1.0 - smoothstep(25.0, 210.0, toward.length()))
 			var strength := shadow_opacity * 0.40 * (1.0 - 0.44 * local)
 			_draw_cast_silhouette(ui, tex, src, size, foot_ratio, foot, flip, sc, SUN_DIR, slope, strength)
-			if local > 0.06:
+			if not mobile_fast and local > 0.06:
 				var cast_l := toward.limit_length(110.0) / 124.0
 				if absf(cast_l.y) > 0.03:
 					_draw_cast_silhouette(ui, tex, src, size, foot_ratio, foot, flip, sc,
@@ -332,7 +336,7 @@ func draw_shadows(ui: CanvasItem, paint, sim, view: Rect2, cam, detail: int,
 		var toward := hero_wp - light_world
 		var local := light_energy * (1.0 - smoothstep(25.0, 200.0, toward.length()))
 		heroes_ref.cast_shadow(ui, char_def, hero_foot, hero_left, hero_pose, hsc, SUN_DIR, slope, 0.40 * (1.0 - 0.42 * local))
-		if local > 0.06:
+		if not mobile_fast and local > 0.06:
 			var cast_l := toward.limit_length(110.0) / 124.0
 			if absf(cast_l.y) > 0.03:
 				heroes_ref.cast_shadow(ui, char_def, hero_foot, hero_left, hero_pose, hsc, cast_l, slope, minf(0.30, local * 0.24))
@@ -535,9 +539,10 @@ func draw_single_enemy_ui(ui: CanvasItem, paint, entry: VisibleEnemy, cam,
 	var elite := bool(e["is_elite"])
 	var marked := float(e.get("wisdom_mark_t", 0.0)) > 0.0
 	var control_left := float(e.get("control_until", 0.0)) - motion.time
+	var has_flaw := FLAW.has_active_flaw(e, motion.time) != ""
 	var life := clampf(float(e["hp"]) / maxf(1.0, float(e["max_hp"])), 0.0, 1.0)
-	# Keep nearby targets, active threats and damaged enemies easy to read.
-	if reduce_bars and life >= 0.99 and not (boss or elite or marked or control_left > 0.0):
+	# Keep nearby targets, active threats, flaws and damaged enemies easy to read.
+	if reduce_bars and life >= 0.99 and not (boss or elite or marked or has_flaw or control_left > 0.0):
 		if (float(e.get("attack_windup", 0.0)) <= 0.0 and float(e.get("charge_t", 0.0)) <= 0.0
 				and entry.world.distance_squared_to(motion.player) > 158.0 * 158.0
 				and entry.world.distance_squared_to(aim_world) > 58.0 * 58.0):
@@ -569,6 +574,13 @@ func draw_single_enemy_ui(ui: CanvasItem, paint, entry: VisibleEnemy, cam,
 		ui.draw_rect(control_bar.grow(1), Color("131016"))
 		var color: Color = e.get("control_color", Color.WHITE)
 		ui.draw_rect(Rect2(control_bar.position, Vector2(bw * fill, 2.0)), color.lightened(0.20))
+	if has_flaw:
+		# High-contrast flaw diamond remains visible even with battle VFX disabled.
+		var fp: Vector2 = cam.project(entry.world, altitude + rad + 18.0) if is_25d else (p + Vector2(0, -rad_s - 18.0 * sc))
+		var ds := (7.0 if boss else 5.5) * sc
+		var diamond := PackedVector2Array([fp + Vector2(0, -ds), fp + Vector2(ds, 0), fp + Vector2(0, ds), fp + Vector2(-ds, 0)])
+		ui.draw_colored_polygon(diamond, Color("ff9e3d"))
+		ui.draw_polyline(PackedVector2Array([diamond[0], diamond[1], diamond[2], diamond[3], diamond[0]]), Color("4a0e0e"), 1.6, true)
 
 
 # A06/A08: Ground-projected enemy attack telegraphs directly from authoritative combat shapes.
@@ -979,7 +991,7 @@ func border_decor_for(arena_id: String, arena_rect: Rect2) -> Array:
 	return _border_decor
 
 
-func draw_border_shadows(ui: CanvasItem, paint, arena_id: String, arena_rect: Rect2, view: Rect2, cam, detail: int) -> void:
+func draw_border_shadows(ui: CanvasItem, paint, arena_id: String, arena_rect: Rect2, view: Rect2, cam, detail: int, mobile_fast: bool = false) -> void:
 	if detail <= 0 or not paint.enabled:
 		return
 	var tex: Texture2D = paint._texture(ATLAS + ".png")
@@ -997,7 +1009,7 @@ func draw_border_shadows(ui: CanvasItem, paint, arena_id: String, arena_rect: Re
 		var w := float(item["size"]) * 0.86 * sc
 		ui.draw_texture_rect_region(tex, Rect2(foot + Vector2(-w * 0.62, -w * 0.19), Vector2(w * 1.24, w * 0.38)),
 			_shadow, Color(0.014, 0.028, 0.032, 0.72))
-		if is_25d:
+		if is_25d and not mobile_fast:
 			var cast_off := SUN_DIR * (w * 0.34)
 			ui.draw_texture_rect_region(tex, Rect2(foot + cast_off + Vector2(-w * 0.56, -w * 0.17), Vector2(w * 1.12, w * 0.34)),
 				_shadow, Color(0.014, 0.028, 0.032, 0.28))

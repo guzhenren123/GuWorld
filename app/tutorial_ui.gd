@@ -194,67 +194,110 @@ func draw_settings(ui: CanvasItem, th, disp, detail: int, detail_names: Array, s
 	th.btn(ui, hits, "settings_close", Rect2(box.end.x - pad - 102, y - 2, 102, 32), "关闭 [Esc]", false, true, false, 12)
 	th.divider(ui, x0, box.end.x - pad, y + 40)
 
-	# Section 1: Window Mode
-	y += 54.0
-	th.txt(ui, "bold", Vector2(x0, y + 12), "显示模式", 14, th.c("ink_title"))
-	th.txt(ui, "body", Vector2(x0 + 78, y + 12), "快捷键 F11 或 Alt+Enter 可在任意界面一键切换全屏 / 窗口", 11, th.c("ink_muted"))
-	y += 22.0
-	var m_gap := 12.0
-	var m_w := (inner_w - m_gap * 2.0) / 3.0
-	for mi in range(disp.WINDOW_MODES.size()):
-		var m_item: Dictionary = disp.WINDOW_MODES[mi]
-		var mid := str(m_item["id"])
-		var active: bool = (str(disp.window_mode) == mid)
-		var mr := Rect2(x0 + float(mi) * (m_w + m_gap), y, m_w, 42.0)
-		th.btn(ui, hits, "disp_mode:%s" % mid, mr, str(m_item["label"]) + ("  ✓" if active else ""), active, true, active, 14)
-		if active:
-			th.corner_ticks(ui, mr, th.c("border_gold"), 6.0)
+	var is_mob: bool = disp.is_mobile()
+	var touch_mode := "auto"
+	if "touch_controls" in ui and ui.touch_controls != null:
+		touch_mode = str(ui.touch_controls.mode)
+	var aim_guigu: bool = bool(ui.brotato.guigu_mode) if ("brotato" in ui and ui.brotato != null) else true
 
-	# Section 2: Resolution Presets (2 x 5 Grid)
-	y += 58.0
-	th.txt(ui, "bold", Vector2(x0, y + 12), "窗口分辨率", 14, th.c("ink_title"))
-	th.txt(ui, "body", Vector2(x0 + 92, y + 12), "点击预设即时切换并居中 · 支持自由拖拽窗口边缘缩放 · 全屏时自动原生高清渲染", 11, th.c("ink_muted"))
-	y += 22.0
-	var cols := 5
-	var r_gap := 10.0
-	var r_w := (inner_w - r_gap * float(cols - 1)) / float(cols)
-	var r_h := 56.0
-	for ri in range(disp.RESOLUTIONS.size()):
-		var res_item: Dictionary = disp.RESOLUTIONS[ri]
-		var rw := int(res_item["w"])
-		var rh := int(res_item["h"])
-		var rcol := ri % cols
-		var rrow := int(ri / cols)
-		var rr := Rect2(x0 + float(rcol) * (r_w + r_gap), y + float(rrow) * (r_h + 10.0), r_w, r_h)
-		var is_sel: bool = (int(disp.resolution.x) == rw and int(disp.resolution.y) == rh)
-		var is_native := (scr.x == rw and scr.y == rh)
-		var is_rec := (rec_sz.x == rw and rec_sz.y == rh)
-		var exceeds := (rw > scr.x or rh > scr.y)
-		var hovered := "pointer" in ui and rr.has_point(ui.pointer)
-		th.panel(ui, rr, "bg_card_alt" if (is_sel or hovered) else "bg_sidebar",
-			"accent" if (is_sel or hovered) else ("border_gold" if is_native else "border_warm"),
-			2.0 if is_sel else 1.1)
-		if is_sel:
-			ui.draw_rect(Rect2(rr.position.x + 1, rr.position.y + 1, rr.size.x - 2, 3.0), th.c("accent"), true)
-			th.corner_ticks(ui, rr, th.c("border_gold"), 5.5)
-		th.txt(ui, "bold", rr.position + Vector2(12, 24), "%d × %d" % [rw, rh], 14,
-			th.c("ink_title") if not exceeds else th.c("ink_muted"))
-		var tag_s := str(res_item["tag"])
-		if is_native:
-			tag_s = "屏幕原生 · " + tag_s.split(" ")[0]
-		elif is_rec:
-			tag_s = "推荐窗口 · " + tag_s.split(" ")[0]
-		elif exceeds:
-			tag_s = "高于本屏"
-		th.txt(ui, "body", rr.position + Vector2(12, 44), tag_s, 10,
-			th.c("accent") if (is_sel or is_native or is_rec) else th.c("ink_muted"))
-		hits.append({"id": "disp_res:%dx%d" % [rw, rh], "rect": rr, "enabled": true})
+	if is_mob:
+		# Mobile: Replace desktop Window Mode & Resolution grid with Touch & Control card
+		y += 54.0
+		var mc := Rect2(x0, y, inner_w, 248.0)
+		th.panel(ui, mc, "bg_sidebar", "border_gold", 1.2)
+		ui.draw_rect(Rect2(mc.position.x + 1, mc.position.y + 1, mc.size.x - 2, 3.0), th.c("accent"), true)
+		th.txt(ui, "bold", mc.position + Vector2(18, 28), "安卓触控与操控设置", 15, th.c("ink_title"))
+		th.txt(ui, "body", mc.position + Vector2(18, 52), "系统返回键可关闭弹窗 / 暂停战斗；切后台时自动暂停并保存当前进度。", 12, th.c("ink_muted"))
+		var mx0 := mc.position.x + 18.0
+		var mw_in := mc.size.x - 36.0
+		var my := mc.position.y + 72.0
+		th.txt(ui, "bold", Vector2(mx0, my + 24), "虚拟摇杆", 13, th.c("ink_primary"))
+		var tm_opts := [["auto", "自动（触控时开启）"], ["on", "始终开启"], ["off", "关闭"]]
+		var tm_w := (mw_in - 92.0 - 16.0) / 3.0
+		for ti in range(tm_opts.size()):
+			var tid := str(tm_opts[ti][0])
+			var tsel := (touch_mode == tid)
+			th.btn(ui, hits, "set_touch_mode:%s" % tid, Rect2(mx0 + 92.0 + float(ti) * (tm_w + 8.0), my, tm_w, 40.0),
+				str(tm_opts[ti][1]), tsel, true, tsel, 12)
+		my += 58.0
+		th.txt(ui, "bold", Vector2(mx0, my + 24), "默认御蛊", 13, th.c("ink_primary"))
+		var aim_w := (mw_in - 92.0 - 12.0) * 0.5
+		th.btn(ui, hits, "hud_aim", Rect2(mx0 + 92.0, my, aim_w, 40.0),
+			"自发御蛊（推荐触控）" + ("  ✓" if not aim_guigu else ""), not aim_guigu, true, not aim_guigu, 12)
+		th.btn(ui, hits, "hud_aim", Rect2(mx0 + 92.0 + aim_w + 12.0, my, aim_w, 40.0),
+			"心念御蛊（右半屏瞄准）" + ("  ✓" if aim_guigu else ""), aim_guigu, true, aim_guigu, 12)
+		my += 52.0
+		th.txt(ui, "bold", Vector2(mx0, my + 24), "渲染模式", 13, th.c("ink_primary"))
+		var r_sel_vp: bool = (str(disp.mobile_render_mode) == "viewport")
+		th.btn(ui, hits, "disp_mobile_render:viewport", Rect2(mx0 + 92.0, my, aim_w, 38.0),
+			"性能 800p（省电稳帧）" + ("  ✓" if r_sel_vp else ""), r_sel_vp, true, r_sel_vp, 12)
+		th.btn(ui, hits, "disp_mobile_render:native", Rect2(mx0 + 92.0 + aim_w + 12.0, my, aim_w, 38.0),
+			"原生高分（画面更锐）" + ("  ✓" if not r_sel_vp else ""), not r_sel_vp, true, not r_sel_vp, 12)
+		my += 48.0
+		th.txt(ui, "body", Vector2(mx0, my + 10), "提示：非战斗界面全部支持单指点选；战斗中左手拖动摇杆走位，右手点击技能与炼化。", 11, th.c("ink_muted"))
+		y += 248.0 + 16.0
+	else:
+		# Section 1: Window Mode
+		y += 54.0
+		th.txt(ui, "bold", Vector2(x0, y + 12), "显示模式", 14, th.c("ink_title"))
+		th.txt(ui, "body", Vector2(x0 + 78, y + 12), "快捷键 F11 或 Alt+Enter 可在任意界面一键切换全屏 / 窗口", 11, th.c("ink_muted"))
+		y += 22.0
+		var m_gap := 12.0
+		var m_w := (inner_w - m_gap * 2.0) / 3.0
+		for mi in range(disp.WINDOW_MODES.size()):
+			var m_item: Dictionary = disp.WINDOW_MODES[mi]
+			var mid := str(m_item["id"])
+			var active: bool = (str(disp.window_mode) == mid)
+			var mr := Rect2(x0 + float(mi) * (m_w + m_gap), y, m_w, 42.0)
+			th.btn(ui, hits, "disp_mode:%s" % mid, mr, str(m_item["label"]) + ("  ✓" if active else ""), active, true, active, 14)
+			if active:
+				th.corner_ticks(ui, mr, th.c("border_gold"), 6.0)
 
-	# Section 3: 2-Column Display/Performance & Visual/Theme Cards
-	y += r_h * 2.0 + 26.0
+		# Section 2: Resolution Presets (2 x 5 Grid)
+		y += 58.0
+		th.txt(ui, "bold", Vector2(x0, y + 12), "窗口分辨率", 14, th.c("ink_title"))
+		th.txt(ui, "body", Vector2(x0 + 92, y + 12), "点击预设即时切换并居中 · 支持自由拖拽窗口边缘缩放 · 全屏时自动原生高清渲染", 11, th.c("ink_muted"))
+		y += 22.0
+		var cols := 5
+		var r_gap := 10.0
+		var r_w := (inner_w - r_gap * float(cols - 1)) / float(cols)
+		var r_h := 56.0
+		for ri in range(disp.RESOLUTIONS.size()):
+			var res_item: Dictionary = disp.RESOLUTIONS[ri]
+			var rw := int(res_item["w"])
+			var rh := int(res_item["h"])
+			var rcol := ri % cols
+			var rrow := int(ri / cols)
+			var rr := Rect2(x0 + float(rcol) * (r_w + r_gap), y + float(rrow) * (r_h + 10.0), r_w, r_h)
+			var is_sel: bool = (int(disp.resolution.x) == rw and int(disp.resolution.y) == rh)
+			var is_native := (scr.x == rw and scr.y == rh)
+			var is_rec := (rec_sz.x == rw and rec_sz.y == rh)
+			var exceeds := (rw > scr.x or rh > scr.y)
+			var hovered := "pointer" in ui and rr.has_point(ui.pointer)
+			th.panel(ui, rr, "bg_card_alt" if (is_sel or hovered) else "bg_sidebar",
+				"accent" if (is_sel or hovered) else ("border_gold" if is_native else "border_warm"),
+				2.0 if is_sel else 1.1)
+			if is_sel:
+				ui.draw_rect(Rect2(rr.position.x + 1, rr.position.y + 1, rr.size.x - 2, 3.0), th.c("accent"), true)
+				th.corner_ticks(ui, rr, th.c("border_gold"), 5.5)
+			th.txt(ui, "bold", rr.position + Vector2(12, 24), "%d × %d" % [rw, rh], 14,
+				th.c("ink_title") if not exceeds else th.c("ink_muted"))
+			var tag_s := str(res_item["tag"])
+			if is_native:
+				tag_s = "屏幕原生 · " + tag_s.split(" ")[0]
+			elif is_rec:
+				tag_s = "推荐窗口 · " + tag_s.split(" ")[0]
+			elif exceeds:
+				tag_s = "高于本屏"
+			th.txt(ui, "body", rr.position + Vector2(12, 44), tag_s, 10,
+				th.c("accent") if (is_sel or is_native or is_rec) else th.c("ink_muted"))
+			hits.append({"id": "disp_res:%dx%d" % [rw, rh], "rect": rr, "enabled": true})
+
+		# Section 3: 2-Column Display/Performance & Visual/Theme Cards
+		y += r_h * 2.0 + 26.0
 	var card_gap := 16.0
 	var card_w := (inner_w - card_gap) * 0.5
-	var card_h := 204.0
+	var card_h := 214.0 if not is_mob else 204.0
 
 	# Left Card: Aspect Ratio, VSync, FPS Cap
 	var lc := Rect2(x0, y, card_w, card_h)
@@ -332,7 +375,19 @@ func draw_settings(ui: CanvasItem, th, disp, detail: int, detail_names: Array, s
 
 	ry += 38.0
 	var cur_theme_lbl: String = th.preset_label(str(th.config.get("preset", th.DEFAULT_PRESET)))
-	th.btn(ui, hits, "open_theme_from_settings", Rect2(rx, ry, rw_in, 34), "界面主题配色（当前：%s） →" % cur_theme_lbl, false, true, false, 12)
+	th.btn(ui, hits, "open_theme_from_settings", Rect2(rx, ry, rw_in, 30 if not is_mob else 34), "界面主题配色（当前：%s） →" % cur_theme_lbl, false, true, false, 12)
+
+	if not is_mob:
+		ry += 35.0
+		th.txt(ui, "body", Vector2(rx, ry + 17), "触控摇杆", 11, th.c("ink_muted"))
+		var tm_items := [["auto", "自动"], ["on", "开启"], ["off", "关闭"]]
+		var t_w := (rw_in - 64.0 - 12.0) / 3.0
+		for ti in range(tm_items.size()):
+			var tid := str(tm_items[ti][0])
+			var t_sel := (touch_mode == tid)
+			th.btn(ui, hits, "set_touch_mode:%s" % tid,
+				Rect2(rx + 64.0 + float(ti) * (t_w + 6.0), ry, t_w, 25),
+				str(tm_items[ti][1]), t_sel, true, t_sel, 11)
 
 	# Footer Actions
 	var fy := box.end.y - 54.0

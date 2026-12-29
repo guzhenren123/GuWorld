@@ -48,14 +48,12 @@ static func ink_color(th) -> Color:
 
 static func style_for(_from_in: String, to_in: String) -> String:
 	match to_in:
-		"setup":
+		"setup", "shop", "hub":
 			return STYLE_SCROLL
-		"awaken", "levelup", "gallery":
+		"awaken", "levelup", "gallery", "meta":
 			return STYLE_BLOOM
-		"wave":
+		"wave", "dungeon":
 			return STYLE_SHUTTER
-		"shop":
-			return STYLE_SCROLL
 		_:
 			return STYLE_VEIL
 

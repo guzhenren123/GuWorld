@@ -6,7 +6,7 @@
 
 ![GuWorld 运行时架构。主场景驱动阶段，阶段协调一局数据和单波模拟，视听层读取状态，存档分别保存局内与战斗数据。](architecture.svg)
 
-从 [main.gd](../app/main.gd) 沿字面量 `extends`、`preload` 和 `load` 递归去重，本次盘点得到 51 个脚本、115 条脚本引用。`app/` 有 27 个，`rules/brotato/` 有 23 个，`adapters/` 有 1 个。总图按运行职责归组。场景节点、动态资源、JSON、着色器及测试脚本另计。文中用文件名的驼峰形式指代脚本，例如 RunState 对应 `run_state.gd`。
+从 [main.gd](../app/main.gd) 沿字面量 `extends`、`preload` 和 `load` 递归去重，当前运行时包含 `app/`（含 `app/ui/` 三处视图拆分、`app/compendium/` 四处宝鉴子视图、青茅大厅 `app/hub/`、秘境地牢 `app/dungeon/`、阶段转场 `phase_transition.gd` / `wave_outro.gd` 与宿命传承 `meta_ui.gd`）、`rules/`（`brotato/` 模块拆分、`hub/`、`dungeon/`）及 `adapters/`。总图按运行职责归组。场景节点、动态资源、JSON、着色器及测试脚本另计。文中用文件名的驼峰形式指代脚本，例如 RunState 对应 `run_state.gd`。
 
 ## 一局流程
 
@@ -48,7 +48,7 @@ stateDiagram-v2
 
 ### 一帧从输入到显示
 
-1. `Main._input` 分发全局键和鼠标。绘制时收集的点击区域按逆序检查，顶层窗口优先。按钮经 `_act → dispatch → on_action`，按键经 `handle_key → on_key`。右键目标、短按瞄准与冲刺缓存到下个物理帧。
+1. `Main._input` 分发全局键和鼠标。绘制时收集的点击区域按逆序检查，顶层窗口优先。按钮经 `_act → dispatch → on_action`，按键经 `handle_key → on_key`，并由 `on_key` 统一转发到 `on_action`（保证快捷键与鼠标按钮共用一套动作逻辑）。右键目标、短按瞄准与冲刺缓存到下个物理帧。
 2. `Main._physics_process` 以 60 Hz 驱动 `step_wave → tick`。`DepthCamera.unproject` 把屏幕目标映射到战场。`BattleMotion.before_step / after_step` 记录插值所需的前后位置。
 3. `ArenaSim.step` 将单步时间限制在 0 至 0.05 秒。先处理震屏、冲刺缓冲与命中停顿，再处理计时、状态、战场事件、移动、回元和刷怪。之后处理蛊虫、杀招、弹道、敌人、拾取、特效，最后检查波末。命中停顿可以提前返回。
 4. `Main._process` 负责插值采样、贴图加载和背景音乐。波间用 `step_idle` 推进圆环和解石动画。`_draw` 根据阶段绘制战场、HUD 或菜单。战斗坐标保持二维，2.5D 投影发生在显示侧。
@@ -59,9 +59,9 @@ stateDiagram-v2
 
 | 关心的内容 | 状态在哪里 | 修改从哪里开始 |
 |---|---|---|
-| 当前阶段、选人、形貌、瞄准模式 | [BrotatoUI](../app/brotato_ui.gd) 的 `phase`、`setup_*`、`heroes`、`guigu_mode` | `start_new_run`、`on_action`、`tick` 和 [heroes.gd](../app/heroes.gd) |
-| 一整局的经济、装备、修行、升级、商店、随机序列 | [RunState](../rules/brotato/run_state.gd) | 先看 `_init`、`compute_stats`、`start_wave_prep`、`finish_wave`，再找具体规则 |
-| 玩家位置和生命、敌群、弹道、事件和引导 | [ArenaSim](../rules/brotato/arena_sim.gd) 的单波状态 | `step`、`_damage_enemy`、`_kill_enemy`。杀招冷却和本波击杀等统计在 `sim.run` |
+| 当前阶段、选人、形貌、瞄准模式 | [BrotatoUI](../app/brotato_ui.gd) 的 `phase`、`setup_*`、`heroes`、`guigu_mode` | `start_new_run`、`on_key`、`on_action`、`tick` 和 [heroes.gd](../app/heroes.gd)；各阶段绘制已拆至 [setup_awaken_view.gd](../app/ui/setup_awaken_view.gd)、[battle_renderer.gd](../app/ui/battle_renderer.gd)、[levelup_end_view.gd](../app/ui/levelup_end_view.gd) |
+| 一整局的经济、装备、修行、升级、商店、随机序列 | [RunState](../rules/brotato/run_state.gd)（薄代理层） | 经济与波次结算见 [economy_rules.gd](../rules/brotato/economy_rules.gd)，槽位/本命/温养/拆解见 [slot_manager.gd](../rules/brotato/slot_manager.gd)，属性与耗元聚合见 [stat_aggregator.gd](../rules/brotato/stat_aggregator.gd) |
+| 玩家位置和生命、敌群、弹道、事件和引导 | [ArenaSim](../rules/brotato/arena_sim.gd) 的单波状态 | `step`、`_damage_enemy`、`_kill_enemy`；拾取与场景物受击见 [arena_pickups.gd](../rules/brotato/arena_pickups.gd)，武器与杀招调度见 [cast_scheduler.gd](../rules/brotato/cast_scheduler.gd) |
 | 宝鉴页签、选中槽位、付费后的炉次 | [CompendiumUI](../app/compendium_ui.gd) 与 [RefinementUI](../app/refinement_ui.gd) | `handle_action`、`open_session`、`trigger_drop`。已封存蛊胚在 `run.refinement.embryos` |
 | 静态定义、本机偏好 | [ModCatalog](../rules/brotato/mod_catalog.gd) 与 [ModCatalogExt](../rules/brotato/mod_catalog_ext.gd) 读内容，[Main](../app/main.gd) 和 [Themes](../app/themes.gd) 管理偏好 | 改数据查 `content/mod/`，改显示和音量查 `graphics.cfg`，配色另存 `ri_ui_theme_v1.json` |
 
@@ -84,8 +84,10 @@ stateDiagram-v2
 | 变更目的 | 规则入口 |
 |---|---|
 | 改攻防、移动与操控 | [canon_combat.gd](../rules/brotato/canon_combat.gd) 处理主动催动、引导、反噬与元海潮涌。[control_gu.gd](../rules/brotato/control_gu.gd) 处理控制效果。右键先尝试杀招，再尝试主攻蛊。 |
+| 改野蛊寄生、逃散和炼化 | [wild_gu.gd](../rules/brotato/wild_gu.gd) 管各战场的蛊种、宿主与炼化状态。`enemy_ai.gd` 在出敌时选定宿主，`arena_sim.gd` 与 `arena_events.gd` 处理伤害和驯犬引起的离体。战斗存档通过 `event_state.wild_gu` 保存两只蛊的位置、剩余时间和炼化进度。 |
+| 改自动催招与元海支出 | [cast_scheduler.gd](../rules/brotato/cast_scheduler.gd) 选择时机，手动和自动都走 `trigger_killer_move`。`ArenaSim.can_spend_essence` 计入正在凝聚的杀招或正在炼化的野蛊所需真元。成招或炼成时才扣除费用。 |
 | 新增蛊、杀招或延时伤害 | [weapon_and_km.gd](../rules/brotato/weapon_and_km.gd) 负责攻击和杀招效果，[ten_path_combat.gd](../rules/brotato/ten_path_combat.gd) 负责多段攻击与延时任务，[arena_projectiles.gd](../rules/brotato/arena_projectiles.gd) 推进弹道。图形映射见 [gu_vfx_atlas.gd](../rules/brotato/gu_vfx_atlas.gd)。 |
-| 改地图、怪潮与命中 | [arena_events.gd](../rules/brotato/arena_events.gd) 处理场地、矿点和大事件。`ArenaSim._tick_spawner` 生成敌人，[enemy_grid.gd](../rules/brotato/enemy_grid.gd) 支持邻域查询，[hit_feedback.gd](../rules/brotato/hit_feedback.gd) 提供命中反馈。 |
+| 改地图、怪潮与命中 | [arena_events.gd](../rules/brotato/arena_events.gd) 处理场地、矿点和大事件。[enemy_ai.gd](../rules/brotato/enemy_ai.gd) 负责刷怪、行为状态、招式弹幕与 7 大原著首领二阶段机制（半血触发 `0.35s` 蓄势减伤 70% 与免击退霸体，按战场释放天雷点名、崩石连震、熔流焦土、骨火焚途、裂碑震岳、狂雷唤犬、太古泥沼），[enemy_grid.gd](../rules/brotato/enemy_grid.gd) 支持邻域查询，[hit_feedback.gd](../rules/brotato/hit_feedback.gd) 提供命中反馈。 |
 | 改转数、十绝体与魂魄 | [cultivation_v2.gd](../rules/brotato/cultivation_v2.gd)、[extreme_system.gd](../rules/brotato/extreme_system.gd)、[soul_system.gd](../rules/brotato/soul_system.gd)。魂值达到 100、700、2500 分别解锁第 2、3、4 个攻击槽，另有防御、移动、控制各 1 槽，合计 4 至 7 槽。 |
 | 改流派、配方与难度 | [dao_traits.gd](../rules/brotato/dao_traits.gd) 管感悟与流派效果，[dao_talent_tree.gd](../rules/brotato/dao_talent_tree.gd) 管天赋，[refinement_system.gd](../rules/brotato/refinement_system.gd) 管炉次、保底和蛊胚。[difficulty.gd](../rules/brotato/difficulty.gd) 的四档参数同时影响经济与战斗。 |
 
@@ -147,7 +149,7 @@ sequenceDiagram
 - [content/mod](../content/mod/) 是当前运行内容。`ModCatalog.load_all` 读取 `characters`、`weapons`、`items`、`killer_moves`、`arenas`、`recipes`、`paths`、`control_gu`、`utility_gu` 九张表。控制蛊与功能蛊经 `_register_utility` 注册，因此运行时武器数量包含新增的可装备蛊。当前加载结果为 3 位蛊师、97 项可装备定义、94 条基础物品、25 门杀招、7 张地图和 39 个流派名称。
 - `ModCatalogExt.ensure_loaded` 另读 `physiques`、`themes`、`recipes_full` 和 `tutorial`。修改圆环炼蛊配方要查 [recipes_full.json](../content/mod/recipes_full.json)。形貌、人物动作和怪物图集分别参见 [英雄说明](heroes.md) 与 [怪物目录](../art/source/enemy_catalog.json)。
 - [import_local_starter.py](../tools/import_local_starter.py) 的输入和导出目录写在文件开头。完整导入会覆盖多张表和图片，先核对本机路径及自定义差异。`--gu-only` 和 `--sword-set` 可以缩小导入范围。怪物图集通过 [build_enemy_atlas.gd](../tools/build_enemy_atlas.gd) 生成，脚本后追加 `-- --check` 可检查产物。
-- **旧原型**　[旧内容目录](../rules/catalog.gd)、[Journey](../rules/run/journey.gd)、[营地](../app/camp.gd)、[野外](../app/field.gd)、[图鉴](../app/guide.gd) 和 [回放](../adapters/replay.gd) 没有接入当前主场景。`content/` 外层的 `gu.json`、`recipes.json`、`routes.json`、`supplies.json` 服务于原型。[早期方案](standalone-gu-roguelite-plan.md) 和 [青茅山图鉴](catalog.md) 可以查设计沿革。
+- **历史方案文档**：早期未接入主场景的旧原型脚本、数据、测试与工具（`app/{camp,field,guide}.gd`、`rules/catalog.gd`、`rules/{combat,cultivator,economy,gu,refinement,run}/`、`adapters/replay.gd`、`content/{gu,recipes,routes,supplies}.json`、`tests/{camp,combat,content,continuity,core,journey,replay,screens}.gd`、`tools/{guide,pilot,report,simulate}.gd`）已彻底清理；仅保留[早期方案](standalone-gu-roguelite-plan.md)和[青茅山图鉴](catalog.md)作为设计沿革参考。
 
 ## 测试与发布
 
@@ -161,6 +163,7 @@ sequenceDiagram
 | 想验证的改动 | 优先查看的用例 |
 |---|---|
 | 商店、升转、战斗、难度、界面动作 | [tests/brotato.gd](../tests/brotato.gd) |
+| 野蛊、杀招凝聚、反噬、散手与战斗提示 | [tests/gu_combat.gd](../tests/gu_combat.gd) 支持 `-- --hunt` 追加七张地图共 77 个首波实战场景，图形模式可用 `-- --capture` 留下截图。 |
 | F5/F9、旧版兼容、锁货、本命、升级、胜利、炼蛊、七战场连续性 | [tests/save_resume.gd](../tests/save_resume.gd) 通过真实主场景连读临时档，检查首领、杀招引导、风道回旋和盗道钩索在相同输入下的结果。`--capture` 还会保存三套 HUD 的暂停画面 |
 | 人物形貌、怪物图集 | [tests/heroes.gd](../tests/heroes.gd) 和 [tests/enemy_art.gd](../tests/enemy_art.gd) |
 | 2D 与 2.5D 规则一致、投影、性能和截图 | [tests/depth_25d.gd](../tests/depth_25d.gd)，`--capture` 增加实机绘制回归 |
@@ -171,5 +174,5 @@ sequenceDiagram
 ## 后续维护优先级
 
 1. **新增状态时先定归属。** 跨波数据补 `RunSerializer`，本波数据补 `ArenaSnapshot`，会改变资源的交互补界面恢复逻辑。每次新增都应验证读档后一帧以及下一波，防止只恢复显示值。
-2. **把按键和点击汇入同一动作。** 部分战斗操作在 `on_key` 和 `on_action` 中各有一份实现。以后改键优先统一动作，再同步 HUD、教程和打包说明。炼蛊投料已走同一路径。
-3. **分离阶段切换和绘制。** `BrotatoUI` 同时负责编排、保存和大量绘制。下一步可先分出升级与终局绘制，保留 `tick` 与 `open_save` 作为可测试入口。`ArenaSim` 的战斗顺序先由续战对照测试约束，再逐项拆出敌人行为。
+2. **已完成的基础拆分（保持零循环 `preload` 与薄代理边界）。** `BrotatoUI.on_key` 已统一转发至 `on_action`；界面绘制已拆至 `app/ui/{setup_awaken_view,battle_renderer,levelup_end_view}.gd` 与 `app/compendium/`；`RunState` 已拆出 `economy_rules.gd`、`slot_manager.gd`、`stat_aggregator.gd`；`ArenaSim` 已拆出 `enemy_ai.gd`、`arena_pickups.gd`、`cast_scheduler.gd`、`canon_combat.gd`、`arena_projectiles.gd`；旧原型代码与数据已彻底清除。
+3. **后续可扩展方向。** 可在 `enemy_ai.gd` 中继续扩展原著荒兽、蛊师敌人和三阶段终局首领，或根据真人盲测观察表继续微调开局引导与数值曲线。

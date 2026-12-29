@@ -47,6 +47,11 @@ class PngJob:
 		if FileAccess.file_exists(path):
 			var decoded := Image.new()
 			if decoded.load_png_from_buffer(FileAccess.get_file_as_bytes(path)) == OK:
+				if decoded.get_width() >= 32 and decoded.get_height() >= 32:
+					if decoded.detect_alpha() != Image.ALPHA_NONE:
+						decoded.fix_alpha_edges()
+					if not (OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios")):
+						decoded.generate_mipmaps()
 				image = decoded
 
 
@@ -63,6 +68,27 @@ func prepare(id: String) -> void:
 	var job := PngJob.new(id)
 	job.task = WorkerThreadPool.add_task(job.decode, false, "Prepare " + id.get_file())
 	_loading[id] = job
+
+
+func trim_arena_textures(keep_paths: Array[String]) -> int:
+	var removed := 0
+	var to_drop: Array[String] = []
+	for k in textures:
+		var key := str(k)
+		if key.begins_with("res://art/mod/arenas/") and key not in keep_paths:
+			to_drop.append(key)
+	for key in to_drop:
+		textures.erase(key)
+		removed += 1
+	return removed
+
+
+# The expedition owns one large backdrop at a time. Keep the small shared UI set.
+func trim_dungeon_textures(keep_floor: String) -> void:
+	for id in textures.keys():
+		if str(id).begins_with("res://art/mod/dungeon/") and id != keep_floor:
+			if keep_floor.is_empty() or str(id).get_file() not in ["atlas.png", "gate.png", "boss.png"]:
+				textures.erase(id)
 
 
 func advance_loading() -> void:
@@ -89,7 +115,12 @@ func _texture(id: String) -> Texture2D:
 		else:
 			job = PngJob.new(id)
 			job.decode()
-		textures[id] = ImageTexture.create_from_image(job.image) if job.image != null else null
+		if job.image != null:
+			textures[id] = ImageTexture.create_from_image(job.image)
+		elif ResourceLoader.exists(job.path):
+			textures[id] = ResourceLoader.load(job.path) as Texture2D
+		else:
+			textures[id] = null
 	return textures[id]
 
 # Keep UI icons aligned to the pixel grid. Moving art shares the fractional

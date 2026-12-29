@@ -10,19 +10,25 @@ const CONTROL_GU = preload("res://rules/brotato/control_gu.gd")
 const SOUL = preload("res://rules/brotato/soul_system.gd")
 const DAO = preload("res://rules/brotato/dao_traits.gd")
 const EVENTS = preload("res://rules/brotato/arena_events.gd")
+const LUCK_AMBUSH = preload("res://rules/brotato/luck_ambush.gd")
+const WILD_GU = preload("res://rules/brotato/wild_gu.gd")
 const CANON_COMBAT = preload("res://rules/brotato/canon_combat.gd")
 const PROJECTILES = preload("res://rules/brotato/arena_projectiles.gd")
+const PICKUPS = preload("res://rules/brotato/arena_pickups.gd")
+const CAST_SCHED = preload("res://rules/brotato/cast_scheduler.gd")
 const WEAPON_KM = preload("res://rules/brotato/weapon_and_km.gd")
 const GU_VFX = preload("res://rules/brotato/gu_vfx_atlas.gd")
 const ENEMY_GRID = preload("res://rules/brotato/enemy_grid.gd")
-const BOSS_HP_BY_WAVE := {5: 640, 10: 1240, 15: 2450, 20: 5600}
+const FLAW = preload("res://rules/brotato/flaw_system.gd")
+const ENEMY_AI = preload("res://rules/brotato/enemy_ai.gd")
+const BOSS_HP_BY_WAVE := ENEMY_AI.BOSS_HP_BY_WAVE
 const HIT_FEEDBACK = preload("res://rules/brotato/hit_feedback.gd")
 const HIT_POSE_MIN_GAP := 0.094
 const HIT_BURST_LIMIT := 6.0
 const HIT_BURSTS_PER_SECOND := 28.0
 const FLOAT_LIMIT := 48
-const CHARGE_TIME := 0.30
-const CHARGE_SPEED := 410.0
+const CHARGE_TIME := ENEMY_AI.CHARGE_TIME
+const CHARGE_SPEED := ENEMY_AI.CHARGE_SPEED
 const STAMINA_MAX := 100.0
 const DASH_STAMINA_COST := 35.0
 const STAMINA_RECOVERY_DELAY := 0.80
@@ -32,18 +38,8 @@ const STONE_ABSORB_COOLDOWN := 6.0
 const ESSENCE_RECOVERY_DELAY := 0.85
 const ESSENCE_ACTIVE_REGEN_RATIO := 0.50
 const ESSENCE_LOW_REGEN_RATIO := 0.75
-const ENEMY_DECAY_TIMERS := [
-	"spawn_t", "flash_t", "slow_t", "law_mark_t", "haunted_t", "star_mark_t", "dream_mark_t", "wisdom_mark_t",
-]
-const ENEMY_ATTACKS := {
-	"shooter": ["aimed"],
-	"hound_shooter": ["fan"],
-	"charger": ["lunge"],
-	"tank": ["stomp"],
-	"hound_tank": ["stomp"],
-	"elite": ["lunge"],
-	"boss": ["fan", "slam", "ring"],
-}
+const ENEMY_DECAY_TIMERS := ENEMY_AI.ENEMY_DECAY_TIMERS
+const ENEMY_ATTACKS := ENEMY_AI.ENEMY_ATTACKS
 const FLANK_SLOTS := [
 	[Vector2(42, 6)], [Vector2(-46, 8), Vector2(46, 8)],
 	[Vector2(-48, 12), Vector2(48, 12), Vector2(0, -40)],
@@ -56,10 +52,10 @@ const FLANK_SLOTS := [
 var run
 const ARENA_SIZE := Vector2(2220.0, 1410.0)
 const HALF := ARENA_SIZE * 0.5
-const MAX_ENEMIES := 96
-const SPAWN_RING_MIN := 480.0
-const SPAWN_RING_MAX := 760.0
-const SPAWN_SAFE_DIST := 380.0
+const MAX_ENEMIES := ENEMY_AI.MAX_ENEMIES
+const SPAWN_RING_MIN := ENEMY_AI.SPAWN_RING_MIN
+const SPAWN_RING_MAX := ENEMY_AI.SPAWN_RING_MAX
+const SPAWN_SAFE_DIST := ENEMY_AI.SPAWN_SAFE_DIST
 var arena_rect := Rect2(Vector2.ZERO, ARENA_SIZE)
 var elapsed := 0.0
 var wave_duration := 25.0
@@ -165,14 +161,19 @@ var fx_floats: Array = []
 
 var _grid := ENEMY_GRID.new()
 var _nearby: Array = []
+var _frame_enemies_buf: Array = []
 var _visual_rng := RandomNumberGenerator.new()
 var _hit_burst_budget := HIT_BURST_LIMIT
 var _next_hit_shake := 0.0
 var _hit_seq := 0
 var _hit_dedup: Dictionary = {}
+var _fail_hint_cd := 0.0
 var banner_text := ""
 var banner_timer := 0.0
 var aperture_ruptured := false
+var practice_mode := false
+var external_spawner := false
+var dummy_hits: Array = []
 var _cicada_checkpoint: Dictionary = {}
 var _cicada_rng_state := 0
 var _cicada_rewind_pending := false
@@ -182,7 +183,7 @@ var _difficulty: Dictionary
 enum Start { NEW_WAVE, PREPARED, RESUME }
 
 
-func _init(p_run, start: int = Start.NEW_WAVE) -> void:
+func _init(p_run, start: int = Start.NEW_WAVE, replay: Dictionary = {}) -> void:
 	run = p_run
 	_difficulty = run.DIFFICULTY.profile(run.difficulty_id)
 	_visual_rng.seed = run.rng.seed + run.wave
@@ -200,6 +201,15 @@ func _init(p_run, start: int = Start.NEW_WAVE) -> void:
 	time_left = wave_duration
 	_sync_weapon_arrays()
 	EVENTS.setup_arena(self)
+	if replay.has("ambush_plan"):
+		if not replay.ambush_plan.is_empty():
+			event_state.ambush = replay.ambush_plan.duplicate(true)
+		run.rng.state = replay.opening_rng
+	else:
+		LUCK_AMBUSH.try_schedule_survival(self)
+	if not _cicada_checkpoint.is_empty() and run.game_mode != "dungeon":
+		_cicada_checkpoint.ambush_plan = event_state.get("ambush", {}).duplicate(true)
+		_cicada_checkpoint.opening_rng = run.rng.state
 
 
 func rewind_with_cicada():
@@ -211,13 +221,18 @@ func rewind_with_cicada():
 	run.rng.state = _cicada_rng_state
 	run.cicada_uses += 1
 	run.cicada_last_wave = run.wave
+	if run.is_hardcore():
+		run.cult["heaven_gaze"] = mini(2, int(run.cult.get("heaven_gaze", 0)) + 1)
 	run.cult["zhenyuan"] = maxf(0.0, float(run.cult["zhenyuan"]) - float(run.cult["zuida_zhenyuan"]) * 0.20)
 	run.cult["purified_essence"] = CULT_V2.get_purified_essence(run.cult)
-	var rewound = get_script().new(run, Start.PREPARED)
+	var rewound = get_script().new(run, Start.PREPARED, _cicada_checkpoint)
 	rewound.visual_fx_enabled = visual_fx_enabled
 	rewound.hold_gu_fire = hold_gu_fire
+	rewound.km_channel_enabled = km_channel_enabled
+	rewound.combat_mode = combat_mode
 	rewound._spawn_ring(rewound.player_pos, 150.0, Color("8bf7e6"), 0.8, "res://art/mod/vfx/vfx_cicada_rebirth_dial.png")
-	rewound.banner_text = "春秋蝉 · 回到本波开场 · 气运 -%d · 剩 %d 次" % [run.CICADA_LUCK_COST, 2 - run.cicada_uses]
+	var gaze_note := " · 天意注视 +1" if run.is_hardcore() else ""
+	rewound.banner_text = "春秋蝉 · 回到本波开场 · 气运 -%d%s · 剩 %d 次" % [run.cicada_luck_penalty_per_use(), gaze_note, 2 - run.cicada_uses]
 	rewound.banner_timer = 2.8
 	return rewound
 
@@ -291,7 +306,7 @@ func km_channel_name() -> String:
 func km_channel_has_guard_or_poise() -> bool:
 	if km_channel.is_empty():
 		return false
-	return int(km_channel.get("poise", 0)) > 0 or elapsed < utility_guard_until
+	return int(km_channel.get("poise", 0)) > 0 or (elapsed < utility_guard_until and not utility_guard_rear_only)
 
 
 func is_stone_vulnerable() -> bool:
@@ -396,9 +411,12 @@ func step(dt: float, move_vec: Vector2 = Vector2.ZERO, manual_aim: bool = false,
 
 	elapsed += sdt
 	_hit_burst_budget = minf(HIT_BURST_LIMIT, _hit_burst_budget + sdt * HIT_BURSTS_PER_SECOND)
-	time_left = maxf(0.0, time_left - sdt)
+	if not practice_mode and not external_spawner:
+		time_left = maxf(0.0, time_left - sdt)
 	if banner_timer > 0.0:
 		banner_timer = maxf(0.0, banner_timer - sdt)
+	if _fail_hint_cd > 0.0:
+		_fail_hint_cd = maxf(0.0, _fail_hint_cd - sdt)
 	invuln_timer = maxf(0.0, invuln_timer - sdt)
 	dash_cd = maxf(0.0, dash_cd - sdt)
 	_recover_stamina(sdt)
@@ -429,6 +447,8 @@ func step(dt: float, move_vec: Vector2 = Vector2.ZERO, manual_aim: bool = false,
 		return
 	EVENTS.tick_events(self, sdt)
 	_tick_zone_hazards(sdt)
+	if player_dead:
+		return
 	cached_stats = run.compute_stats(trait_temp_stats)
 
 	# Clamp HP to potentially modified max_hp
@@ -483,9 +503,16 @@ func step(dt: float, move_vec: Vector2 = Vector2.ZERO, manual_aim: bool = false,
 			_heal_player(1)
 
 	_tick_essence(sdt)
+	if practice_mode:
+		hp = mhp
+		var cap_p: float = float(run.cult.get("zuida_zhenyuan", 440.0))
+		run.cult["zhenyuan"] = minf(cap_p, float(run.cult.get("zhenyuan", cap_p)) + cap_p * 0.85 * sdt)
+		run.cult["depleted_timer"] = 0.0
+		stamina = minf(STAMINA_MAX, stamina + 75.0 * sdt)
 
 	# 4. Enemy Spawning
-	_tick_spawner(sdt)
+	if not practice_mode and not external_spawner:
+		_tick_spawner(sdt)
 
 	right_skill_cd = maxf(0.0, right_skill_cd - sdt)
 	base_guard_cd = maxf(0.0, base_guard_cd - sdt)
@@ -494,122 +521,14 @@ func step(dt: float, move_vec: Vector2 = Vector2.ZERO, manual_aim: bool = false,
 	if combo_timer <= 0.0 and gu_momentum > 0.0:
 		gu_momentum = maxf(0.0, gu_momentum - sdt * 8.0)
 	_tick_km_channel(sdt)
+	WILD_GU.tick(self, sdt)
+	LUCK_AMBUSH.tick(self, sdt)
 	if player_dead:
 		return
 
-	# 5. Flanking Gu Weapons: smooth aiming, recoil/lunge recovery & firing
-	_sync_weapon_arrays()
-	ice_blade_ready_slots = 0
-	var reserve := weapon_essence_reserve()
-	var policy := str(run.cult.get("essence_policy", "balanced"))
-	var is_guigu := combat_mode == "guigu"
-	var ch_mind := mind_concurrency() if not km_channel.is_empty() else 99
-	for i in range(run.weapons.size()):
-		weapon_cds[i] = maxf(0.0, weapon_cds[i] - sdt)
-		weapon_recoil[i] = maxf(0.0, weapon_recoil[i] - sdt * 52.0)
-		weapon_lunge[i] = (weapon_lunge[i] as Vector2).move_toward(Vector2.ZERO, sdt * 195.0)
-		weapon_swing_t[i] = maxf(0.0, weapon_swing_t[i] - sdt)
-		if hold_gu_fire or not run.can_activate_weapon(i):
-			continue
-
-		var w: Dictionary = run.weapons[i]
-		var weapon_id := str(w["id"])
-		var ws: Dictionary = run.effective_weapon_stats(i, cached_stats)
-		var fam_def: Dictionary = run.defs.weapons_by_id.get(weapon_id, {})
-		var reserve_for_slot := 0.0 if policy == "primary_gu" and i == int(run.cult.get("primary_weapon_slot", 0)) else reserve
-		if bool(fam_def.get("utility", false)):
-			var uk := str(fam_def["kind"])
-			if ch_mind <= 1:
-				continue
-			if ch_mind == 2 and uk == "control":
-				continue
-			if not is_guigu and uk == "control" and weapon_cds[i] <= 0.0:
-				_cast_utility(i, fam_def, ws, reserve_for_slot)
-			continue
-		if ch_mind <= 2:
-			continue
-		var w_origin: Vector2 = weapon_world_pos(i)
-		var melee := str(fam_def.get("kind", "ranged")) == "melee" or weapon_id in WEAPON_KM.CENTERED_SLASH_WEAPONS
-		var centered := melee or weapon_id in ["weapon_ri_ice_blade", "weapon_ri_sword_split_light"]
-		var reach := float(ws["range"])
-		var target_reach := WEAPON_KM.melee_reach(self, weapon_id, i, reach) if melee else reach
-		var ref_origin := player_pos if centered else w_origin
-		var tgt: Dictionary = {}
-		var aim_pt: Vector2 = Vector2.ZERO
-		if is_guigu:
-			var gdir := (aim_world - ref_origin).normalized() if (aim_world != Vector2.ZERO and ref_origin.distance_squared_to(aim_world) > 16.0) else facing_dir
-			if gdir.is_zero_approx():
-				gdir = Vector2.RIGHT
-			aim_pt = aim_world if (aim_world != Vector2.ZERO and ref_origin.distance_squared_to(aim_world) > 16.0) else (ref_origin + gdir * maxf(180.0, target_reach * 0.6))
-			tgt = {"pos": aim_pt, "aim_pos": aim_pt, "uid": -1}
-		elif manual_aim and aim_world != Vector2.ZERO:
-			tgt = {"pos": aim_world, "aim_pos": aim_world, "uid": -1}
-			aim_pt = aim_world
-		else:
-			tgt = _best_aim_target(ref_origin, target_reach, -1, not centered)
-			if tgt.is_empty():
-				tgt = _nearest_pillar_target(ref_origin, target_reach)
-			if not tgt.is_empty():
-				aim_pt = tgt["pos"] if centered else predict_target_pos(w_origin, tgt, _weapon_proj_speed(weapon_id, ws))
-
-		var manual_melee_miss := false
-		if not is_guigu and manual_aim and melee and weapon_cds[i] <= 0.0:
-			# The three overlapping sweeps reach past the central sweep on both sides.
-			var spread := WEAPON_KM.WATER_DRAGON_SWEEP_OFFSET if weapon_id == "weapon_ri_three_claw_water_dragon" else 0.0
-			manual_melee_miss = not _has_melee_target(player_pos.direction_to(aim_pt), target_reach, spread)
-		var desired_ang: float = facing_dir.angle()
-		if not tgt.is_empty():
-			desired_ang = (aim_pt - ref_origin).angle()
-		weapon_aim_angles[i] = lerp_angle(weapon_aim_angles[i], desired_ang, clampf(sdt * 28.0, 0.0, 1.0))
-		weapon_angles[i] = weapon_aim_angles[i]
-
-		var want_fire := (not is_guigu) or guigu_fire_held
-		var ready := weapon_cds[i] <= 0.0
-		var ice_windup := visual_fx_enabled and weapon_id == "weapon_ri_ice_blade" and weapon_cds[i] <= ICE_BLADE_READY_TIME
-		if want_fire and (ready or ice_windup) and not tgt.is_empty() and not manual_melee_miss:
-			var w_path: String = str(w.get("path", fam_def.get("path", "moon")))
-			var ess_cost: float = run.weapon_essence_cost(i, ws)
-			if not ready:
-				if can_spend_essence(ess_cost + reserve_for_slot):
-					ice_blade_ready_slots |= 1 << i
-				continue
-			if can_spend_essence(ess_cost + reserve_for_slot) and _spend_essence(ess_cost, w_path):
-				weapon_cds[i] = float(ws["cooldown"])
-				weapon_cd_max[i] = weapon_cds[i]
-				var fire_ang: float = (aim_pt - ref_origin).angle()
-				weapon_aim_angles[i] = fire_ang
-				weapon_angles[i] = fire_ang
-				# Tighten spread on manual focus-fire and auto-aim single-target lock.
-				ws["spread"] = float(ws.get("spread", 0.15)) * (0.42 if is_guigu else (0.60 if manual_aim else 0.72))
-				WEAPON_KM.fire_weapon(self, i, w, ws, {"pos": tgt["pos"], "aim_pos": aim_pt})
-				if run.is_weapon_overcast(i):
-					_apply_overcast_backlash(i)
-					if player_dead:
-						return
-			else:
-				var tried_auto := false
-				if bool(run.cult.get("auto_stone", true)) and CULT_V2.get_equivalent_essence(run.cult) < ess_cost \
-						and ess_cost + reserve_for_slot <= float(run.cult.get("zuida_zhenyuan", 440.0)) - CULT_V2.get_purified_essence(run.cult):
-					tried_auto = try_stone_absorb(false)
-				if not tried_auto and brawl_cd <= 0.0 and not bool(fam_def.get("utility", false)):
-					var brawl_dir := ref_origin.direction_to(aim_pt)
-					if brawl_dir.is_zero_approx():
-						brawl_dir = facing_dir
-					if is_guigu or not _nearest_enemy(player_pos, 110.0).is_empty():
-						_try_stamina_brawl(brawl_dir)
-
-	# 6. Killer Moves Cooldowns & Smart Auto-Cast (only cast when enemies are within effective range)
-	var km_cd_mult := 1.0
-	if not run.dao_talents.is_empty():
-		km_cd_mult += float(DAO.DAO_TALENT.aggregate_global_mods(run.dao_talents, run.defs.paths).get("km_cd_rate", 0.0))
-	for kid in run.km_cooldowns.keys():
-		run.km_cooldowns[kid] = maxf(0.0, float(run.km_cooldowns[kid]) - sdt * km_cd_mult)
-	if not is_guigu and run.auto_cast_km and not hold_gu_fire and not enemies.is_empty():
-		for km in run.killer_moves:
-			var kid: String = str(km["id"])
-			if float(run.km_cooldowns.get(kid, 0.0)) <= 0.0 and WEAPON_KM.should_auto_cast_km(self, km) and run.can_activate_killer_move(km):
-				if bool(WEAPON_KM.cast_killer_move(self, km).get("ok", false)):
-					break
+	# 5 & 6. Flanking Gu Weapons & Killer Moves Scheduling
+	if CAST_SCHED.tick_weapons_and_kms(self, sdt, manual_aim, aim_world):
+		return
 
 	# 7. Update Projectiles, Enemy Shots, Enemies, Pickups, FX
 	_tick_projectiles(sdt)
@@ -620,16 +539,10 @@ func step(dt: float, move_vec: Vector2 = Vector2.ZERO, manual_aim: bool = false,
 	_tick_fx(sdt)
 
 	# 8. Wave completion check
-	if time_left <= 0.0 and not player_dead:
+	if not practice_mode and not external_spawner and time_left <= 0.0 and not player_dead:
 		# Let presentation retain the final poses before the arena is emptied.
 		wave_cleared.emit(self)
-		# Settle gold still on the ground before the next phase discards this arena.
-		for pickup in pickups:
-			if str(pickup["kind"]) == "gold":
-				_collect_gold(int(pickup["val"]))
-			elif str(pickup["kind"]) == "rough":
-				run.rough_stones.append(pickup["stone"])
-		pickups.clear()
+		PICKUPS.settle_wave_end_pickups(self)
 		wave_over = true
 		enemies.clear()
 		enemy_shots.clear()
@@ -648,8 +561,8 @@ func weapon_world_pos(slot: int) -> Vector2:
 	return pos
 
 
-func trigger_killer_move(slot_idx: int = -1, aim_world: Vector2 = Vector2.ZERO) -> bool:
-	return CANON_COMBAT.trigger_killer_move(self, slot_idx, aim_world)
+func trigger_killer_move(slot_idx: int = -1, aim_world: Vector2 = Vector2.ZERO, show_fail_hint: bool = true) -> bool:
+	return CANON_COMBAT.trigger_killer_move(self, slot_idx, aim_world, show_fail_hint)
 
 
 func _begin_or_cast_km(slot_idx: int, km: Dictionary, mom_mult: float, mom_high: bool, aim_world: Vector2) -> bool:
@@ -673,7 +586,29 @@ func _try_stamina_brawl(aim_dir: Vector2) -> bool:
 
 
 func trigger_control_gu() -> bool:
-	return _trigger_equipped_utility("control")
+	if is_channeling_km() and mind_concurrency() < 3:
+		_spawn_fail_hint("凝招中 · 心神不足")
+		return false
+	if _trigger_equipped_utility("control"):
+		return true
+	if not wave_over and not player_dead:
+		var slot: int = run.find_role_slot("control")
+		if slot < 0:
+			_spawn_fail_hint("未装辅蛊")
+		elif not run.can_activate_weapon(slot):
+			_spawn_fail_hint("修为不足")
+		elif slot < weapon_cds.size() and weapon_cds[slot] > 0.05:
+			_spawn_fail_hint("冷却中")
+		else:
+			_spawn_fail_hint("真元不足")
+	return false
+
+
+func _spawn_fail_hint(text: String) -> void:
+	if _fail_hint_cd > 0.0 or text.is_empty():
+		return
+	_fail_hint_cd = 0.55
+	_spawn_float(player_pos + Vector2(0, -48), text, Color("f0c45a"))
 
 
 func trigger_defense_gu() -> bool:
@@ -751,6 +686,8 @@ func _cast_utility(slot: int, gu: Dictionary, stats: Dictionary, reserve: float)
 
 
 func weapon_essence_reserve() -> float:
+	if is_channeling_km() or WILD_GU.refining(self):
+		return 0.0 # The ongoing action already reserves its cost in can_spend_essence.
 	match str(run.cult.get("essence_policy", "balanced")):
 		"killer_move":
 			var cheapest := INF
@@ -817,8 +754,14 @@ func _tick_essence(dt: float) -> void:
 	cult["zhenyuan"] = minf(cap, float(cult.get("zhenyuan", 0.0)) + regen * regen_time + refill)
 
 
+func committed_essence() -> float:
+	if is_channeling_km():
+		return float(km_channel.get("cost", 0.0))
+	return WILD_GU.COST if WILD_GU.refining(self) else 0.0
+
+
 func can_spend_essence(amount: float) -> bool:
-	return float(run.cult.get("depleted_timer", 0.0)) <= 0.0 and CULT_V2.get_equivalent_essence(run.cult) + 0.0001 >= amount
+	return float(run.cult.get("depleted_timer", 0.0)) <= 0.0 and CULT_V2.get_equivalent_essence(run.cult) + 0.0001 >= amount + committed_essence()
 
 
 func _spend_essence(amount: float, path: String = "") -> bool:
@@ -833,7 +776,7 @@ func _spend_essence(amount: float, path: String = "") -> bool:
 	if CULT_V2.get_equivalent_essence(cult) < 1.0:
 		cult["depleted_timer"] = 0.6 if (cult.get("perks", []) as Array).has("juejing") else 1.2
 		_spawn_float(player_pos + Vector2(0, -38), "真元枯竭", Color("ff8080"))
-	if path != "":
+	if path != "" and not practice_mode:
 		CULT_V2.add_proficiency(cult, path, actual * 0.04, true)
 	# Combat cultivation tempering (with yizhan perk bonus)
 	var has_yizhan: bool = (cult.get("perks", []) as Array).has("yizhan")
@@ -848,11 +791,39 @@ func _spend_essence(amount: float, path: String = "") -> bool:
 	return true
 
 
+func has_active_boss() -> bool:
+	for e in enemies:
+		if e is Dictionary and bool(e.get("is_boss", false)):
+			return true
+	return false
+
+
+func can_unseal_dark_limit() -> bool:
+	return EXTREME.is_active_extreme(run.cult) \
+		and EXTREME.get_physique_key(run.cult) == "dali_zhenwu" \
+		and has_active_boss() \
+		and not bool(run.cult.get("dark_limit_unsealed", false))
+
+
+func unseal_dark_limit() -> bool:
+	if not can_unseal_dark_limit():
+		return false
+	run.cult["dark_limit_unsealed"] = true
+	extreme_state["human_phantom_cd"] = 0.0
+	_spawn_ring(player_pos, 160.0, Color("f5b847"), 0.45, "physique:dali_zhenwu:unseal")
+	_spawn_float(player_pos + Vector2(0, -60), "暗渡解封 · 人力虚影!", Color("f5b847"), true)
+	banner_text = "暗渡解封 · 大力真武显人力虚影（压力增速×1.5）"
+	banner_timer = 2.6
+	return true
+
+
 func _tick_extreme_combat(dt: float) -> void:
 	var cult: Dictionary = run.cult
 	if not EXTREME.is_active_extreme(cult):
 		return
 	var key := EXTREME.get_physique_key(cult)
+	if float(extreme_state.get("human_phantom_cd", 0.0)) > 0.0:
+		extreme_state["human_phantom_cd"] = maxf(0.0, float(extreme_state.get("human_phantom_cd", 0.0)) - dt)
 	if float(cult.get("yali", 0.0)) >= EXTREME.PRESSURE_BURST and int(cult.get("extreme_sealed_waves", 0)) <= 0:
 		var rupture_time := float(extreme_state.get("rupture_t", 0.0)) + dt
 		extreme_state["rupture_t"] = rupture_time
@@ -885,14 +856,15 @@ func _tick_extreme_combat(dt: float) -> void:
 		extreme_state["p_tick"] = 0.0
 		var z := float(cult.get("zhuanshu", 1))
 		var elem := float(cached_stats.get("elemental_damage", 0))
+		var pct_m := maxf(0.5, 1.0 + float(cached_stats.get("percent_damage", 0)) / 100.0)
 		match key:
 			"beiming_bingpo":
 				if float(cult.get("zhenyuan", 0.0)) >= float(cult.get("zuida_zhenyuan", 1.0)) * 0.60:
-					_pulse_aoe(player_pos, 210.0, 14.0 + z * 6.0 + elem * 0.7, Color("7ce8ff"), "ice", 40.0, 0.45, 2.0, "physique:" + key + ":pulse")
+					_pulse_aoe(player_pos, 210.0, (14.0 + z * 6.0) * pct_m + elem * 0.7, Color("7ce8ff"), "ice", 40.0, 0.45, 2.0, "physique:" + key + ":pulse")
 			"yanhuang_leize":
 				var tgt := _nearest_enemy(player_pos, 420.0)
 				if not tgt.is_empty():
-					_pulse_aoe(tgt["pos"], 125.0, 16.0 + z * 5.5 + elem * 0.85, Color("ff8040"), "flame", 0.0, 0.0, 0.0, "physique:" + key + ":pulse")
+					_pulse_aoe(tgt["pos"], 125.0, (16.0 + z * 5.5) * pct_m + elem * 0.85, Color("ff8040"), "flame", 0.0, 0.0, 0.0, "physique:" + key + ":pulse")
 			"tairi_yangmang":
 				_clear_tairi_shots(210.0)
 				_pulse_aoe(player_pos, 210.0, 12.0 + z * 5.0, Color("ffd459"), "light", 0.0, 0.45, 1.2, "physique:" + key + ":pulse")
@@ -984,6 +956,7 @@ func _physique_slow(origin: Vector2, radius: float, slow_ratio: float, duration:
 		if origin.distance_squared_to(enemy["pos"]) <= radius * radius:
 			enemy["physique_slow_until"] = elapsed + duration
 			enemy["physique_slow_ratio"] = slow_ratio
+			FLAW.on_enemy_control_applied(enemy, elapsed, false, slow_ratio)
 
 
 func _clear_tairi_shots(radius: float) -> void:
@@ -1023,393 +996,51 @@ func _reduce_wisdom_cooldown() -> void:
 
 
 static func max_enemies_for(wave: int, spawn_rate: float) -> int:
-	return mini(MAX_ENEMIES, roundi((26.0 + float(wave) * 4.5) * spawn_rate))
+	return ENEMY_AI.max_enemies_for(wave, spawn_rate)
 
 
 static func spawn_interval_for(wave: int, spawn_rate: float) -> float:
-	var pressure := 1.0 + 0.85 * clampf(float(wave - 4) / 9.0, 0.0, 1.0)
-	return clampf(0.92 - float(wave) * 0.036, 0.20, 0.92) / (pressure * spawn_rate)
+	return ENEMY_AI.spawn_interval_for(wave, spawn_rate)
 
 
 func _tick_spawner(dt: float) -> void:
-	var roster: Array = run.arena.get("enemies", [])
-	if roster.is_empty():
-		return
-	var spawn_rate := float(_difficulty["spawn_rate"])
-	var max_e := max_enemies_for(run.wave, spawn_rate)
-	var interval := spawn_interval_for(run.wave, spawn_rate)
-	spawn_acc = minf(spawn_acc + dt, interval * 3.0)
-	while spawn_acc >= interval and enemies.size() < max_e:
-		spawn_acc -= interval
-		var tmpl: Dictionary = roster[run.rng.randi_range(0, roster.size() - 1)]
-		_spawn_enemy(tmpl, false)
-
-	# Bosses arrive mid-wave every five waves.
-	if not boss_spawned and elapsed >= wave_duration * 0.48 and BOSS_HP_BY_WAVE.has(run.wave):
-		boss_spawned = true
-		var b_tmpl := {
-			"name": str(run.arena.get("boss", "荒兽首领")),
-			"icon": str(run.arena.get("boss_icon", roster[0].get("icon", ""))),
-			"kind": "boss",
-			"attacks": run.arena.get("boss_attacks", ENEMY_ATTACKS["boss"]),
-			"hp": int(BOSS_HP_BY_WAVE[run.wave]),
-			"speed": 96.0
-		}
-		_spawn_enemy(b_tmpl, true)
+	ENEMY_AI.tick_spawner(self, dt)
 
 
 func _pick_spawn_pos() -> Vector2:
-	const M := 36.0
-	var min_x := M
-	var max_x := arena_rect.size.x - M
-	var min_y := M
-	var max_y := arena_rect.size.y - M
-	for _attempt in range(8):
-		var angle: float = run.rng.randf_range(0.0, TAU)
-		var dist: float = run.rng.randf_range(SPAWN_RING_MIN, SPAWN_RING_MAX)
-		var cand := player_pos + Vector2.from_angle(angle) * dist
-		cand.x = clampf(cand.x, min_x, max_x)
-		cand.y = clampf(cand.y, min_y, max_y)
-		if cand.distance_to(player_pos) >= SPAWN_SAFE_DIST:
-			return cand
-	for _attempt in range(8):
-		var edge: int = run.rng.randi_range(0, 3)
-		var spos := Vector2.ZERO
-		match edge:
-			0: spos = Vector2(run.rng.randf_range(40.0, arena_rect.size.x - 40.0), M)
-			1: spos = Vector2(run.rng.randf_range(40.0, arena_rect.size.x - 40.0), max_y)
-			2: spos = Vector2(M, run.rng.randf_range(40.0, arena_rect.size.y - 40.0))
-			_: spos = Vector2(max_x, run.rng.randf_range(40.0, arena_rect.size.y - 40.0))
-		if spos.distance_to(player_pos) >= SPAWN_SAFE_DIST:
-			return spos
-	var corners := [
-		Vector2(min_x, min_y),
-		Vector2(max_x, min_y),
-		Vector2(min_x, max_y),
-		Vector2(max_x, max_y),
-	]
-	var best: Vector2 = corners[0]
-	var best_d := best.distance_squared_to(player_pos)
-	for c in corners:
-		var d: float = (c as Vector2).distance_squared_to(player_pos)
-		if d > best_d:
-			best = c
-			best_d = d
-	return best
+	return ENEMY_AI.pick_spawn_pos(self)
 
 
 func _spawn_enemy(tmpl: Dictionary, is_boss: bool) -> void:
-	var spos := _pick_spawn_pos()
-	var kind := str(tmpl.get("kind", "rush"))
-	var innate_elite := kind == "elite"
-	var elite_chance := (0.04 + float(run.wave) * 0.008) * float(_difficulty["elite_rate"])
-	var promoted: bool = not is_boss and not innate_elite and run.rng.randf() < elite_chance
-	var is_elite := is_boss or innate_elite or promoted
-	var mhp := float(tmpl.get("hp", 22))
-	if not is_boss:
-		var w := int(run.wave)
-		var wave_scale := 1.0
-		if w <= 5:
-			wave_scale = 1.0 + float(w - 1) * 0.14
-		elif w <= 10:
-			wave_scale = 1.56 + float(w - 5) * 0.18
-		elif w <= 15:
-			wave_scale = 2.46 + float(w - 10) * 0.24
-		else:
-			wave_scale = 3.66 + float(w - 15) * 0.30
-		mhp *= wave_scale
-		# Named elites have their extra health in their arena template.
-		if promoted:
-			mhp *= 1.6
-	mhp *= float(_difficulty["boss_hp"] if is_boss else _difficulty["enemy_hp"])
-	var contact_damage := 2.2 + float(run.wave) * 0.62 + float(maxi(0, run.wave - 10)) * 0.34
-	var uid := next_uid
-	next_uid += 1
-	enemies.append({
-		"uid": uid,
-		"name": str(tmpl.get("name", "荒兽")),
-		"icon": str(tmpl.get("icon", "")),
-		"kind": kind,
-		"pos": spos,
-		"vel": Vector2.ZERO,
-		"hp": mhp,
-		"max_hp": mhp,
-		"speed": float(tmpl.get("speed", 105.0)) * float(_difficulty["move_speed"]),
-		"dmg": scale_enemy_damage(contact_damage * (1.60 if is_boss else (1.24 if is_elite else 1.0))),
-		"radius": 36.0 if is_boss else (26.0 if is_elite else 20.0),
-		"is_boss": is_boss,
-		"is_elite": is_elite,
-		"spawn_t": 0.45,
-		"attack_cd": run.rng.randf_range(1.2, 2.6) / float(_difficulty["attack_rate"]),
-		"attacks": tmpl.get("attacks", ENEMY_ATTACKS.get("boss" if is_boss else kind, [])),
-		"attack_index": 0,
-		"boss_enraged": false,
-		"burn_t": 0.0,
-		"burn_dps": 0.0,
-		"bleed_stacks": [],
-		"poison_stacks": 0,
-		"poison_t": 0.0,
-		"poison_tick": 0.0,
-		"poison_dmg": 0.0,
-		"law_mark_t": 0.0,
-		"slow_t": 0.0,
-		"slow_ratio": 0.0,
-		"haunted_t": 0.0,
-		"star_mark_t": 0.0,
-		"dream_mark_t": 0.0,
-		"wisdom_mark_t": 0.0,
-		"flash_t": 0.0
-	})
+	ENEMY_AI.spawn_enemy(self, tmpl, is_boss)
 
 
 func scale_enemy_damage(amount: float) -> int:
-	return maxi(1, roundi(amount * float(_difficulty["damage"])))
+	return ENEMY_AI.scale_enemy_damage(self, amount)
 
 
 func _tick_enemies(dt: float) -> void:
-	if enemies.is_empty():
-		return
-	_grid.rebuild(enemies)
-	var target_pos: Vector2 = stealth_decoy_pos if elapsed < utility_veil_until else player_pos
-	# Death effects can remove other enemies while resolving this frame.
-	var frame_enemies := enemies.duplicate()
-	for i in range(frame_enemies.size() - 1, -1, -1):
-		var e: Dictionary = frame_enemies[i]
-		if float(e["hp"]) <= 0.0:
-			continue
-		for timer in ENEMY_DECAY_TIMERS:
-			var remaining := float(e.get(timer, 0.0))
-			if remaining > 0.0:
-				e[timer] = maxf(0.0, remaining - dt)
-		var before_periodic := float(e["hp"])
-
-		# Burn DoT
-		if float(e.get("burn_t", 0.0)) > 0.0:
-			e["burn_t"] = float(e["burn_t"]) - dt
-			var burn := float(e.get("burn_dps", 4.0)) * dt
-			var lost := minf(float(e["hp"]), burn)
-			e["hp"] = float(e["hp"]) - burn
-			# Keep continuous damage exact, but group the sensory pulses into quarter seconds.
-			e["burn_pending"] = float(e.get("burn_pending", 0.0)) + lost
-			e["burn_tick"] = float(e.get("burn_tick", 0.0)) + dt
-			if float(e["burn_tick"]) >= 0.25 or float(e["burn_t"]) <= 0.0 or float(e["hp"]) <= 0.0:
-				_report_periodic(e, str(e.get("burn_path", "flame")), float(e["burn_pending"]))
-				e["burn_pending"] = 0.0
-				e["burn_tick"] = 0.0
-
-		# Bleed Stacks (Blood Moon: 0.25s interval × 4 or 5 ticks, max 3 stacks)
-		var b_stacks: Array = e.get("bleed_stacks", [])
-		if not b_stacks.is_empty():
-			var bleed_total := 0.0
-			for bi in range(b_stacks.size() - 1, -1, -1):
-				var bs: Dictionary = b_stacks[bi]
-				bs["tick_acc"] = float(bs["tick_acc"]) + dt
-				if float(bs["tick_acc"]) >= 0.25:
-					bs["tick_acc"] = float(bs["tick_acc"]) - 0.25
-					bs["left_ticks"] = int(bs["left_ticks"]) - 1
-					bleed_total += float(bs["dmg"])
-					if int(bs["left_ticks"]) <= 0:
-						b_stacks.remove_at(bi)
-			if bleed_total > 0.0 and float(e["hp"]) > 0.0:
-				var lost := minf(float(e["hp"]), bleed_total)
-				e["hp"] = float(e["hp"]) - bleed_total
-				_report_periodic(e, "blood", lost)
-				_spawn_damage_label(e, bleed_total, Color("ff6b8b"), false, true)
-
-		# Poison Stacks (Poison Gu: 0.5s interval, up to 3 stacks, 3-stack bonus + nearby spread)
-		if float(e.get("poison_t", 0.0)) > 0.0 and int(e.get("poison_stacks", 0)) > 0:
-			e["poison_t"] = float(e["poison_t"]) - dt
-			e["poison_tick"] = float(e.get("poison_tick", 0.0)) + dt
-			if float(e["poison_tick"]) >= 0.50:
-				e["poison_tick"] = float(e["poison_tick"]) - 0.50
-				var pst := int(e["poison_stacks"])
-				var pdmg := float(e.get("poison_dmg", 4.0)) * float(pst) * (1.45 if pst >= 3 else 1.0)
-				var lost := minf(float(e["hp"]), pdmg)
-				e["hp"] = float(e["hp"]) - pdmg
-				_report_periodic(e, "poison", lost)
-				_spawn_damage_label(e, pdmg, Color("78f084"), false, true)
-				if pst >= 2:
-					var sp_e := _nearest_enemy(e["pos"], 120.0, int(e["uid"]))
-					if not sp_e.is_empty() and int(sp_e.get("poison_stacks", 0)) == 0:
-						apply_poison(sp_e, maxf(2.0, float(e.get("poison_dmg", 4.0)) * 0.65), true)
-			if float(e["poison_t"]) <= 0.0:
-				e["poison_stacks"] = 0
-
-		if float(e["hp"]) <= 0.0:
-			_kill_enemy(enemies.find(e))
-			continue
-		if float(e["hp"]) < before_periodic and bool(e.get("control_wake", false)):
-			e["control_until"] = 0.0
-			e["control_wake"] = false
-
-		if bool(e["is_boss"]) and float(e["hp"]) <= float(e["max_hp"]) * 0.50:
-			e["boss_enraged"] = true
-
-		var slow_ratio := float(e.get("slow_ratio", 0.3)) if float(e["slow_t"]) > 0.0 else 0.0
-		if elapsed < float(e.get("physique_slow_until", 0.0)):
-			slow_ratio = maxf(slow_ratio, float(e["physique_slow_ratio"]))
-		if float(e.get("law_mark_t", 0.0)) > 0.0:
-			slow_ratio = minf(0.75, slow_ratio + 0.12)
-		var slow_factor := clampf(1.0 - slow_ratio, 0.15, 1.0)
-		var controlled := elapsed < float(e.get("control_until", 0.0))
-		var locked := controlled and bool(e.get("control_lock", false))
-		if controlled:
-			slow_factor = 0.0 if bool(e.get("control_root", false)) else minf(slow_factor, 1.0 - float(e["control_slow"]))
-		var was_charging := float(e.get("charge_t", 0.0)) > 0.0
-		var velocity := (e["pos"] as Vector2).direction_to(target_pos) * float(e["speed"]) * slow_factor if locked else _enemy_attack_velocity(e, target_pos, slow_factor, dt)
-		var kb_v: Vector2 = e.get("kb_vel", Vector2.ZERO)
-		if kb_v.length_squared() > 1.0:
-			kb_v = kb_v.move_toward(Vector2.ZERO, 960.0 * dt)
-			e["kb_vel"] = kb_v
-		var prev_pos: Vector2 = e["pos"]
-		e["pos"] = prev_pos + (velocity + kb_v) * dt
-		var sep := Vector2.ZERO
-		var my_r := float(e["radius"])
-		var ep: Vector2 = e["pos"]
-		_grid.nearby(Rect2(ep - Vector2(76, 76), Vector2(152, 152)), _nearby)
-		var sep_checks := 0
-		for o in _nearby:
-			if o["uid"] == e["uid"] or float(o["hp"]) <= 0.0:
-				continue
-			var diff: Vector2 = ep - (o["pos"] as Vector2)
-			var min_d: float = my_r + float(o["radius"]) * 0.85
-			var d2 := diff.length_squared()
-			if d2 > 0.01 and d2 < min_d * min_d:
-				var d := sqrt(d2)
-				sep += diff * ((min_d - d) / d) * 4.0
-				sep_checks += 1
-				if sep_checks == 4:
-					break
-		if sep.length_squared() > 0.1:
-			e["pos"] = ep + sep * dt * 22.0
-		var margin := maxf(26.0, my_r)
-		var clamped_pos := Vector2(clampf((e["pos"] as Vector2).x, margin, arena_rect.size.x - margin), clampf((e["pos"] as Vector2).y, margin, arena_rect.size.y - margin))
-		e["pos"] = clamped_pos
-		e["vel"] = (clamped_pos - prev_pos) / maxf(0.001, dt)
-
-		if was_charging and float(e["charge_t"]) <= 0.0 and str(e["active_attack"]) == "slam":
-			_enemy_shockwave(e, 98.0)
-			_mark_enemy_attack_pose(e, e["attack_dir"])
-			add_screen_feel(0.0, 5.0)
-
-		if not locked and float(e["spawn_t"]) <= 0.0 and invuln_timer <= 0.0:
-			var contact_pos := Geometry2D.get_closest_point_to_segment(player_pos, prev_pos, clamped_pos) if was_charging else clamped_pos
-			var reach := my_r + 14.0
-			if contact_pos.distance_squared_to(player_pos) <= reach * reach:
-				_mark_enemy_attack_pose(e, prev_pos.direction_to(player_pos))
-				_hurt_player(int(e["dmg"]), contact_pos)
+	ENEMY_AI.tick_enemies(self, dt)
 
 
 func _enemy_attack_velocity(e: Dictionary, target_pos: Vector2, slow_factor: float, dt: float) -> Vector2:
-	var pos: Vector2 = e["pos"]
-	var delta := target_pos - pos
-	var dist := delta.length()
-	var direction := delta.normalized()
-	var boss: bool = e["is_boss"]
-	var enraged: bool = e["boss_enraged"]
-	var speed := float(e["speed"]) * slow_factor * (1.16 if enraged else 1.0)
-	var attacks: Array = e["attacks"]
-	if attacks.is_empty() or float(e["spawn_t"]) > 0.0:
-		return direction * speed
-
-	var cd := maxf(0.0, float(e["attack_cd"]) - dt)
-	e["attack_cd"] = cd
-	var charge := float(e.get("charge_t", 0.0))
-	if charge > 0.0:
-		e["charge_t"] = maxf(0.0, charge - dt)
-		var charge_speed := CHARGE_SPEED * float(_difficulty["move_speed"]) * slow_factor * (1.15 if boss else 1.0)
-		return (e["attack_dir"] as Vector2) * charge_speed * minf(1.0, charge / maxf(dt, 0.001))
-
-	var prep := float(e.get("attack_windup", 0.0))
-	if prep > 0.0:
-		e["attack_windup"] = maxf(0.0, prep - dt)
-		if prep <= dt:
-			if e["active_attack"] == "stomp":
-				_enemy_shockwave(e, 106.0 if boss else 74.0)
-			else:
-				e["charge_t"] = CHARGE_TIME * (1.20 if boss else 1.0)
-			_mark_enemy_attack_pose(e, e["attack_dir"])
-		return Vector2.ZERO
-
-	var attack: String = attacks[int(e["attack_index"])]
-	# A close target can slip past a boss lunge. Stomp in place if already toe to toe.
-	if boss and attack in ["lunge", "slam"] and dist < 82.0:
-		attack = "stomp"
-	match attack:
-		"aimed", "fan", "ring":
-			var max_range := 380.0 if attack == "ring" else (520.0 if boss else 430.0)
-			if cd <= 0.0 and dist >= 116.0 and dist <= max_range:
-				_fire_enemy_volley(e, attack, direction)
-				_mark_enemy_attack_pose(e, direction)
-				var interval := 3.05 if attack == "fan" else 2.6
-				_begin_enemy_attack(e, attack, direction, (1.35 if enraged else 1.75) if boss else interval)
-			if dist < 230.0:
-				var turn := 1.0 if int(e["uid"]) % 2 == 0 else -1.0
-				var orbit := lerpf(PI * 0.78, PI * 0.39, clampf((dist - 115.0) / 115.0, 0.0, 1.0))
-				direction = direction.rotated(turn * orbit)
-		"lunge", "slam":
-			var max_range := 220.0 if attack == "slam" else (215.0 if boss else 196.0)
-			if cd <= 0.0 and dist >= 82.0 and dist <= max_range:
-				_begin_enemy_attack(e, attack, direction, (1.85 if enraged else 2.3) if boss else 2.8,
-					0.40 if attack == "slam" else 0.32)
-				return Vector2.ZERO
-		"stomp":
-			if cd <= 0.0 and dist <= (87.0 if boss else 61.0):
-				_begin_enemy_attack(e, attack, direction, (1.85 if enraged else 2.3) if boss else 3.3, 0.42)
-				return Vector2.ZERO
-
-	return direction * speed
+	return ENEMY_AI.enemy_attack_velocity(self, e, target_pos, slow_factor, dt)
 
 
 func _mark_enemy_attack_pose(enemy: Dictionary, direction: Vector2) -> void:
-	# The artist's strike frame follows the actual action on the simulation clock.
-	enemy["attack_pose_at"] = elapsed
-	enemy["attack_pose_dir"] = direction
+	ENEMY_AI.mark_enemy_attack_pose(self, enemy, direction)
 
 
 func _begin_enemy_attack(e: Dictionary, attack: String, direction: Vector2, cooldown: float, windup: float = 0.0) -> void:
-	var attacks: Array = e["attacks"]
-	e["attack_index"] = (int(e["attack_index"]) + 1) % attacks.size()
-	e["attack_cd"] = cooldown / float(_difficulty["attack_rate"])
-	e["active_attack"] = attack
-	e["attack_dir"] = direction
-	e["attack_windup"] = windup
-	e["attack_windup_max"] = windup
+	ENEMY_AI.begin_enemy_attack(self, e, attack, direction, cooldown, windup)
 
 
 func _fire_enemy_volley(e: Dictionary, attack: String, direction: Vector2) -> void:
-	var pos: Vector2 = e["pos"]
-	var enraged: bool = e["boss_enraged"]
-	var speed := 345.0 if enraged else 320.0
-	var count := 1
-	var spacing := 0.22
-	var start_angle := 0.0
-	var lifetime := 2.6
-	if attack == "fan":
-		count = 5 if enraged else 3
-		start_angle = -spacing * float(count - 1) * 0.5
-	elif attack == "ring":
-		count = 12 if enraged else 8
-		spacing = TAU / float(count)
-		start_angle = spacing * 0.5
-		speed = 255.0 if enraged else 230.0
-		lifetime = 1.65
-	for i in range(count):
-		var heading := direction.rotated(start_angle + float(i) * spacing)
-		enemy_shots.append({
-			"pos": pos + heading * (float(e["radius"]) + 4.0),
-			"_draw_from": pos + heading * (float(e["radius"]) + 4.0),
-			"vel": heading * speed,
-			"dmg": float(e["dmg"]),
-			"left": lifetime,
-		})
+	ENEMY_AI.fire_enemy_volley(self, e, attack, direction)
 
 
 func _enemy_shockwave(e: Dictionary, reach: float) -> void:
-	enemy_shockwaves.append({
-		"pos": e["pos"], "radius": 0.0, "reach": reach,
-		"dmg": int(e["dmg"]), "spent": false,
-	})
+	ENEMY_AI.enemy_shockwave(self, e, reach)
 
 
 func _tick_enemy_shockwaves(dt: float) -> void:
@@ -1437,63 +1068,15 @@ func _tick_zone_hazards(dt: float) -> void:
 
 
 func _tick_pickups(dt: float) -> void:
-	var pull_r := 135.0 + float(cached_stats.get("harvesting", 0)) * 2.2
-	for i in range(pickups.size() - 1, -1, -1):
-		var pk: Dictionary = pickups[i]
-		var pvel: Vector2 = pk.get("vel", Vector2.ZERO)
-		var previous_pos: Vector2 = pk["pos"]
-		var d := previous_pos.distance_to(player_pos)
-		if d <= pull_r or bool(pk.get("magnet", false)):
-			pk["magnet"] = true
-			var spd := 380.0 + maxf(0.0, pull_r - d) * 3.8
-			pvel = pvel.move_toward((pk["pos"] as Vector2).direction_to(player_pos) * spd, 2200.0 * dt)
-		else:
-			pvel = pvel.move_toward(Vector2.ZERO, 320.0 * dt)
-		pk["vel"] = pvel
-		pk["pos"] = (pk["pos"] as Vector2) + pvel * dt
-		var closest := Geometry2D.get_closest_point_to_segment(player_pos, previous_pos, pk["pos"])
-		if closest.distance_squared_to(player_pos) <= 24.0 * 24.0:
-			var kind := str(pk["kind"])
-			var val := int(pk["val"])
-			if kind == "gold":
-				_collect_gold(val)
-				_show_gold_pickup(val)
-			elif kind == "rough":
-				run.rough_stones.append(pk["stone"])
-				_spawn_float(player_pos + Vector2(-22, -62), "顽石 +1", Color("d9b3ed"))
-			elif kind == "fruit":
-				var mhp := float(cached_stats["max_hp"])
-				var was_full := hp >= mhp - 0.1
-				_heal_player(maxi(2, val))
-				if int(run.insight.get("food", 0)) >= 25 and run.rng.randf() < 0.25:
-					run.gold += 2
-				if int(run.insight.get("food", 0)) >= 100 and was_full and int(trait_state.get("food_hp_gained", 0)) < 2:
-					trait_state["food_hp_gained"] = int(trait_state.get("food_hp_gained", 0)) + 1
-					run.stats_bonus["stat_max_hp"] = int(run.stats_bonus.get("stat_max_hp", 0)) + 1
-			pickups.remove_at(i)
+	PICKUPS.tick_pickups(self, dt)
 
 
 func _show_gold_pickup(value: int) -> void:
-	# Merge only the short-lived notification. Every stone still pays out at contact.
-	if not visual_fx_enabled:
-		return
-	for i in range(fx_floats.size() - 1, -1, -1):
-		var label: Dictionary = fx_floats[i]
-		if not label.has("pickup_sum"):
-			continue
-		if float(label["max_left"]) - float(label["left"]) > 0.15:
-			break
-		label["pickup_sum"] += value
-		label["text"] = "+%d 元石" % label["pickup_sum"]
-		return
-	if fx_floats.size() < FLOAT_LIMIT:
-		_spawn_float(player_pos + Vector2(-18, -46), "+%d 元石" % value, Color("f6dc8d"))
-		fx_floats.back()["pickup_sum"] = value
+	PICKUPS.show_gold_pickup(self, value)
 
 
 func _collect_gold(value: int) -> void:
-	run.gold += value
-	run.gain_xp(float(value) * 2.4)
+	PICKUPS.collect_gold(self, value)
 
 
 func _tick_fx(dt: float) -> void:
@@ -1515,6 +1098,8 @@ func _damage_enemy(e: Dictionary, raw_dmg: float, allow_crit: bool, trigger_trai
 		return
 	var before_hp := float(e["hp"])
 	var dmg := raw_dmg
+	if e.has("gu_guard"):
+		dmg *= 1.0 - float(e.gu_guard)
 
 	# Haunted soul vulnerability (+25%) + Guts Gu soul stacks (+2.5%/stack up to 20)
 	if path == "soul":
@@ -1527,12 +1112,22 @@ func _damage_enemy(e: Dictionary, raw_dmg: float, allow_crit: bool, trigger_trai
 	if float(e.get("law_mark_t", 0.0)) > 0.0 and int(run.items.get("item_ri_rule_two_gu", 0)) > 0:
 		dmg *= 1.15
 
+	var origin := kb_from if kb_from != Vector2.ZERO else player_pos
 	var is_crit := false
+	var flaw_hit := false
 	if allow_crit:
-		var crit_ch := float(weapon_opts.get("crit_chance", float(cached_stats.get("crit_chance", 0)) / 100.0))
-		var crit_mult := float(weapon_opts.get("crit_damage", 1.5))
-		if run.rng.randf() < clampf(crit_ch, 0.0, 0.95):
-			dmg *= maxf(1.25, crit_mult)
+		# Check & consume existing flaw BEFORE applying this hit's slow/control so a hit never consumes its own flaw.
+		var flaw_res := FLAW.try_consume_flaw(e, elapsed, origin, weapon_opts, path, str(run.char_id))
+		var passive_crit := false
+		var is_crit_path := path in ["sword", "wind", "dark", "shadow", "blade"]
+		var crit_ch := float(weapon_opts.get("crit_chance", (float(cached_stats.get("crit_chance", 0)) / 100.0) if is_crit_path else 0.0))
+		var passive_mult := maxf(1.25, float(weapon_opts.get("crit_damage", 1.5)))
+		if crit_ch > 0.0 and run.rng.randf() < clampf(crit_ch, 0.0, 0.95):
+			passive_crit = true
+		if bool(flaw_res["triggered"]) or passive_crit:
+			flaw_hit = bool(flaw_res["triggered"])
+			var mult := maxf(float(flaw_res["mult"]) if flaw_hit else 1.0, passive_mult if passive_crit else 1.0)
+			dmg *= mult
 			is_crit = true
 
 	if int(run.insight.get("soul", 0)) >= 25 or path == "soul":
@@ -1540,22 +1135,39 @@ func _damage_enemy(e: Dictionary, raw_dmg: float, allow_crit: bool, trigger_trai
 	if slow_s > 0.0:
 		e["slow_t"] = maxf(float(e.get("slow_t", 0.0)), slow_s)
 		e["slow_ratio"] = clampf(float(e.get("slow_ratio", 0.0)) + 0.15, 0.25, 0.55)
+		FLAW.on_enemy_control_applied(e, elapsed, false, float(e["slow_ratio"]))
 	if burn_s > 0.0:
 		var custom_bdps := float(weapon_opts.get("burn_dps", 0.0))
-		var bdps := custom_bdps if custom_bdps > 0.0 else (6.0 + float(cached_stats.get("elemental_damage", 0)) * 0.4)
+		var burn_scale := float(run.dao_multiplier_for("flame" if path != "refinement" else "refinement").get("multiplier", 1.0)) * maxf(0.5, 1.0 + float(cached_stats.get("percent_damage", 0)) / 100.0)
+		var bdps := custom_bdps if custom_bdps > 0.0 else (6.0 * burn_scale + float(cached_stats.get("elemental_damage", 0)) * 0.4)
 		apply_burn(e, burn_s, bdps, path)
 
 	var boss := bool(e.get("is_boss", false))
 	var elite := bool(e.get("is_elite", false))
-	var resistance := 0.15 if boss else (0.45 if elite else 1.0)
-	var origin := kb_from if kb_from != Vector2.ZERO else player_pos
+	var phase_guard := boss and float(e.get("phase_transition_t", 0.0)) > 0.0
+	if phase_guard:
+		dmg *= 0.30
+	var is_dummy := bool(e.get("is_dummy", false))
+	var resistance := 0.0 if (phase_guard or is_dummy) else (0.15 if boss else (0.45 if elite else 1.0))
+	if is_dummy:
+		var d_armor := float(e.get("armor", 0.0))
+		if d_armor > 0.0:
+			dmg *= 1.0 - d_armor / (d_armor + 18.0)
 	var push_dir := origin.direction_to(e["pos"])
 	var impulse := Vector2.ZERO
-	if kb_force > 0.0:
+	if kb_force > 0.0 and not is_dummy:
 		impulse = push_dir * kb_force * resistance * (1.35 if is_crit else 1.0)
 		e["kb_vel"] = (e.get("kb_vel", Vector2.ZERO) as Vector2) + impulse
 
-	e["hp"] = float(e["hp"]) - dmg
+	if is_dummy:
+		e["hp"] = float(e["max_hp"])
+		e["kb_vel"] = Vector2.ZERO
+		if dmg > 0.0:
+			dummy_hits.append({"t": elapsed, "dmg": dmg, "crit": is_crit, "uid": int(e["uid"])})
+	else:
+		e["hp"] = float(e["hp"]) - dmg
+		if e.has("gu_guard"):
+			WILD_GU.release_if_hurt(self, e)
 	if dmg > 0.0:
 		if bool(e.get("control_wake", false)):
 			e["control_until"] = 0.0
@@ -1568,7 +1180,7 @@ func _damage_enemy(e: Dictionary, raw_dmg: float, allow_crit: bool, trigger_trai
 		_report_hit(e, path, minf(before_hp, dmg), is_crit, push_dir, impulse, resistance, weapon_opts, contact)
 	if path != "":
 		run.wave_damage_paths[path] = int(run.wave_damage_paths.get(path, 0)) + int(round(dmg))
-	_spawn_damage_label(e, dmg, Color("ffe875") if is_crit else Color.WHITE, is_crit)
+	_spawn_damage_label(e, dmg, Color("ff9e58") if flaw_hit else (Color("ffe875") if is_crit else Color.WHITE), is_crit)
 
 	if trigger_traits:
 		DAO.on_player_hit_enemy(self, e, dmg, is_crit, before_hp, path)
@@ -1576,6 +1188,11 @@ func _damage_enemy(e: Dictionary, raw_dmg: float, allow_crit: bool, trigger_trai
 		if EXTREME.is_active_extreme(run.cult):
 			var ek := EXTREME.get_physique_key(run.cult)
 			if ek == "dali_zhenwu":
+				if EXTREME.is_dark_limit_unsealed(run.cult) and float(extreme_state.get("human_phantom_cd", 0.0)) <= 0.0:
+					extreme_state["human_phantom_cd"] = 3.0
+					var ph_dmg := 22.0 + float(run.cult.get("zhuanshu", 1)) * 8.0 + float(cached_stats.get("melee_damage", 0)) * 0.9
+					_pulse_aoe(e["pos"], 165.0, ph_dmg, Color("ffbe63"), "strength", 140.0, 0.0, 0.0, "physique:" + ek + ":pulse")
+					_spawn_float(e["pos"] + Vector2(0, -48), "人力虚影", Color("ffbe63"), true)
 				extreme_state["martial_st"] = int(extreme_state.get("martial_st", 0)) + 1
 				if int(extreme_state["martial_st"]) >= 10:
 					extreme_state["martial_st"] = 0
@@ -1712,9 +1329,14 @@ func _kill_enemy(idx: int) -> void:
 	if idx < 0 or idx >= enemies.size():
 		return
 	var e: Dictionary = enemies[idx]
+	if e.has("gu_guard"):
+		WILD_GU.release_if_hurt(self, e)
 	enemies.remove_at(idx)
+	LUCK_AMBUSH.on_enemy_killed(self, e)
 	run.wave_kills += 1
 	run.kills_total += 1
+	if bool(e.get("is_boss", false)):
+		run.meta_bosses_slain += 1
 	combo_count += 1
 	combo_timer = 3.5
 	var boss_or_elite := bool(e.get("is_boss", false)) or bool(e.get("is_elite", false))
@@ -1747,7 +1369,7 @@ func _kill_enemy(idx: int) -> void:
 		item_runtime["guts_stacks"] = mini(20, int(item_runtime.get("guts_stacks", 0)) + 1)
 		if float(item_runtime.get("guts_burst_cd", 0.0)) <= 0.0:
 			item_runtime["guts_burst_cd"] = 0.40
-			_pulse_aoe(e["pos"], 95.0, 12.0 + float(cached_stats.get("elemental_damage", 0)) * 0.6, Color("c792ea"), "soul", 40.0, 0.0, 0.0, "res://art/mod/vfx/vfx_soul_howl_wave.png")
+			_pulse_aoe(e["pos"], 95.0, 12.0 * float(run.dao_multiplier_for("soul").get("multiplier", 1.0)) + float(cached_stats.get("elemental_damage", 0)) * 0.6, Color("c792ea"), "soul", 40.0, 0.0, 0.0, "res://art/mod/vfx/vfx_soul_howl_wave.png")
 		if float(item_runtime.get("guts_heal_cd", 0.0)) <= 0.0:
 			item_runtime["guts_heal_cd"] = 0.80
 			_heal_player(1)
@@ -1865,6 +1487,8 @@ func _hurt_player(raw_dmg: int, from_pos: Vector2, is_projectile: bool = false) 
 		_pulse_aoe(player_pos, 125.0, 0.0, Color("7ce8ff"), "ice", 0.0, 0.0, 0.0, "physique:" + physique + ":pulse")
 		_physique_notice(player_pos, physique, "寒衣反震", Color("7ce8ff"))
 
+	if not guarded_hit and WILD_GU.refining(self):
+		WILD_GU.interrupt(self, "受袭 · 炼化中断")
 	if hp > 0.0 and not km_channel.is_empty():
 		if guarded_hit:
 			_spawn_float(player_pos + Vector2(0, -48), "护体稳招!", Color("8cd8f5"))
@@ -1952,26 +1576,24 @@ func _pulse_aoe(center: Vector2, radius: float, dmg: float, col: Color, path: St
 
 
 func damage_arena_prop(prop: Dictionary, amount: float) -> void:
-	if not bool(prop["alive"]) or amount <= 0.0:
-		return
-	prop["hp"] = float(prop["hp"]) - (1.0 if bool(prop.get("is_mine", false)) else amount)
-	if float(prop["hp"]) <= 0.0:
-		prop["alive"] = false
-		EVENTS.on_pillar_destroyed(self, prop)
+	PICKUPS.damage_arena_prop(self, prop, amount)
 
 
-func _spawn_slash_arc(center: Vector2, dir: Vector2, radius: float, dmg: float, col: Color, path: String, vfx_tex: String = "", weapon_opts: Dictionary = {}) -> void:
+func _spawn_slash_arc(center: Vector2, dir: Vector2, radius: float, dmg: float, col: Color, path: String, vfx_tex: String = "", weapon_opts: Dictionary = {}) -> int:
 	var stex := vfx_tex if vfx_tex != "" else GU_VFX.resolve_path_ring(path)
 	fx_slashes.append({"pos": center, "dir": dir, "radius": radius, "color": col, "path": path, "tex": stex,
 		"gu_id": weapon_opts.get("gu_id", ""), "left": 0.28, "max_left": 0.28})
 	var sl_s := float(weapon_opts.get("slow_s", 0.0))
 	var kb_px := clampf(160.0 + float(weapon_opts.get("knockback", 3.0)) * 18.0, 120.0, 320.0)
+	var hits := 0
 	for e in enemies.duplicate():
-		if _in_melee_arc(center, dir, radius, e["pos"]):
+		if float(e.hp) > 0.0 and _in_melee_arc(center, dir, radius, e["pos"]):
+			hits += 1
 			_damage_enemy(e, dmg, true, true, path, sl_s, 0.0, center, kb_px, weapon_opts)
 	for pil in event_state.get("pillars", []):
 		if bool(pil["alive"]) and _in_melee_arc(center, dir, radius, pil["pos"]):
 			damage_arena_prop(pil, dmg)
+	return hits
 
 
 func _spawn_slash_ray(a: Vector2, b: Vector2, col: Color, dmg: float, path: String,
@@ -2026,6 +1648,10 @@ func _tick_delayed_effects(dt: float) -> void:
 		if float(de["left"]) > 0.000001:
 			continue
 		var dk := str(de.get("kind", ""))
+		if dk == "moon_followup":
+			WEAPON_KM.fire_moon_cut(self, de)
+			delayed_effects.remove_at(i)
+			continue
 		var dpos: Vector2 = de["pos"]
 		var drad := float(de.get("radius", 90.0))
 		var ddmg := float(de.get("dmg", 16.0))
@@ -2093,7 +1719,8 @@ func apply_poison(e: Dictionary, base_dmg: float, from_spread: bool = false) -> 
 	var nxt := mini(3, cur + 1) if not from_spread else maxi(1, cur)
 	e["poison_stacks"] = nxt
 	e["poison_t"] = 8.0
-	var pdmg := maxf(2.0, base_dmg * 0.30 + float(cached_stats.get("elemental_damage", 0)) * 0.22)
+	var p_scale := float(run.dao_multiplier_for("poison").get("multiplier", 1.0)) * maxf(0.5, 1.0 + float(cached_stats.get("percent_damage", 0)) / 100.0)
+	var pdmg := maxf(2.0, base_dmg * 0.30 * p_scale + float(cached_stats.get("elemental_damage", 0)) * 0.22)
 	e["poison_dmg"] = maxf(float(e.get("poison_dmg", 0.0)), pdmg)
 
 

@@ -2,6 +2,7 @@ extends RefCounted
 
 const REFINE = preload("res://rules/brotato/refinement_system.gd")
 const SOUL = preload("res://rules/brotato/soul_system.gd")
+const WILD_GU = preload("res://rules/brotato/wild_gu.gd")
 
 const EVENT_COLORS := {
 	"qingmao": Color("6ce6cd"),
@@ -418,6 +419,9 @@ static func tick_events(sim: Object, dt: float) -> void:
 				st["tame_done"] = true
 				best_h["hp"] = 0.0
 				best_h["tamed"] = true
+				# Changing sides ends the symbiosis without counting a kill.
+				WILD_GU.release_if_hurt(sim, best_h)
+				sim.enemies.erase(best_h)
 				sim.allies.append({
 					"name": str(best_h["name"]) + "(驯服)",
 					"icon": str(best_h.get("icon", "")),
@@ -511,7 +515,7 @@ static func on_enemy_killed(sim: Object, enemy: Dictionary) -> void:
 	if run.arena_id == "stone_forest" and bool(enemy.get("is_boss", false)) and not bool(run.unlocked_specials.get("hidden_stone", false)):
 		run.unlocked_specials["hidden_stone"] = true
 		run.add_log("击败玉眼石猴王 · 解锁奇蛊「隐石蛊」（今后商店可见）！")
-		sim.banner_text = "击败玉眼石猴王 · 解锁「隐石蛊」！"
+		sim.banner_text = "击败玉眼石猴王 · 解锁「隐石蛊」（入商铺货池）！"
 		sim.banner_timer = 2.8
 
 

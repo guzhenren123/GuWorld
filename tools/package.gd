@@ -54,9 +54,9 @@ func _initialize() -> void:
 		license.store_line(texts[key])
 	license.close()
 	var notes := FileAccess.open(bundle_dir+"试玩说明.txt",FileAccess.WRITE)
-	notes.store_string("\ufeff蛊界土豆兄弟（GuWorld "+version+"）纯 MOD 独立试玩版\r\n\r\n【启动方式】\r\n请完整解压本压缩包后，双击目录内的 play.cmd 即可启动游戏。\r\n\r\n【核心操作】\r\n- WASD：走位移动\r\n- Shift / 鼠标右键：鬼谷身法闪避（无敌残影）\r\n- 6 槽蛊虫自动索敌发射；按住鼠标左键或按 M 切换手动集火瞄准\r\n- Space / 1-4：释放独立杀招\r\n- R：碎元石补充真元\r\n- 波次间打开「蛊师宝鉴」：空窍破转、道痕流派（含 RPG 天赋星图自由洗点）、炼蛊、魂魄温养、赌石\r\n\r\n【常用快捷键】\r\n- F10：画面 / 分辨率 / 音量 / 主题设置\r\n- F11 / Alt+Enter：一键切换全屏 / 窗口\r\n- F8：开关背景音乐（BGM）　　B：开关战斗音效\r\n- F1：修行手册与帮助　　F3：切换美术视图　　V：开关战斗特效\r\n- F5：手动保存　　F9：读取存档（每波结束自动保存）\r\n- H：蛊师列传与形貌切换\r\n\r\n【说明】\r\n本目录包含 Godot 4.8 Windows 引擎及全部游戏资源包，请保留目录内全部文件。\r\n原著设定及专名仅供内部试玩测试，未核实发行授权。Godot 许可见 Godot-LICENSES.txt，字体许可见 Font-OFL.txt。\r\n")
+	notes.store_string("\ufeff蛊界土豆兄弟（GuWorld "+version+"）纯 MOD 独立试玩版\r\n\r\n【启动方式】\r\n请完整解压本压缩包后，双击目录内的 play.cmd 即可启动游戏。\r\n\r\n【核心操作】\r\n- WASD：走位移动\r\n- 空格或 Shift 腾挪，Q 护体，E 或 C 控敌\r\n- 按住左键朝鼠标方向持续催蛊，M 切换心念御蛊和自发御蛊\r\n- 右键优先催杀招，否则使用散手。1–4 指定杀招，凝招时可按 Q 稳招\r\n- R 元海潮涌，T 碎石补元，X 切换越阶强催\r\n- 金圈敌人剩三成气血时双蛊分飞，七秒内靠近一只，按 F 炼化\r\n- 波次间打开「蛊师宝鉴」：空窍破转、道痕流派（含 RPG 天赋星图自由洗点）、炼蛊、魂魄温养、赌石\r\n\r\n【常用快捷键】\r\n- F10：画面 / 分辨率 / 音量 / 主题设置\r\n- F11 / Alt+Enter：一键切换全屏 / 窗口\r\n- F8：开关背景音乐（BGM）　　B：开关战斗音效\r\n- F1：修行手册与帮助　　F3：切换美术视图　　V：开关战斗特效\r\n- F5：手动保存　　F9：读取存档（每波结束自动保存）\r\n- H：蛊师列传与形貌切换\r\n\r\n【说明】\r\n本目录包含 Godot 4.8 Windows 引擎及全部游戏资源包，请保留目录内全部文件。\r\n原著设定及专名仅供内部试玩测试，未核实发行授权。Godot 许可见 Godot-LICENSES.txt，字体许可见 Font-OFL.txt。\r\n")
 	if is_test:
-		notes.store_string("\r\n【本次测试】\r\n- 右上角体力条。冲刺消耗 35 体力，0.8 秒后恢复。\r\n- 冰刃蛊按起手、旋斩和命中碎冰分别播放。\r\n- 已收录分光剑蛊、剑衣蛊、引锋蛊和三才截锋阵。\r\n- 六套人物动作和全套怪物图集已更新，怪物等级看血条颜色。\r\n- 测试存档与设置写入解压目录内的 userdata。\r\n")
+		notes.store_string("\r\n【本次测试】\r\n- 青茅山第一波可夺雷盾蛊或雷翼蛊。炼成消耗 36 真元，方源瞬炼，其他蛊师需在圈内护持。\r\n- 月光蛊连发月刃，白豕蛊近战淬体，冰刃风暴越转越强。\r\n- 已收录分光剑蛊、剑衣蛊、引锋蛊和三才截锋阵。\r\n- 六套人物动作和全套怪物图集已更新，怪物等级看血条颜色。\r\n- 测试存档与设置写入解压目录内的 userdata。\r\n")
 	notes.close()
 	print("Local bundle ",packed," files, ",ProjectSettings.globalize_path(bundle_dir))
 	quit(0)

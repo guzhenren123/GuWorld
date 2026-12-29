@@ -39,6 +39,7 @@ var volume_percent := 60:
 
 var current_track := ""
 var requested_track := ""
+var evict_unused_streams := false
 
 var _decks: Array[AudioStreamPlayer] = []
 var _weights: Array[float] = [0.0, 0.0]
@@ -79,6 +80,8 @@ func _process(delta: float) -> void:
 			changed = true
 		if _weights[i] <= 0.001 and _decks[i].playing and target <= 0.0:
 			_decks[i].stop()
+			if evict_unused_streams:
+				_evict_inactive_streams()
 	if changed or not is_equal_approx(_duck_db, _target_duck_db):
 		_apply_volumes()
 
@@ -98,7 +101,7 @@ func track_path(track_id: String) -> String:
 
 
 func has_dedicated_track(track_id: String) -> bool:
-	return not track_id.is_empty() and FileAccess.file_exists(track_path(track_id))
+	return not track_id.is_empty() and (FileAccess.file_exists(track_path(track_id)) or ResourceLoader.exists(track_path(track_id)))
 
 
 func resolve_track_id(track_id: String) -> String:
@@ -127,6 +130,9 @@ func sync_state(phase_tag: String, arena_id: String, paused: bool = false) -> vo
 	match phase_tag:
 		"none":
 			target = DEFAULT_MENU_TRACK
+			duck = -3.5
+		"hub":
+			target = "qingmao"
 			duck = -3.5
 		"setup":
 			target = arena_id if not arena_id.is_empty() else DEFAULT_MENU_TRACK
@@ -169,6 +175,25 @@ func play_track(track_id: String, duck_db: float = 0.0) -> bool:
 	return true
 
 
+func _evict_inactive_streams() -> void:
+	if _stream_cache.size() <= 1:
+		return
+	var keep: Array[String] = []
+	if not current_track.is_empty():
+		keep.append(current_track)
+	for i in _decks.size():
+		if _decks[i].playing and _decks[i].stream != null:
+			for key in _stream_cache:
+				if _stream_cache[key] == _decks[i].stream and key not in keep:
+					keep.append(key)
+	var drop: Array[String] = []
+	for key in _stream_cache:
+		if key not in keep:
+			drop.append(key)
+	for key in drop:
+		_stream_cache.erase(key)
+
+
 func _ensure_active_playing() -> void:
 	if _decks.is_empty() or current_track.is_empty():
 		return
@@ -192,14 +217,21 @@ func _load_stream(track_id: String) -> AudioStreamMP3:
 	if _stream_cache.has(track_id):
 		return _stream_cache[track_id]
 	var path := track_path(track_id)
-	if not FileAccess.file_exists(path):
+	var stream: AudioStreamMP3 = null
+	if FileAccess.file_exists(path):
+		var bytes := FileAccess.get_file_as_bytes(path)
+		if bytes.is_empty():
+			return null
+		stream = AudioStreamMP3.new()
+		stream.data = bytes
+		stream.loop = true
+	elif ResourceLoader.exists(path):
+		var loaded := ResourceLoader.load(path)
+		if loaded is AudioStreamMP3:
+			stream = loaded.duplicate() as AudioStreamMP3
+			stream.loop = true
+	if stream == null:
 		return null
-	var bytes := FileAccess.get_file_as_bytes(path)
-	if bytes.is_empty():
-		return null
-	var stream := AudioStreamMP3.new()
-	stream.data = bytes
-	stream.loop = true
 	_stream_cache[track_id] = stream
 	return stream
 

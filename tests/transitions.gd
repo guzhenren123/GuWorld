@@ -381,6 +381,50 @@ func _run() -> void:
 	check(ui.transition.title == "蛊界", "title caption")
 	ui.transition.advance(10.0)
 	check(not ui.transition.active, "title transition ends")
+
+	# Hub / Meta / Dungeon transition mappings
+	ui.hub.enter(ui.brotato, ui.combat_audio)
+	await _settle()
+	check(ui.transition.active and ui.transition.style == "scroll" and ui.transition.to_tag == "hub",
+		"hub uses scroll transition")
+	check(ui.transition.title == "青茅大厅", "hub caption")
+	ui.transition.advance(10.0)
+
+	ui.brotato.meta_ui.open(0)
+	await _settle()
+	check(ui.transition.active and ui.transition.style == "bloom" and ui.transition.to_tag == "meta",
+		"meta UI uses bloom transition")
+	check(ui.transition.title == "宿命传承", "meta caption")
+	ui.transition.advance(10.0)
+	ui.brotato.meta_ui.close()
+	await _settle()
+	check(ui.transition.active and ui.transition.from_tag == "meta" and ui.transition.to_tag == "hub",
+		"closing meta UI returns to hub with scroll")
+	ui.transition.advance(10.0)
+
+	ui.hub.exit()
+	ui.dungeon.start(ui.brotato, "qingmao", ui.combat_audio)
+	await _settle()
+	check(ui.transition.active and ui.transition.style == "shutter" and ui.transition.to_tag == "dungeon",
+		"dungeon uses shutter transition")
+	check(ui.transition.title == "秘境地牢", "dungeon caption")
+	ui.transition.advance(10.0)
+
+	ui.dungeon.phase = "victory"
+	await _settle()
+	check(ui.transition.active and ui.transition.style == "veil" and ui.transition.to_tag == "dungeon_victory"
+		and ui.transition.badge == "胜", "dungeon victory uses veil with win seal")
+	ui.transition.advance(10.0)
+
+	ui.dungeon.phase = "defeat"
+	await _settle()
+	check(ui.transition.active and ui.transition.style == "veil" and ui.transition.to_tag == "dungeon_defeat"
+		and ui.transition.badge == "败", "dungeon defeat uses veil with lose seal")
+	ui.transition.advance(10.0)
+	ui.dungeon.exit()
+	await _settle()
+	ui.transition.advance(10.0)
+
 	await _test_wave_outro()
 	DirAccess.remove_absolute(ui.save_path)
 

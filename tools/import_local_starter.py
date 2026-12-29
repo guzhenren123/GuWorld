@@ -307,11 +307,19 @@ def extract_weapons(w_path_map: dict[str, str], e_weights: dict[str, float], onl
         "weapon_ri_myriad_self": "力道终极虚影武器：约每0.25秒召出一道力道虚影，最多同场12道，造成50%武器威能的力道突袭。",
         "weapon_ri_moon_radiance": "合炼二转月道武器（月光蛊+2×小光蛊）：高穿透银白月刃，月道流派核心。",
     }
+    # These attacks have local rules the imported weapon records do not know.
+    combat_descriptions = {
+        "weapon_ri_moon_blade": "月刃直线穿敌，小光蛊增伤两成，同类不叠加。右键连发两刃，蛊意六成时连发三刃。月道心得达 100 时普攻齐发四刃。",
+        "weapon_ri_white_boar_gu": "每波近身命中六次，贴身攻伐永久 +1。本局最多 +3，换蛊仍保留。每两击显出兽影，持全力以赴蛊则每击必现。",
+        "weapon_ri_ice_blade": "贴身旋扫并减速敌群，右键扩大冰刃范围。集齐狂风蛊、旋踵蛊可领悟冰刃风暴。",
+    }
 
     result = []
     for fam_id in sorted(families.keys()):
         fam = families[fam_id]
-        if fam_id in extra_w_desc and "（" in fam["description"] and "：" not in fam["description"]:
+        if fam_id in combat_descriptions:
+            fam["description"] = combat_descriptions[fam_id]
+        elif fam_id in extra_w_desc and "（" in fam["description"] and "：" not in fam["description"]:
             fam["description"] = extra_w_desc[fam_id]
         elif fam_id in extra_w_desc and len(fam["description"]) < 24:
             fam["description"] = extra_w_desc[fam_id]
@@ -672,6 +680,8 @@ def extract_killer_moves(only: set[str] | None = None) -> list[dict]:
         description = r.get("description", "")
         if move_id == "ri_sword_three_talents_mortal_v1":
             description = "同人模组杀招。锁定方向，两侧切斩后交叉重斩。每段对每个敌人至多命中一次。"
+        elif move_id == "ri_ice_blade_storm_mortal_v1":
+            description = "冰刃蛊、狂风蛊、旋踵蛊依次催动。风暴随身旋转，基础持续 3.2 秒，每 0.25 秒伤敌并减速，半径由 208 增至 368，威力由 80% 渐增至 130%。冰道痕达到 25、50、75 时依次提升伤害、范围、持续时间与减速效果。"
         out.append({
             "id": move_id,
             "name": r["killer_move_name"],
@@ -841,30 +851,30 @@ def extract_arenas() -> list[dict]:
 
 def extract_recipes() -> dict:
     weapon_upgrades = [
-        {"id": "weapon_upgrade_1", "category": "weapon_upgrade", "from_rank": 1, "to_rank": 2, "rank": 2, "name": "二转升炼（同源进阶）", "gold": 20, "materials": {"mortal": 2}, "base_rate": 0.82, "prof_win": 20.0, "prof_fail": 10.0, "steps": 3, "desc": "将装备中的 1 转凡蛊升炼为 2 转（若精准投入绿区可出灵品/极品/异变成色）。"},
-        {"id": "weapon_upgrade_2", "category": "weapon_upgrade", "from_rank": 2, "to_rank": 3, "rank": 3, "name": "三转升炼（凝纹化髓）", "gold": 42, "materials": {"mortal": 1, "spirit": 2}, "base_rate": 0.70, "prof_win": 30.0, "prof_fail": 15.0, "steps": 4, "desc": "将装备中的 2 转蛊升炼为 3 转，威力、射速与品阶全面跃升。"},
+        {"id": "weapon_upgrade_1", "category": "weapon_upgrade", "from_rank": 1, "to_rank": 2, "rank": 2, "name": "二转升炼（同源进阶）", "gold": 20, "materials": {"mortal": 2}, "base_rate": 0.82, "prof_win": 20.0, "prof_fail": 10.0, "steps": 3, "desc": "将装备中的 1 转凡蛊升炼为 2 转（控制躁动处于稳定区可提升成率，全环精准额外精进炼道熟练度）。"},
+        {"id": "weapon_upgrade_2", "category": "weapon_upgrade", "from_rank": 2, "to_rank": 3, "rank": 3, "name": "三转升炼（凝纹化髓）", "gold": 42, "materials": {"mortal": 1, "spirit": 2}, "base_rate": 0.7, "prof_win": 30.0, "prof_fail": 15.0, "steps": 4, "desc": "将装备中的 2 转蛊升炼为 3 转，底伤、节奏与射程全面跃升。"},
         {"id": "weapon_upgrade_3", "category": "weapon_upgrade", "from_rank": 3, "to_rank": 4, "rank": 4, "name": "四转升炼（法相蜕变）", "gold": 75, "materials": {"spirit": 1, "rare": 2}, "base_rate": 0.58, "prof_win": 42.0, "prof_fail": 20.0, "steps": 4, "desc": "将装备中的 3 转蛊升炼为 4 转高阶仙苗。"},
-        {"id": "weapon_upgrade_4", "category": "weapon_upgrade", "from_rank": 4, "to_rank": 5, "rank": 5, "name": "五转破限（本命超凡）", "gold": 120, "materials": {"spirit": 1, "rare": 3}, "base_rate": 0.48, "prof_win": 60.0, "prof_fail": 28.0, "steps": 5, "desc": "将 4 转蛊升炼至五转巅峰（+30%伤害、-8%冷却、+6%暴击、+12%射程）！"},
+        {"id": "weapon_upgrade_4", "category": "weapon_upgrade", "from_rank": 4, "to_rank": 5, "rank": 5, "name": "五转破限（本命超凡）", "gold": 120, "materials": {"spirit": 1, "rare": 3}, "base_rate": 0.48, "prof_win": 60.0, "prof_fail": 28.0, "steps": 5, "desc": "将 4 转蛊升炼至五转巅峰（+30%伤害、-8%冷却、+6%要害率、+12%射程）！"},
     ]
     relics = [
-        {"id": "relic_1", "category": "relic", "rank": 1, "name": "炼制 · 青铜舍利蛊", "gold": 22, "materials": {"mortal": 2}, "base_rate": 0.80, "prof_win": 18.0, "prof_fail": 9.0, "steps": 3, "desc": "直接推升 1 转修为 1 小阶（初/中/高→巅峰）。"},
+        {"id": "relic_1", "category": "relic", "rank": 1, "name": "炼制 · 青铜舍利蛊", "gold": 22, "materials": {"mortal": 2}, "base_rate": 0.8, "prof_win": 18.0, "prof_fail": 9.0, "steps": 3, "desc": "直接推升 1 转修为 1 小阶（初/中/高→巅峰）。"},
         {"id": "relic_2", "category": "relic", "rank": 2, "name": "炼制 · 赤铁舍利蛊", "gold": 38, "materials": {"mortal": 2, "spirit": 1}, "base_rate": 0.72, "prof_win": 24.0, "prof_fail": 12.0, "steps": 3, "desc": "直接推升 2 转修为 1 小阶。"},
         {"id": "relic_3", "category": "relic", "rank": 3, "name": "炼制 · 白银舍利蛊", "gold": 60, "materials": {"spirit": 2, "rare": 1}, "base_rate": 0.64, "prof_win": 32.0, "prof_fail": 16.0, "steps": 4, "desc": "直接推升 3 转修为 1 小阶。"},
         {"id": "relic_4", "category": "relic", "rank": 4, "name": "炼制 · 黄金舍利蛊", "gold": 90, "materials": {"rare": 3}, "base_rate": 0.56, "prof_win": 42.0, "prof_fail": 20.0, "steps": 4, "desc": "直接推升 4 转修为 1 小阶。"},
-        {"id": "relic_5", "category": "relic", "rank": 5, "name": "炼制 · 紫晶舍利蛊", "gold": 130, "materials": {"rare": 4}, "base_rate": 0.50, "prof_win": 55.0, "prof_fail": 25.0, "steps": 5, "desc": "直接推升 5 转修为 1 小阶。"},
+        {"id": "relic_5", "category": "relic", "rank": 5, "name": "炼制 · 紫晶舍利蛊", "gold": 130, "materials": {"rare": 4}, "base_rate": 0.5, "prof_win": 55.0, "prof_fail": 25.0, "steps": 5, "desc": "直接推升 5 转修为 1 小阶。"},
     ]
     aptitudes = [
         {"id": "aptitude_essence", "category": "aptitude", "rank": 2, "kind": "essence", "name": "资质蕴华蛊", "gold": 35, "materials": {"mortal": 2, "spirit": 1}, "base_rate": 0.72, "cap_gain": 40.0, "blood_marks": 0, "prof_win": 26.0, "prof_fail": 13.0, "steps": 3, "desc": "温和洗涤空窍壁障，真元容量上限永久 +40（最多炼成 4 次，上限 990）。"},
-        {"id": "aptitude_blood_skull", "category": "aptitude", "rank": 3, "kind": "blood_skull", "name": "血颅夺资术", "gold": 55, "materials": {"spirit": 1, "rare": 2}, "base_rate": 0.65, "cap_gain": 120.0, "blood_marks": 15, "prof_win": 36.0, "prof_fail": 18.0, "steps": 4, "desc": "血道魔功淬窍，真元容量上限永久 +120 并附赠 血道+15 心得（上限 990）。"},
+        {"id": "aptitude_blood_skull", "category": "aptitude", "rank": 3, "kind": "blood_skull", "name": "血颅夺资术", "gold": 55, "materials": {"spirit": 1, "rare": 2}, "base_rate": 0.65, "cap_gain": 120.0, "blood_marks": 15, "prof_win": 36.0, "prof_fail": 18.0, "steps": 4, "desc": "本作衍生术。血道魔功淬窍，真元容量上限永久 +120 并附赠 血道+15 道痕（上限 990）。"},
     ]
     canon_fusions = [
-        {"id": "white_jade", "category": "canon_fusion", "rank": 2, "path": "earth", "name": "合炼 · 白玉蛊", "gold": 22, "materials": {"mortal": 2}, "base_rate": 0.82, "prof_win": 20.0, "prof_fail": 10.0, "steps": 3, "input_weapon": "weapon_ri_white_boar_gu", "input_item": "item_ri_jade_skin_gu", "input_count": 1, "input_reward": "", "out_id": "item_ri_white_jade_gu", "out_weapon": False, "desc": "白豕蛊 + 玉皮蛊 → 二转「白玉蛊」（周期消耗真元展开+12护甲玉光环）。"},
+        {"id": "white_jade", "category": "canon_fusion", "rank": 2, "path": "earth", "name": "合炼 · 白玉蛊", "gold": 22, "materials": {"mortal": 2}, "base_rate": 0.82, "prof_win": 20.0, "prof_fail": 10.0, "steps": 3, "input_weapon": "weapon_ri_white_boar_gu", "input_item": "item_ri_jade_skin_gu", "input_count": 1, "input_reward": "", "out_id": "item_ri_white_jade_gu", "out_weapon": True, "desc": "白豕蛊 + 玉皮蛊 → 二转「白玉蛊」（装备后受击耗元护体）。"},
         {"id": "moon_radiance", "category": "canon_fusion", "rank": 2, "path": "moon", "name": "合炼 · 月芒蛊", "gold": 24, "materials": {"mortal": 2}, "base_rate": 0.82, "prof_win": 20.0, "prof_fail": 10.0, "steps": 3, "input_weapon": "weapon_ri_moon_blade", "input_item": "item_ri_little_light_gu", "input_count": 2, "input_reward": "", "out_id": "weapon_ri_moon_radiance", "out_weapon": True, "desc": "月光蛊 + 2×小光蛊 → 二转月道穿透神兵「月芒蛊」。"},
-        {"id": "hidden_scale", "category": "canon_fusion", "rank": 2, "path": "shadow", "name": "合炼 · 隐鳞蛊", "gold": 22, "materials": {"mortal": 2}, "base_rate": 0.82, "prof_win": 20.0, "prof_fail": 10.0, "steps": 3, "input_weapon": "", "input_item": "item_ri_fish_scale_gu", "input_count": 1, "input_reward": "item_ri_hidden_stone_gu", "out_id": "item_ri_hidden_scale_gu", "out_weapon": False, "desc": "鱼鳞蛊（或石林隐石蛊）→ 二转「隐鳞蛊」（被追击耗元隐身并留幻象误导敌群）。"},
-        {"id": "strength_qi", "category": "canon_fusion", "rank": 3, "path": "strength", "name": "逆炼 · 力气蛊", "gold": 48, "materials": {"mortal": 1, "spirit": 2, "rare": 1}, "base_rate": 0.80, "prof_win": 36.0, "prof_fail": 18.0, "steps": 4, "input_weapon": "", "input_item": "item_ri_wind_qi_gu", "input_count": 1, "input_reward": "", "out_id": "item_ri_strength_qi_gu", "out_weapon": False, "desc": "四转风气蛊逆炼为三转力气蛊，可催动力道虚影化实。"},
+        {"id": "hidden_scale", "category": "canon_fusion", "rank": 2, "path": "shadow", "name": "合炼 · 隐鳞蛊", "gold": 22, "materials": {"mortal": 2}, "base_rate": 0.82, "prof_win": 20.0, "prof_fail": 10.0, "steps": 3, "input_weapon": "", "input_item": "item_ri_fish_scale_gu", "input_count": 1, "required_item": "item_ri_hidden_stone_gu", "out_id": "item_ri_hidden_scale_gu", "out_weapon": False, "desc": "隐石蛊 + 鱼鳞蛊 → 二转「隐鳞蛊」。装备后冲刺耗元隐匿并留下幻影。"},
+        {"id": "rev_strength_qi", "category": "canon_fusion", "rank": 4, "path": "qi", "name": "复炼 · 力气返风", "gold": 48, "materials": {"mortal": 1, "spirit": 2, "rare": 1}, "base_rate": 0.8, "prof_win": 36.0, "prof_fail": 18.0, "steps": 4, "input_weapon": "", "input_item": "item_ri_strength_qi_gu", "input_count": 1, "input_reward": "", "out_id": "item_ri_wind_qi_gu", "out_weapon": False, "desc": "本作配方。将三转力气蛊合炼复炼为四转风气蛊。"},
     ]
     liquor = [
-        {"id": "liquor_1", "category": "liquor", "from_rank": 0, "to_rank": 1, "rank": 1, "path": "food", "name": "炼制 · 酒虫", "gold": 12, "materials": {"mortal": 1}, "base_rate": 0.90, "prof_win": 16.0, "prof_fail": 8.0, "steps": 3, "worm_count": 0, "reagents": [], "out_id": "item_ri_liquor_worm_1", "desc": "炼出一转酒虫：可于商店将 100 普通真元提纯为 50 精元（相当于 120 突破真元）。"},
+        {"id": "liquor_1", "category": "liquor", "from_rank": 0, "to_rank": 1, "rank": 1, "path": "food", "name": "炼制 · 酒虫", "gold": 12, "materials": {"mortal": 1}, "base_rate": 0.9, "prof_win": 16.0, "prof_fail": 8.0, "steps": 3, "worm_count": 0, "reagents": [], "out_id": "item_ri_liquor_worm_1", "desc": "炼出一转酒虫：可于商店将 100 普通真元提纯为 50 精元（相当于 120 突破真元）。"},
         {"id": "liquor_2", "category": "liquor", "from_rank": 1, "to_rank": 2, "rank": 2, "path": "food", "name": "升炼 · 四味酒虫", "gold": 14, "materials": {}, "base_rate": 0.86, "prof_win": 22.0, "prof_fail": 11.0, "steps": 3, "worm_count": 2, "reagents": ["item_ri_liquor_sour_wine", "item_ri_liquor_sweet_wine", "item_ri_liquor_bitter_wine", "item_ri_liquor_spicy_wine"], "out_id": "item_ri_liquor_worm_2", "desc": "2×酒虫 + 酸甜苦辣四味酒 → 二转「四味酒虫」（商店可直接买齐缺失四酒辅材）。"},
         {"id": "liquor_3", "category": "liquor", "from_rank": 2, "to_rank": 3, "rank": 3, "path": "food", "name": "升炼 · 七香酒虫", "gold": 24, "materials": {"mortal": 1}, "base_rate": 0.82, "prof_win": 30.0, "prof_fail": 15.0, "steps": 4, "worm_count": 2, "reagents": ["item_ri_liquor_seven_spices"], "out_id": "item_ri_liquor_worm_3", "desc": "2×四味酒虫 + 七香料包 → 三转「七香酒虫」。"},
         {"id": "liquor_4", "category": "liquor", "from_rank": 3, "to_rank": 4, "rank": 4, "path": "food", "name": "升炼 · 九眼酒虫", "gold": 40, "materials": {"spirit": 1, "rare": 1}, "base_rate": 0.78, "prof_win": 42.0, "prof_fail": 20.0, "steps": 4, "worm_count": 2, "reagents": ["item_ri_liquor_nine_eyes"], "out_id": "item_ri_liquor_worm_4", "desc": "2×七香酒虫 + 九眼酒引 → 四转「九眼酒虫」。"},
@@ -876,7 +886,7 @@ def extract_recipes() -> dict:
         "canon_fusion": canon_fusions,
         "liquor": liquor,
         "reverse": [
-            {"id": "rev_strength_qi", "input_id": "item_ri_strength_qi_gu", "output_id": "item_ri_wind_qi_gu", "gold": 12, "materials": {"spirit": 1}, "name": "复炼 · 力气返风", "desc": "本作配方。将三转力气蛊复炼为四转风气蛊，返还 1 灵材。"},
+            {"id": "strength_qi", "input_id": "item_ri_wind_qi_gu", "output_id": "item_ri_strength_qi_gu", "gold": 12, "materials": {"spirit": 1}, "name": "逆炼 · 力气蛊", "desc": "原著配方。将四转风气蛊逆炼为三转力气蛊，可催动力道虚影化实，返还 1 灵材。"},
             {"id": "rev_white_jade", "input_id": "item_ri_white_jade_gu", "output_id": "item_ri_jade_skin_gu", "gold": 8, "materials": {"mortal": 1}, "name": "逆炼 · 白玉还原", "desc": "将二转「白玉蛊」逆炼还原为「玉皮蛊」，并返还 1 凡材。"},
         ],
         "caravan": {
@@ -1117,7 +1127,6 @@ def main(gu_only: bool = False):
     arenas = extract_arenas()
     recipes = extract_recipes()
     themes = extract_themes()
-    tutorial = extract_tutorial()
     copy_assets()
 
     (OUT_CONTENT / "characters.json").write_text(json.dumps(chars, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -1128,7 +1137,10 @@ def main(gu_only: bool = False):
     (OUT_CONTENT / "recipes.json").write_text(json.dumps(flat_recipes, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     (OUT_CONTENT / "recipes_full.json").write_text(json.dumps(recipes, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     (OUT_CONTENT / "themes.json").write_text(json.dumps(themes, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    (OUT_CONTENT / "tutorial.json").write_text(json.dumps(tutorial, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    # The local handbook describes the game's own controls and combat rules.
+    handbook = OUT_CONTENT / "tutorial.json"
+    if not handbook.exists():
+        handbook.write_text(json.dumps(extract_tutorial(), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     print(
         f"Migrated: {len(chars)} chars, {len(weapons)} weapon families, {len(items)} items, "

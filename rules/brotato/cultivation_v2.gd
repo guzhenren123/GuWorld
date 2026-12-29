@@ -128,7 +128,8 @@ static func new_cultivation(paths: Array) -> Dictionary:
 		"main_path_locked": false,
 		"main_path_change_wave": -1,
 		"proficiency": prof,
-		"perks": []
+		"perks": [],
+		"body_cultivation": {}
 	}
 
 
@@ -232,6 +233,20 @@ static func awaken_character(cult: Dictionary, state: Dictionary, paths: Array, 
 		cult["zhenyuan"] = 1000.0
 		cult["awakened"] = true
 		EXTREME.apply_starting_grants(state, cult, paths, chosen)
+	elif mode == "canon_c44":
+		cult["kongqiao"] = 5
+		cult["grade"] = "bing"
+		cult["zhuanshu"] = 1
+		cult["jieduan"] = 1
+		cult["zuida_zhenyuan"] = 440.0
+		cult["zhenyuan"] = 440.0
+		cult["yali"] = 0.0
+		cult["burst_cooldown"] = 0.0
+		cult["self_destruct_used"] = false
+		cult["extreme_sealed_waves"] = 0
+		cult["physique_key"] = ""
+		cult["tizhi_path"] = ""
+		cult["awakened"] = true
 	elif mode == "arena":
 		var op: Dictionary = arena_def.get("opening", {})
 		var r: int = clampi(int(op.get("rank", 1)), 1, 5)
@@ -283,6 +298,25 @@ static func convert_opening_to_extreme(cult: Dictionary, state: Dictionary, path
 	cult["awakened"] = true
 	cult["xiulian_target"] = compute_xiulian_target(int(cult.get("zhuanshu", 1)), int(cult.get("jieduan", 1)))
 	EXTREME.apply_starting_grants(state, cult, paths, chosen)
+
+
+static func convert_opening_to_canon_c44(cult: Dictionary) -> void:
+	if EXTREME.is_active_extreme(cult):
+		return
+	cult["kongqiao"] = 5
+	cult["grade"] = "bing"
+	cult["zhuanshu"] = 1
+	cult["jieduan"] = 1
+	cult["zuida_zhenyuan"] = 440.0
+	cult["zhenyuan"] = 440.0
+	cult["yali"] = 0.0
+	cult["burst_cooldown"] = 0.0
+	cult["self_destruct_used"] = false
+	cult["extreme_sealed_waves"] = 0
+	cult["physique_key"] = ""
+	cult["tizhi_path"] = ""
+	cult["awakened"] = true
+	cult["xiulian_target"] = compute_xiulian_target(1, 1)
 
 
 static func get_purified_essence(cult: Dictionary) -> float:
@@ -516,3 +550,27 @@ static func available_perk_ids(cult: Dictionary) -> Array[String]:
 		if not owned.has(pid):
 			out.append(pid)
 	return out
+
+
+static func proficiency_to_milestone(prof_val: float) -> int:
+	if prof_val >= 1501.0:
+		return 100
+	if prof_val >= 701.0:
+		return 75 + int(floor((prof_val - 701.0) / 800.0 * 25.0))
+	if prof_val >= 301.0:
+		return 50 + int(floor((prof_val - 301.0) / 400.0 * 25.0))
+	if prof_val >= 101.0:
+		return 25 + int(floor((prof_val - 101.0) / 200.0 * 25.0))
+	return clampi(int(floor(prof_val / 101.0 * 25.0)), 0, 24)
+
+
+static func milestone_to_proficiency(score: int) -> float:
+	if score >= 100:
+		return 1501.0
+	if score >= 75:
+		return 701.0 + float(score - 75) / 25.0 * 800.0
+	if score >= 50:
+		return 301.0 + float(score - 50) / 25.0 * 400.0
+	if score >= 25:
+		return 101.0 + float(score - 25) / 25.0 * 200.0
+	return maxf(0.0, float(score) / 25.0 * 101.0)

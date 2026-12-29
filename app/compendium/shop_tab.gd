@@ -4,6 +4,8 @@ const REFINE = preload("res://rules/brotato/refinement_system.gd")
 
 
 static func can_combine_slot(run: Object, slot: int) -> bool:
+	if not bool(run.allows_quick_combine()):
+		return false
 	if slot < 0 or slot >= run.weapons.size():
 		return false
 	var w: Dictionary = run.weapons[slot]
@@ -196,13 +198,14 @@ static func draw(comp, ui: CanvasItem, paint, th, run: Object, hits: Array, r: R
 			var w: Dictionary = run.weapons[w_idx]
 			var wd: Dictionary = run.defs.weapons_by_id.get(str(w["id"]), {})
 			var is_s: bool = (w_idx == sel_w)
-			var qg: String = str(w.get("quality", "normal"))
-			var qcol: Color = Color.html(str(REFINE.QUALITY_COLORS.get(qg, "#c9a452")))
 			var is_nat: bool = run.is_weapon_natal(w_idx)
 			var injured: bool = int((run.refinement.get("injured_weapons", {}) as Dictionary).get("slot_%d" % w_idx, 0)) > 0
+			var dormant: bool = bool(run.is_weapon_dormant(w_idx))
+			var hungry: bool = bool(run.is_weapon_hungry(w_idx))
+			var nurtured: bool = bool((run.refinement.get("nurtured_weapons", {}) as Dictionary).get("slot_%d" % w_idx, false))
 			ui.draw_rect(wr, th.c("bg_card_alt" if is_s else "bg_sidebar"), true)
-			ui.draw_rect(Rect2(wr.position.x, wr.position.y, wr.size.x, 4.0), qcol, true)
-			ui.draw_rect(wr, th.c("accent") if is_s else (qcol if qg != "normal" else th.c("border_warm")), false, 2.3 if is_s else 1.2)
+			ui.draw_rect(Rect2(wr.position.x, wr.position.y, wr.size.x, 4.0), th.c("accent" if is_nat else "border_gold"), true)
+			ui.draw_rect(wr, th.c("accent") if is_s else th.c("border_warm"), false, 2.3 if is_s else 1.2)
 
 			var box_sz := 34.0 if compact else 44.0
 			var text_x := box_sz + 9.0
@@ -223,11 +226,11 @@ static func draw(comp, ui: CanvasItem, paint, th, run: Object, hits: Array, r: R
 			ui.draw_rect(r_pill, th.c("pill_bg"), true)
 			ui.draw_rect(r_pill, th.c("border_warm"), false, 1.0)
 			th.txt_center(ui, "bold", r_pill, role_name, 9 if compact else 10, th.c("accent"))
-			var qstr: String = "" if qg == "normal" else str(REFINE.QUALITY_LABELS.get(qg, ""))
-			var tag_s := "%d转%s" % [run.get_weapon_gu_rank(w), ("·" + qstr) if qstr != "" else ""]
-			var qtxt_col: Color = (qcol.darkened(0.34) if th.is_light() else qcol) if qg != "normal" else th.c("accent")
-			th.txt(ui, "bold", wr.position + Vector2(text_x, 39), tag_s, 9 if compact else 10, qtxt_col)
-			if run.is_weapon_overcast(w_idx):
+			var tag_s := "%d转" % run.get_weapon_gu_rank(w)
+			th.txt(ui, "bold", wr.position + Vector2(text_x, 39), tag_s, 9 if compact else 10, th.c("accent"))
+			if dormant:
+				th.txt(ui, "bold", wr.position + Vector2(text_x, 53), "休眠·需喂", 9 if compact else 10, Color("b82e2e"))
+			elif run.is_weapon_overcast(w_idx):
 				th.txt(ui, "bold", wr.position + Vector2(text_x, 53), "越阶×2.2", 9 if compact else 10, Color("e86b52"))
 			elif not run.can_activate_weapon(w_idx):
 				var over_one: bool = run.get_weapon_gu_rank(w) == int(run.cult.get("zhuanshu", 1)) + 1
@@ -236,6 +239,10 @@ static func draw(comp, ui: CanvasItem, paint, th, run: Object, hits: Array, r: R
 				th.txt(ui, "bold", wr.position + Vector2(text_x, 53), "宝莲供元", 9 if compact else 10, th.c("accent"))
 			elif injured:
 				th.txt(ui, "bold", wr.position + Vector2(text_x, 53), "轻伤-15%", 9 if compact else 10, Color("d94a4a"))
+			elif hungry:
+				th.txt(ui, "bold", wr.position + Vector2(text_x, 53), "饥饿-15%", 9 if compact else 10, Color("d4882a"))
+			elif nurtured:
+				th.txt(ui, "bold", wr.position + Vector2(text_x, 53), "温养×0.92", 9 if compact else 10, th.c("accent"))
 			if is_nat:
 				th.txt(ui, "bold", Vector2(wr.end.x - (24 if compact else 34), wr.position.y + 53), "★命" if compact else "★本命", 9 if compact else 10, Color("c98a18"))
 
@@ -254,8 +261,10 @@ static func draw(comp, ui: CanvasItem, paint, th, run: Object, hits: Array, r: R
 			th.txt_center(ui, "body", wr, empty_lbl, 11 if compact else 12, th.c("ink_muted"))
 
 	var ay: float = eq_r.position.y + 128.0
+	var allow_comb: bool = bool(run.allows_quick_combine())
 	var can_comb: bool = can_combine_slot(run, sel_w)
-	th.quiet_btn(ui, hits, "w_combine", Rect2(eq_r.position.x + 14, ay, 130, 32), "二合一升转!" if can_comb else "二合一升转", can_comb, can_comb, can_comb, 12)
+	var comb_lbl := "二合一升转!" if can_comb else ("二合一升转" if allow_comb else "仅炼蛊升炼")
+	th.quiet_btn(ui, hits, "w_combine", Rect2(eq_r.position.x + 14, ay, 130, 32), comb_lbl, can_comb, can_comb, can_comb, 12)
 	th.quiet_btn(ui, hits, "w_dismantle", Rect2(eq_r.position.x + 152, ay, 122, 32), "拆解为精材", false, run.weapons.size() > 1 and not run.is_weapon_natal(sel_w), false, 12)
 	th.quiet_btn(ui, hits, "w_sell", Rect2(eq_r.position.x + 282, ay, 108, 32), "售出回收", false, run.weapons.size() > 1 and not run.is_weapon_natal(sel_w), false, 12)
 	var natal_block: String = run.natal_binding_block_reason(sel_w)
@@ -272,12 +281,22 @@ static func draw(comp, ui: CanvasItem, paint, th, run: Object, hits: Array, r: R
 		var ess_c: float = run.weapon_essence_cost(sel_w, sws)
 		var info_r := Rect2(eq_r.position.x + 14, ws_y, eq_r.size.x - 28, 28)
 		th.panel(ui, info_r, "pill_bg", "border_warm", 1.0)
-		var info := "【%s】%s · 耗元 %.1f · 冷却 %.2f 秒" % [str(swd.get("name", "")).split("（")[0], run.path_name(sw_path), ess_c, float(sws["cooldown"])]
-		if bool(swd.get("utility", false)):
-			info += " · " + str(swd["description"])
-		else:
-			info += " · 暴击 %.0f%% · 穿透 %d · 弹数 %d" % [float(sws["crit_chance"]) * 100.0, int(sws["piercing"]), int(sws["nb_projectiles"])]
-		th.txt(ui, "bold", info_r.position + Vector2(10, 18), info, 11, th.c("ink_primary"))
+		var diet: Dictionary = run.weapon_diet_profile(sel_w)
+		var info := "【%s】%s · 耗元 %.1f · 冷却 %.2f秒 · 食性:%s" % [
+			str(swd.get("name", "")).split("（")[0], run.path_name(sw_path), ess_c, float(sws["cooldown"]),
+			str(diet.get("food_name", "元石代购"))
+		]
+		if run.is_weapon_natal(sel_w):
+			info += " · 本命×0.85"
+		elif bool((run.refinement.get("nurtured_weapons", {}) as Dictionary).get("slot_%d" % sel_w, false)) and not bool(run.is_weapon_hungry(sel_w)):
+			info += " · 温养×0.92"
+		if sw.id == "weapon_ri_white_boar_gu":
+			info += " · 淬体 %d/3" % int(run.cult.get("boar_strength", 0))
+		elif sw.id == "weapon_ri_moon_blade":
+			info += " · " + ("小光+20%" if int(run.items.get("item_ri_little_light_gu", 0)) > 0 else "可配小光")
+		elif not bool(swd.get("utility", false)):
+			info += " · 暴%.0f%% · 穿%d · 弹%d" % [float(sws["crit_chance"]) * 100.0, int(sws["piercing"]), int(sws["nb_projectiles"])]
+		th.txt(ui, "bold", info_r.position + Vector2(10, 18), info, 10, th.c("ink_primary"))
 
 	var p_top: float = ws_y + 38.0
 	th.txt(ui, "bold", Vector2(eq_r.position.x + 14, p_top + 10), "辅助蛊囊 %d 种" % run.item_order.size(), 13, th.c("ink_title"))
@@ -340,29 +359,91 @@ static func draw(comp, ui: CanvasItem, paint, th, run: Object, hits: Array, r: R
 
 	var stats_panel := Rect2(r.end.x - 306, r.position.y, 306, r.size.y)
 	ui.draw_rect(stats_panel, th.c("bg_card"))
-	var sx: float = stats_panel.position.x + 16.0
+	var sx: float = stats_panel.position.x + 14.0
+	var sw: float = stats_panel.size.x - 28.0
 	var sy: float = stats_panel.position.y
 	var stats_open: bool = bool(comp.shop_stats_open)
-	th.txt(ui, "ui_bold", Vector2(sx, sy + 26), "蛊师属性", 17, th.c("ink_title"))
-	th.quiet_btn(ui, hits, "shop_stats", Rect2(stats_panel.end.x - 104, sy + 9, 90, 27),
-		"收起" if stats_open else "全部属性", stats_open, true, false, 11)
-	var shown: Array = run.STAT_ORDER if stats_open else [
-		"stat_max_hp", "stat_percent_damage", "stat_attack_speed", "stat_armor", "stat_speed", "stat_luck"
-	]
-	sy += 43.0
-	for key in shown:
-		var val := int(st.get(key, 0))
-		var ink: Color = th.c("cinnabar") if val < 0 else (th.c("accent") if val > 0 else th.c("ink_muted"))
-		th.txt(ui, "ui", Vector2(sx, sy + 14), str(run.STAT_NAMES[key]), 14, th.c("ink_primary"))
-		th.txt_center(ui, "ui_bold", Rect2(stats_panel.end.x - 72, sy, 58, 18), run.format_stat_value(key, val, true), 15, ink)
-		sy += 21.0
-	sy += 12.0
-	ui.draw_rect(Rect2(sx, sy, stats_panel.size.x - 32, 1.0), th.c("border_warm"))
-	th.txt(ui, "bold", Vector2(sx, sy + 26), "炼蛊精材", 13, th.c("ink_title"))
-	comp._draw_material_stock(ui, paint, th, run.refinement, Rect2(sx, sy + 34, stats_panel.size.x - 32, 24))
-	th.txt(ui, "body", Vector2(sx, sy + 74), "道痕精材 %d  ·  蛊胚 %d" % [REFINE.total_dao_materials(run.refinement), (run.refinement.get("embryos", []) as Array).size()], 11, th.c("ink_muted"))
-	sy += 96.0
-	ui.draw_rect(Rect2(sx, sy, stats_panel.size.x - 32, 1.0), th.c("border_warm"))
-	th.txt(ui, "body", Vector2(sx, sy + 24), run.essence_stage_label(), 13, th.c("ink_primary"))
-	th.txt(ui, "body", Vector2(sx, sy + 46), "等级 %d   ·   真元 %.0f / %.0f" % [run.level, float(run.cult.get("zhenyuan", 0.0)), float(run.cult.get("zuida_zhenyuan", 440.0))], 12, th.c("ink_muted"))
-	th.txt(ui, "body", Vector2(sx, sy + 68), "本命蛊  %s" % str(run.natal_gu_profile()["name"]), 12, th.c("ink_muted"))
+	th.txt(ui, "ui_bold", Vector2(sx, sy + 26), "蛊师四维", 17, th.c("ink_title"))
+	th.quiet_btn(ui, hits, "shop_stats", Rect2(stats_panel.end.x - 102, sy + 9, 88, 27),
+		"收起" if stats_open else "展开全部", stats_open, true, false, 11)
+	sy += 42.0
+	if not stats_open:
+		var pillars: Array = run.four_pillar_summary(st)
+		var card_h := 70.0
+		var gap := 6.0
+		for pi in range(pillars.size()):
+			var p: Dictionary = pillars[pi]
+			var cr := Rect2(sx, sy, sw, card_h)
+			th.panel(ui, cr, "bg_sidebar", "border_warm", 1.0)
+			th.txt(ui, "ui_bold", cr.position + Vector2(9, 17), str(p["title"]), 12, th.c("ink_title"))
+			var hl := str(p["headline"])
+			var hl_font: Font = th.font("ui_bold")
+			var hl_w: float = hl_font.get_string_size(hl, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+			th.txt(ui, "ui_bold", Vector2(cr.end.x - hl_w - 8, cr.position.y + 17), hl, 11, th.c("accent"))
+			var p_rows: Array = p.get("rows", [])
+			for ri in range(mini(2, p_rows.size())):
+				var row: Array = p_rows[ri]
+				var ry := cr.position.y + 35.0 + float(ri) * 16.0
+				th.txt(ui, "ui", Vector2(cr.position.x + 9, ry), "%s %s" % [str(row[0]), str(row[1])], 10, th.c("ink_primary"))
+				var r_det := str(row[2])
+				var rd_w: float = th.font("body").get_string_size(r_det, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+				th.txt(ui, "body", Vector2(cr.end.x - rd_w - 8, ry), r_det, 10, th.c("ink_muted"))
+			if str(p["id"]) == "body" and not run.body_cultivation_entries().is_empty():
+				var det := str(p.get("details", ""))
+				var d_w: float = th.font("body").get_string_size(det, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x
+				ui.draw_rect(Rect2(cr.position.x + 6, cr.end.y - 4, cr.size.x - 12, 2), th.c("accent"), true)
+				if d_w <= cr.size.x - 16:
+					th.txt(ui, "body", cr.position + Vector2(9, cr.size.y - 6), det, 9, th.c("accent"))
+			sy += card_h + gap
+		sy += 6.0
+	else:
+		var shown: Array = run.CANON_STAT_ORDER
+		for key in shown:
+			var val := int(st.get(key, 0))
+			var ink: Color = th.c("cinnabar") if val < 0 else (th.c("accent") if val > 0 else th.c("ink_muted"))
+			th.txt(ui, "ui", Vector2(sx, sy + 12.5), str(run.STAT_NAMES[key]), 12, th.c("ink_primary"))
+			th.txt_center(ui, "ui_bold", Rect2(stats_panel.end.x - 74, sy, 60, 16), run.format_stat_value(key, val, true), 13, ink)
+			sy += 17.5
+		sy += 4.0
+		var bc_entries: Array = run.body_cultivation_entries()
+		var bc_line := "淬体：" + ("无" if bc_entries.is_empty() else "")
+		if not bc_entries.is_empty():
+			var bparts := PackedStringArray()
+			for e in bc_entries:
+				bparts.append("%s %s" % [str(e["label"]), str(e["bonus"])])
+			bc_line += " · ".join(bparts)
+		th.txt(ui, "body", Vector2(sx, sy + 10), bc_line, 10, th.c("accent") if not bc_entries.is_empty() else th.c("ink_muted"))
+		sy += 15.0
+		var legacy_parts := PackedStringArray()
+		for lk in run.LEGACY_STAT_KEYS:
+			var lv := int(st.get(lk, 0))
+			if lv != 0:
+				legacy_parts.append("%s %+d" % [str(run.STAT_NAMES.get(lk, lk)), lv])
+		if not legacy_parts.is_empty():
+			th.txt(ui, "body", Vector2(sx, sy + 10), "旧档遗留：" + " · ".join(legacy_parts), 9, th.c("ink_muted"))
+			sy += 14.0
+		var dao_main_p := str(run.cult.get("main_path", ""))
+		var main_line := "主修：尚未立道"
+		if not dao_main_p.is_empty():
+			var dm: Dictionary = run.dao_multiplier_for(dao_main_p)
+			var conf_pct := int(round(float(dm.get("conflict_penalty", 0.0)) * 100.0))
+			var conf_txt := ("冲突-%d%%" % conf_pct) if conf_pct > 0 else "无冲突"
+			main_line = "主修：%s ×%.2f（%s）" % [run.path_name(dao_main_p), float(dm.get("multiplier", 1.0)), conf_txt]
+		th.txt(ui, "body", Vector2(sx, sy + 10), main_line, 10, th.c("ink_primary"))
+		sy += 15.0
+		var dao_mode_lbl := "硬核" if str(run.dao_mode) == "hardcore" else "休闲"
+		var luck_v := int(st.get("luck", 0))
+		th.txt(ui, "body", Vector2(sx, sy + 10), "气运档：%s(%+d) · %s道途" % [run.luck_tier_label(luck_v), luck_v, dao_mode_lbl], 10, th.c("ink_primary"))
+		sy += 15.0
+		th.txt(ui, "body", Vector2(sx, sy + 10), "气运作用于顽石/商铺/毛民/截杀（不加伤/暴击）", 9, th.c("ink_muted"))
+		sy += 16.0
+	ui.draw_rect(Rect2(sx, sy, sw, 1.0), th.c("border_warm"))
+	th.txt(ui, "bold", Vector2(sx, sy + 20), "炼蛊精材", 12, th.c("ink_title"))
+	comp._draw_material_stock(ui, paint, th, run.refinement, Rect2(sx, sy + 26, sw, 22))
+	th.txt(ui, "body", Vector2(sx, sy + 62), "道痕精材 %d  ·  蛊胚 %d" % [REFINE.total_dao_materials(run.refinement), (run.refinement.get("embryos", []) as Array).size()], 10, th.c("ink_muted"))
+	sy += 74.0
+	if sy + 62.0 <= stats_panel.end.y:
+		ui.draw_rect(Rect2(sx, sy, sw, 1.0), th.c("border_warm"))
+		th.txt(ui, "body", Vector2(sx, sy + 20), run.essence_stage_label(), 12, th.c("ink_primary"))
+		th.txt(ui, "body", Vector2(sx, sy + 39), "等级 %d  ·  真元 %.0f / %.0f" % [run.level, float(run.cult.get("zhenyuan", 0.0)), float(run.cult.get("zuida_zhenyuan", 440.0))], 11, th.c("ink_muted"))
+		th.txt(ui, "body", Vector2(sx, sy + 57), "本命蛊  %s" % str(run.natal_gu_profile()["name"]), 11, th.c("ink_muted"))

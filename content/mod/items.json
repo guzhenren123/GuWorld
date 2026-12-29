@@ -283,7 +283,7 @@
     "stats": {
       "stat_range": 42.0
     },
-    "description": "攻击范围属性 +42。与冰刃蛊、旋踵蛊同持，可解锁杀招「冰刃风暴」。",
+    "description": "控距 +42。与冰刃蛊、旋踵蛊同持，可解锁杀招「冰刃风暴」。",
     "icon": "res://art/mod/icons/i_item_ri_fierce_wind_gu.png",
     "can_loot": true,
     "shop_tag": "",
@@ -296,10 +296,8 @@
     "tier": 1,
     "value": 36,
     "max_nb": 4,
-    "stats": {
-      "stat_elemental_damage": 3.0
-    },
-    "description": "辅助蛊（不占武器槽）。每只使炎道灼烧每跳伤害 +1；集齐四只火爪蛊、两把火蛇蛊与燃油蛊解锁杀招「火海双蛟杀」。",
+    "stats": {},
+    "description": "炎道辅助蛊（不占武器槽）：每只使炎道攻伐威能 +3%（上限 4 层）、灼烧每跳 +1；集齐四只火爪蛊、两把火蛇蛊与燃油蛊解锁杀招「火海双蛟杀」。",
     "icon": "res://art/mod/icons/i_item_ri_fire_claw_gu.png",
     "can_loot": true,
     "shop_tag": "",
@@ -399,10 +397,8 @@
     "tier": 1,
     "value": 40,
     "max_nb": 1,
-    "stats": {
-      "stat_elemental_damage": 3.0
-    },
-    "description": "元素伤害 +3，强化火蛇蛊的灼烧。",
+    "stats": {},
+    "description": "炎道辅助蛊（不占武器槽）：炎道攻伐威能 +8%，强化火蛇蛊与炎道灼烧每跳 +2。",
     "icon": "res://art/mod/icons/i_item_ri_fuel_oil_gu.png",
     "can_loot": true,
     "shop_tag": "",
@@ -418,7 +414,7 @@
     "stats": {
       "stat_melee_damage": 5.0
     },
-    "description": "近战伤害 +5。与巨灵身蛊、巨灵意蛊同持，可解锁杀招「巨灵变」。",
+    "description": "力量 +5。与巨灵身蛊、巨灵意蛊同持，可解锁杀招「巨灵变」。",
     "icon": "res://art/mod/icons/i_item_ri_giant_spirit_heart_gu.png",
     "can_loot": true,
     "shop_tag": "",
@@ -434,7 +430,7 @@
     "stats": {
       "stat_attack_speed": 12.0
     },
-    "description": "辅助蛊（不占武器槽）。与巨灵体蛊、巨灵心蛊同持自动解锁杀招「巨灵变」。",
+    "description": "辅助蛊（不占武器槽）。出手流速 +12%，与巨灵体蛊、巨灵心蛊同持自动解锁杀招「巨灵变」。",
     "icon": "res://art/mod/icons/i_item_ri_giant_spirit_will_gu.png",
     "can_loot": true,
     "shop_tag": "",
@@ -853,7 +849,7 @@
     "stats": {
       "stat_attack_speed": 13.0
     },
-    "description": "攻击速度 +13%。与冰刃蛊、狂风蛊同持，可解锁杀招「冰刃风暴」。",
+    "description": "出手流速 +13%。与冰刃蛊、狂风蛊同持，可解锁杀招「冰刃风暴」。",
     "icon": "res://art/mod/icons/i_item_ri_revolving_heel_gu.png",
     "can_loot": true,
     "shop_tag": "",
@@ -1106,10 +1102,8 @@
     "tier": 1,
     "value": 43,
     "max_nb": 1,
-    "stats": {
-      "stat_ranged_damage": 3.0
-    },
-    "description": "剑道辅助蛊（不占武器槽）：与剑蛊、归鞘蛊同持，每三轮归剑自动发出「万剑归宗」剑阵。",
+    "stats": {},
+    "description": "剑道辅助蛊（不占武器槽）：剑道攻伐威能 +8%；与剑蛊、归鞘蛊同持，每三轮归剑自动发出「万剑归宗」剑阵。",
     "icon": "res://art/mod/icons/i_item_ri_sword_sharpener.png",
     "can_loot": true,
     "shop_tag": "",
@@ -1326,7 +1320,7 @@
       "stat_range": 30.0,
       "stat_attack_speed": 5.0
     },
-    "description": "提高武器射程和攻速。与分光剑蛊、剑衣蛊合用可施展「三才截锋阵」。",
+    "description": "控距 +30、出手流速 +5%。与分光剑蛊、剑衣蛊合用可施展「三才截锋阵」。",
     "icon": "res://art/mod/icons/i_item_ri_sword_edge_guide_gu.png",
     "can_loot": true,
     "shop_tag": "",
@@ -1343,7 +1337,7 @@
       "stat_armor": 4.0,
       "stat_speed": -3.0
     },
-    "description": "穿上剑衣抵御伤害。与分光剑蛊、引锋蛊合用可施展「三才截锋阵」。",
+    "description": "体魄 +4、身法 -3%，抵御受击伤害。与分光剑蛊、引锋蛊合用可施展「三才截锋阵」。",
     "icon": "res://art/mod/icons/i_item_ri_sword_sword_coat_gu.png",
     "can_loot": true,
     "shop_tag": "",

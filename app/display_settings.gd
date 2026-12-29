@@ -29,6 +29,7 @@ const FPS_CAPS := [60, 120, 144, 0]
 var window_mode := "windowed" # "windowed" | "fullscreen" | "exclusive"
 var resolution := Vector2i(1600, 900)
 var aspect_mode := "expand" # "expand" | "keep"
+var mobile_render_mode := "viewport" # "viewport" (800p 性能) | "native" (原生高分)
 var vsync := true
 var fps_cap := 0
 var has_saved_display := false
@@ -36,6 +37,10 @@ var has_saved_display := false
 
 static func is_headless() -> bool:
 	return DisplayServer.get_name() == "headless"
+
+
+static func is_mobile() -> bool:
+	return OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios")
 
 
 func screen_size(root_window: Window = null) -> Vector2i:
@@ -83,9 +88,12 @@ func load_from(config: ConfigFile, root_window: Window = null) -> void:
 	resolution = Vector2i(clampi(w, 960, 7680), clampi(h, 600, 4320))
 	var raw_aspect := str(config.get_value("display", "aspect_mode", "expand"))
 	aspect_mode = raw_aspect if raw_aspect in ["expand", "keep"] else "expand"
+	var raw_mob := str(config.get_value("display", "mobile_render_mode", "viewport"))
+	mobile_render_mode = raw_mob if raw_mob in ["viewport", "native"] else "viewport"
 	vsync = bool(config.get_value("display", "vsync", true))
-	var raw_fps := int(config.get_value("display", "fps_cap", 0))
-	fps_cap = raw_fps if raw_fps in FPS_CAPS else 0
+	var default_fps := 60 if is_mobile() else 0
+	var raw_fps := int(config.get_value("display", "fps_cap", default_fps))
+	fps_cap = raw_fps if raw_fps in FPS_CAPS else default_fps
 
 
 func save_to(config: ConfigFile) -> void:
@@ -93,6 +101,7 @@ func save_to(config: ConfigFile) -> void:
 	config.set_value("display", "width", resolution.x)
 	config.set_value("display", "height", resolution.y)
 	config.set_value("display", "aspect_mode", aspect_mode)
+	config.set_value("display", "mobile_render_mode", mobile_render_mode)
 	config.set_value("display", "vsync", vsync)
 	config.set_value("display", "fps_cap", fps_cap)
 	has_saved_display = true
@@ -102,8 +111,9 @@ func reset_default(root_window: Window = null) -> void:
 	window_mode = "windowed"
 	resolution = recommended_resolution(root_window)
 	aspect_mode = "expand"
+	mobile_render_mode = "viewport"
 	vsync = true
-	fps_cap = 0
+	fps_cap = 60 if is_mobile() else 0
 	apply(root_window)
 
 
@@ -112,11 +122,16 @@ func apply(root_window: Window = null) -> void:
 	if is_headless():
 		return
 	if root_window != null:
-		root_window.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+		if is_mobile() and mobile_render_mode == "viewport":
+			root_window.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+		else:
+			root_window.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 		root_window.content_scale_aspect = (
 			Window.CONTENT_SCALE_ASPECT_EXPAND if aspect_mode == "expand"
 			else Window.CONTENT_SCALE_ASPECT_KEEP
 		)
+	if is_mobile():
+		return
 	DisplayServer.window_set_vsync_mode(
 		DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED
 	)
@@ -171,12 +186,16 @@ func sync_from_window(root_window: Window = null) -> void:
 
 func handle_action(act: String, root_window: Window = null) -> String:
 	if act.begins_with("disp_mode:"):
+		if is_mobile():
+			return ""
 		var m := act.substr(10)
 		if m in ["windowed", "fullscreen", "exclusive"]:
 			window_mode = m
 			apply(root_window)
 			return "已切换至 " + mode_label(window_mode)
 	elif act.begins_with("disp_res:"):
+		if is_mobile():
+			return ""
 		var parts := act.substr(9).split("x")
 		if parts.size() == 2:
 			var w := clampi(int(parts[0]), 960, 7680)
@@ -192,6 +211,12 @@ func handle_action(act: String, root_window: Window = null) -> String:
 			aspect_mode = a
 			apply(root_window)
 			return "画面比例已设为 " + ("宽屏铺满" if a == "expand" else "原比例 16:10")
+	elif act.begins_with("disp_mobile_render:"):
+		var rm := act.substr(19)
+		if rm in ["viewport", "native"]:
+			mobile_render_mode = rm
+			apply(root_window)
+			return "渲染模式 · " + ("性能 800p" if rm == "viewport" else "原生高分")
 	elif act == "disp_vsync":
 		vsync = not vsync
 		apply(root_window)
@@ -203,6 +228,8 @@ func handle_action(act: String, root_window: Window = null) -> String:
 			apply(root_window)
 			return "帧率上限 · " + (("%d FPS" % f) if f > 0 else "无限制")
 	elif act == "disp_toggle_fs":
+		if is_mobile():
+			return ""
 		return "已切换至 " + toggle_fullscreen(root_window)
 	elif act == "disp_reset":
 		reset_default(root_window)
@@ -227,4 +254,7 @@ func current_render_size(root_window: Window = null) -> Vector2i:
 
 func summary(root_window: Window = null) -> String:
 	var cur := current_render_size(root_window)
+	if is_mobile():
+		var rlabel := "性能 800p" if mobile_render_mode == "viewport" else "原生高分"
+		return "%s · %d×%d" % [rlabel, cur.x, cur.y]
 	return "%s · %d×%d" % [mode_label(), cur.x, cur.y]

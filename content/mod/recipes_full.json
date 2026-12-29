@@ -15,7 +15,7 @@
       "prof_win": 20.0,
       "prof_fail": 10.0,
       "steps": 3,
-      "desc": "将装备中的 1 转凡蛊升炼为 2 转（若精准投入绿区可出灵品/极品/异变成色）。"
+      "desc": "将装备中的 1 转凡蛊升炼为 2 转（控制躁动处于稳定区可提升成率，全环精准额外精进炼道熟练度）。"
     },
     {
       "id": "weapon_upgrade_2",
@@ -33,7 +33,7 @@
       "prof_win": 30.0,
       "prof_fail": 15.0,
       "steps": 4,
-      "desc": "将装备中的 2 转蛊升炼为 3 转，威力、射速与品阶全面跃升。"
+      "desc": "将装备中的 2 转蛊升炼为 3 转，底伤、节奏与射程全面跃升。"
     },
     {
       "id": "weapon_upgrade_3",
@@ -69,7 +69,7 @@
       "prof_win": 60.0,
       "prof_fail": 28.0,
       "steps": 5,
-      "desc": "将 4 转蛊升炼至五转巅峰（+30%伤害、-8%冷却、+6%暴击、+12%射程）！"
+      "desc": "将 4 转蛊升炼至五转巅峰（+30%伤害、-8%冷却、+6%要害率、+12%射程）！"
     }
   ],
   "relic": [
@@ -188,7 +188,7 @@
       "prof_win": 36.0,
       "prof_fail": 18.0,
       "steps": 4,
-      "desc": "血道魔功淬窍，真元容量上限永久 +120 并附赠 血道+15 心得（上限 990）。"
+      "desc": "本作衍生术。血道魔功淬窍，真元容量上限永久 +120 并附赠 血道+15 道痕（上限 990）。"
     }
   ],
   "canon_fusion": [
@@ -259,11 +259,11 @@
       "desc": "隐石蛊 + 鱼鳞蛊 → 二转「隐鳞蛊」。装备后冲刺耗元隐匿并留下幻影。"
     },
     {
-      "id": "strength_qi",
+      "id": "rev_strength_qi",
       "category": "canon_fusion",
-      "rank": 3,
-      "path": "strength",
-      "name": "逆炼 · 力气蛊",
+      "rank": 4,
+      "path": "qi",
+      "name": "复炼 · 力气返风",
       "gold": 48,
       "materials": {
         "mortal": 1,
@@ -275,12 +275,12 @@
       "prof_fail": 18.0,
       "steps": 4,
       "input_weapon": "",
-      "input_item": "item_ri_wind_qi_gu",
+      "input_item": "item_ri_strength_qi_gu",
       "input_count": 1,
       "input_reward": "",
-      "out_id": "item_ri_strength_qi_gu",
+      "out_id": "item_ri_wind_qi_gu",
       "out_weapon": false,
-      "desc": "四转风气蛊逆炼为三转力气蛊，可催动力道虚影化实。"
+      "desc": "本作配方。将三转力气蛊合炼复炼为四转风气蛊。"
     }
   ],
   "liquor": [
@@ -379,15 +379,15 @@
   ],
   "reverse": [
     {
-      "id": "rev_strength_qi",
-      "input_id": "item_ri_strength_qi_gu",
-      "output_id": "item_ri_wind_qi_gu",
+      "id": "strength_qi",
+      "input_id": "item_ri_wind_qi_gu",
+      "output_id": "item_ri_strength_qi_gu",
       "gold": 12,
       "materials": {
         "spirit": 1
       },
-      "name": "复炼 · 力气返风",
-      "desc": "本作配方。将三转力气蛊复炼为四转风气蛊，返还 1 灵材。"
+      "name": "逆炼 · 力气蛊",
+      "desc": "原著配方。将四转风气蛊逆炼为三转力气蛊，可催动力道虚影化实，返还 1 灵材。"
     },
     {
       "id": "rev_white_jade",

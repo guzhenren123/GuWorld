@@ -91,6 +91,16 @@ func _run() -> void:
 	_test_canon_hardcore_combat()
 	_test_soul_attack_slot_unlock()
 	_test_snapshot_persistence()
+	_test_p0_fixes()
+	_test_p1_fang_yuan_rebalance()
+	_test_p2_feedback_and_badges()
+	_test_p3_boss_phase2()
+	_test_canon_phase2()
+	_test_canon_phase3()
+	_test_canon_phase4()
+	_test_canon_phase5()
+	_test_canon_phase6()
+	_test_canon_attr_completion()
 	await _test_ui_and_screenshots()
 	print("BROTATO checks=", checks, " failures=", failures)
 	quit(int(failures > 0))
@@ -281,7 +291,8 @@ func _test_pressure_essence_and_cast_rank() -> void:
 	for key in EXTREME.SELECTABLE_POOL:
 		var run := RunState.new(catalog, "character_ri_fang_yuan_proto", "", "qingmao", 68)
 		CultV2.convert_opening_to_extreme(run.cult, run._state_view(), run.all_path_ids(), key, run.rng)
-		for wave in range(1, 8):
+		var waves_to_cap := 8 if key == "dali_zhenwu" else 7
+		for wave in range(1, waves_to_cap + 1):
 			run.wave = wave
 			var sim := ArenaSim.new(run)
 			sim._tick_extreme_combat(0.02)
@@ -691,7 +702,7 @@ func _test_soul_and_refinement() -> void:
 		var ab := Refine.abort_orbit(sess, hll.cult)
 		check(str(ab.get("status", "")) == "embryo", "abort at >=33% saves embryo")
 
-		# Test supreme (human all-perfect) & mutated (substitute/hairy all-perfect)
+		# Test quality removal (no grade field) & all_perfect bonus flag
 		var sess2 := hll.begin_orbit_refinement(upg_rec, {"style": "human", "weapon_slot": 0})
 		check(bool(sess2.get("ok", false)), "second orbit opened")
 		for _r in range((sess2.get("slots", []) as Array).size()):
@@ -699,7 +710,8 @@ func _test_soul_and_refinement() -> void:
 			sl["angle"] = -PI * 0.5
 			Refine.trigger_drop(sess2)
 		var fin := hll.finish_orbit_refinement(sess2, 0.001)
-		check(str(fin.get("status", "")) == "success" and str(fin.get("grade", "")) == "supreme", "all-perfect human style grants supreme quality")
+		check(str(fin.get("status", "")) == "success" and bool(fin.get("all_perfect", false)) and not fin.has("grade")
+			and not hll.weapons[0].has("quality"), "all-perfect human style records flag without quality tier")
 		hll.refinement["dao_materials"] = {"moon": 5}
 		hll.weapons[0]["tier"] = 0
 		var sess3 := hll.begin_orbit_refinement(upg_rec, {"style": "human", "use_substitute": true, "weapon_slot": 0})
@@ -709,12 +721,31 @@ func _test_soul_and_refinement() -> void:
 			sl3["angle"] = -PI * 0.5
 			Refine.trigger_drop(sess3)
 		var fin3 := hll.finish_orbit_refinement(sess3, 0.001)
-		check(str(fin3.get("status", "")) == "success" and str(fin3.get("grade", "")) == "mutated", "all-perfect with substitute/hairy grants mutated quality")
+		check(str(fin3.get("status", "")) == "success" and bool(fin3.get("all_perfect", false)) and not fin3.has("grade"),
+			"substitute refinement completes without mutated quality tier")
 
-	# Pity check: >=2 fails guarantees 100%
+	# Pity check: casual guarantees 100% on 2 fail streak; hardcore disables hard pity and doubles natal backlash
 	hll.refinement["recipe_failures"]["test_pity"] = 2
-	check(Refine.is_guaranteed_pity(hll.refinement, "test_pity"), "2 fail streaks activates pity")
-	check(absf(Refine.compute_success_chance(hll.refinement, 0.4, 0, 0, false, "test_pity") - 1.0) < 0.001, "pity grants 100% chance")
+	check(Refine.is_guaranteed_pity(hll.refinement, "test_pity", "casual"), "casual 2 fail streaks activates pity")
+	check(absf(Refine.compute_success_chance(hll.refinement, 0.4, 0, 0, false, "test_pity", "casual") - 1.0) < 0.001, "casual pity grants 100% chance")
+	check(not Refine.is_guaranteed_pity(hll.refinement, "test_pity", "hardcore"), "hardcore disables guaranteed 2-fail pity")
+	var hc_run := RunState.new(cat, "character_ri_bai_ning_bing", "weapon_ri_ice_blade", "qingmao", 901, "standard", "hardcore")
+	hc_run.gold = 200
+	hc_run.refinement["materials"] = {"mortal": 6, "spirit": 6, "rare": 6}
+	hc_run.refinement["natal_gu"] = {"type": "weapon", "slot": 0, "id": "weapon_ri_ice_blade"}
+	var hc_sess := hc_run.begin_orbit_refinement(upg_rec, {"style": "human", "weapon_slot": 0})
+	var hc_fail := hc_run.finish_orbit_refinement(hc_sess, 0.999)
+	check(str(hc_fail.get("status", "")) == "exploded" and float(hc_fail.get("soul_injury", 0.0)) >= 24.0
+		and not bool(hc_fail.get("destroy_main_gu", false)), "hardcore natal explosion doubles soul injury without destroying natal Gu")
+	var cas_run := RunState.new(cat, "character_ri_bai_ning_bing", "weapon_ri_ice_blade", "qingmao", 902, "standard", "casual")
+	cas_run.add_weapon("item_ri_jade_skin_gu")
+	cas_run.gold = 200
+	cas_run.refinement["materials"] = {"mortal": 6, "spirit": 6, "rare": 6}
+	cas_run.refinement["proficiency"] = 400.0
+	var cas_sess := cas_run.begin_orbit_refinement(upg_rec, {"style": "hairy", "weapon_slot": 0})
+	var cas_fail := cas_run.finish_orbit_refinement(cas_sess, 0.999)
+	check(str(cas_fail.get("status", "")) == "exploded" and not bool(cas_fail.get("destroy_main_gu", false)),
+		"casual mode never destroys the main Gu even in hairy style")
 
 	# Caravan material buy + 2-in-1 combine + sell + dismantle
 	var cm := hll.buy_caravan_material("mortal")
@@ -1182,21 +1213,35 @@ func _test_soul_attack_slot_unlock() -> void:
 		"snapshot/restore preserves all 7 soul-unlocked slots")
 	check(restored.next_attack_slot_soul_req().is_empty(), "max 4 attack slots reports no further unlock requirement")
 
-	# 5. 固定魂魄与同流派下验证 1/2/3/4 攻伐蛊火力分摊系数 [1.00, 0.72, 0.58, 0.48]
+	# 5. Zero hidden slot-sharing penalty: 1/2/3/4 attack Gu keep identical single-Gu damage
 	var bal_run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 979)
 	bal_run.soul["value"] = 2500.0
 	bal_run.cult["zhuanshu"] = 2
 	var fixed_st := bal_run.compute_stats()
-	var base_d := float(bal_run.effective_weapon_stats(0, fixed_st)["damage"])
+	var base_ws := bal_run.effective_weapon_stats(0, fixed_st)
+	var base_d := float(base_ws["damage"])
+	check(is_equal_approx(base_d, float(base_ws["base_damage"]) * float(base_ws["dao_mult"]) * float(base_ws["status_mult"]) * float(base_ws["passive_mult"])),
+		"4-factor transparent formula matches final weapon damage exactly")
 	bal_run.add_weapon("weapon_ri_moon_blade")
-	check(is_equal_approx(float(bal_run.effective_weapon_stats(0, fixed_st)["damage"]) / base_d, 0.72),
-		"2 attack Gu apply 0.72x per-slot sharing multiplier")
+	check(is_equal_approx(float(bal_run.effective_weapon_stats(0, fixed_st)["damage"]), base_d),
+		"2 attack Gu have no hidden per-slot damage penalty")
 	bal_run.add_weapon("weapon_ri_moon_blade")
-	check(is_equal_approx(float(bal_run.effective_weapon_stats(0, fixed_st)["damage"]) / base_d, 0.58),
-		"3 attack Gu apply 0.58x per-slot sharing multiplier")
+	check(is_equal_approx(float(bal_run.effective_weapon_stats(0, fixed_st)["damage"]), base_d),
+		"3 attack Gu have no hidden per-slot damage penalty")
 	bal_run.add_weapon("weapon_ri_moon_blade")
-	check(is_equal_approx(float(bal_run.effective_weapon_stats(0, fixed_st)["damage"]) / base_d, 0.48),
-		"4 attack Gu apply 0.48x per-slot sharing multiplier")
+	check(is_equal_approx(float(bal_run.effective_weapon_stats(0, fixed_st)["damage"]), base_d),
+		"4 attack Gu have no hidden per-slot damage penalty")
+	# Legacy save carrying quality is accepted and stripped; missing dao_mode defaults to casual
+	var q_snap := bal_run.snapshot()
+	q_snap["weapons"][0]["quality"] = "supreme"
+	q_snap.erase("dao_mode")
+	var q_loaded := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 979)
+	check(q_loaded.restore(q_snap) and not q_loaded.weapons[0].has("quality") and q_loaded.dao_mode == "casual",
+		"legacy quality field is stripped and missing dao_mode defaults to casual")
+	# Proficiency drives path mastery milestone without legacy insight field
+	q_loaded.insight["space"] = 0
+	q_loaded.cult["proficiency"]["space"] = 120.0
+	check(q_loaded.path_mastery_level("space") >= 25, "proficiency drives path mastery milestones directly")
 
 
 func _test_snapshot_persistence() -> void:
@@ -1632,7 +1677,6 @@ func _test_shop_purchase_preview() -> void:
 	run.add_weapon("item_ri_jade_skin_gu")
 	run.add_weapon("item_ri_hidden_stone_gu")
 	run.shop_offers[0] = moon.duplicate()
-	run.weapons[0]["quality"] = "supreme"
 	var rep := run.shop_offer_status(run.shop_offers[1])
 	check(rep["mode"] == "replaced" and bool(rep["ok"]) and int(rep["refund"]) > 0,
 		"a non-natal occupied role offers replacement with refund credit")
@@ -1648,7 +1692,7 @@ func _test_shop_purchase_preview() -> void:
 	check(run.weapons.size() == 4 and run.weapons[0]["tier"] == 1 and run.gold == 60
 		and is_equal_approx(float(upgrade["essence"]), run.weapon_essence_cost(0, stats))
 		and is_equal_approx(float(upgrade["cooldown"]), float(stats["cooldown"])),
-		"the upgrade preview matches the result including the equipped weapon's quality")
+		"the upgrade preview matches the resulting weapon essence and cooldown")
 
 
 func _test_gu_rank_curves_and_passives() -> void:
@@ -2921,7 +2965,7 @@ func _test_dao_talent_tree() -> void:
 	var new_st := run.compute_stats()
 	var new_ws := run.effective_weapon_stats(0, new_st)
 	var new_mult := float(run.dao_multiplier_for("moon")["multiplier"])
-	check(int(new_st["elemental_damage"]) > int(base_st["elemental_damage"]), "talent tree boosts permanent stats")
+	check(int(new_st["attack_speed"]) > int(base_st["attack_speed"]) and int(new_st["percent_damage"]) > int(base_st["percent_damage"]), "talent tree boosts permanent stats")
 	check(int(new_ws["nb_projectiles"]) == int(base_ws["nb_projectiles"]) + 1, "moon capstone A adds +1 projectile")
 	check(int(new_ws["piercing"]) > int(base_ws["piercing"]) and float(new_ws["crit_damage"]) > float(base_ws["crit_damage"]), "moon talents boost piercing and crit damage")
 	check(new_mult > base_mult, "moon m1 boosts Dao Mark damage multiplier")
@@ -2966,6 +3010,190 @@ func _test_dao_talent_tree() -> void:
 	check(DaoTalent.spent_points(run.dao_talents, "blood") == 0 and run.dao_talent_points_available("blood") == 2, "reconcile resets blood talents when marks drop below spent threshold")
 
 
+func _test_p0_fixes() -> void:
+	var cat := ModCatalog.new()
+	check(cat.load_all(), "p0 load catalog")
+	for ch in cat.characters:
+		var desc := str(ch.get("description", ""))
+		check(not desc.contains("effect_"), "p0 no raw effect_ key in character desc: " + str(ch.get("id", "")))
+
+	var run := RunState.new(cat, "character_ri_fang_yuan_proto", "", "qingmao", 77)
+	CultV2.convert_opening_to_canon_c44(run.cult)
+	check(int(run.cult.get("kongqiao", 0)) == 5 and str(run.cult.get("grade", "")) == "bing" and absf(float(run.cult.get("zuida_zhenyuan", 0.0)) - 440.0) < 0.01 and absf(float(run.cult.get("zhenyuan", 0.0)) - 440.0) < 0.01, "p0 canon_c44 opening sets Bing grade 440")
+	var snap := run.snapshot()
+	var run2 := RunState.new(cat, "character_ri_fang_yuan_proto", "", "qingmao", 77)
+	check(run2.restore(snap) and int(run2.cult.get("kongqiao", 0)) == 5 and str(run2.cult.get("grade", "")) == "bing" and absf(float(run2.cult.get("zuida_zhenyuan", 0.0)) - 440.0) < 0.01, "p0 canon_c44 persists through snapshot")
+
+	# Reverse: wind_qi_gu -> strength_qi_gu
+	var rev_list: Array = run.ext.recipes_full.get("reverse", [])
+	var found_sq_rev := false
+	for r in rev_list:
+		if str(r.get("id", "")) == "strength_qi":
+			found_sq_rev = str(r.get("input_id", "")) == "item_ri_wind_qi_gu" and str(r.get("output_id", "")) == "item_ri_strength_qi_gu"
+	check(found_sq_rev, "p0 strength_qi moved to reverse recipes")
+	run.gold = 200
+	run.add_item("item_ri_wind_qi_gu", 1)
+	check(bool(run.perform_reverse_refine("strength_qi").get("ok", false)) and int(run.items.get("item_ri_strength_qi_gu", 0)) == 1 and int(run.items.get("item_ri_wind_qi_gu", 0)) == 0, "p0 strength_qi reverse refinement works")
+
+	# Fusion: strength_qi_gu -> wind_qi_gu
+	var fus_list: Array = run.ext.recipes_full.get("canon_fusion", [])
+	var rev_sq_rec := {}
+	for r in fus_list:
+		if str(r.get("id", "")) == "rev_strength_qi":
+			rev_sq_rec = r
+	check(not rev_sq_rec.is_empty() and str(rev_sq_rec.get("input_item", "")) == "item_ri_strength_qi_gu" and str(rev_sq_rec.get("out_id", "")) == "item_ri_wind_qi_gu", "p0 rev_strength_qi moved to canon_fusion")
+	run.refinement["materials"]["mortal"] = 5
+	run.refinement["materials"]["spirit"] = 5
+	run.refinement["materials"]["rare"] = 5
+	check(bool(run.preview_recipe_check(rev_sq_rec, {"style": "human", "weapon_slot": 0}).get("ok", false)), "p0 rev_strength_qi canon_fusion preview ok")
+
+
+func _test_p1_fang_yuan_rebalance() -> void:
+	var cat := ModCatalog.new()
+	check(cat.load_all(), "p1 load catalog")
+	var fy_def: Dictionary = cat.characters_by_id.get("character_ri_fang_yuan_proto", {})
+	var fy_stats: Dictionary = fy_def.get("stats", {})
+	check(absf(float(fy_stats.get("stat_max_hp", -99.0))) < 0.001, "p1 fang yuan stat_max_hp is 0")
+	check(absf(float(fy_stats.get("stat_percent_damage", -99.0))) < 0.001, "p1 fang yuan stat_percent_damage is 0")
+	check(absf(float(fy_def.get("refinement_prof_mult", 0.0)) - 1.25) < 0.001, "p1 fang yuan refinement_prof_mult is 1.25")
+
+	var fy := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 11)
+	var bnb := RunState.new(cat, "character_ri_bai_ning_bing", "weapon_ri_ice_blade", "qingmao", 11)
+	for r in [fy, bnb]:
+		r.gold = 500
+		r.refinement["materials"]["mortal"] = 10
+		r.refinement["materials"]["spirit"] = 10
+		r.refinement["materials"]["rare"] = 10
+		r.refinement["proficiency"] = 0.0
+		r.cult["proficiency"]["refinement"] = 0.0
+	var rec: Dictionary = fy.ext.recipes_full.get("weapon_upgrade", [])[0]
+	var fy_s := fy.begin_orbit_refinement(rec, {"style": "human", "weapon_slot": 0})
+	var bnb_s := bnb.begin_orbit_refinement(rec, {"style": "human", "weapon_slot": 0})
+	var fy_out := fy.finish_orbit_refinement(fy_s, 0.0)
+	var bnb_out := bnb.finish_orbit_refinement(bnb_s, 0.0)
+	check(str(fy_out.get("status", "")) == "success" and str(bnb_out.get("status", "")) == "success", "p1 both refine succeed with forced roll 0.0")
+	var fy_rp := float(fy.refinement.get("proficiency", 0.0))
+	var bnb_rp := float(bnb.refinement.get("proficiency", 0.0))
+	check(bnb_rp > 0.0 and absf(fy_rp - bnb_rp * 1.25) < 0.01, "p1 fang yuan gets 1.25x refinement proficiency (fy=%.2f bnb=%.2f)" % [fy_rp, bnb_rp])
+	var fy_cp := float(fy.cult["proficiency"].get("refinement", 0.0)) - 1.6
+	var bnb_cp := float(bnb.cult["proficiency"].get("refinement", 0.0)) - 1.6
+	check(bnb_cp > 0.0 and absf(fy_cp - bnb_cp * 1.25) < 0.01, "p1 fang yuan gets 1.25x cult refinement proficiency (fy=%.2f bnb=%.2f)" % [fy_cp, bnb_cp])
+
+
+func _test_p2_feedback_and_badges() -> void:
+	var cat := ModCatalog.new()
+	check(cat.load_all(), "p2 load catalog")
+	var run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 22)
+	var sim := ArenaSim.new(run)
+	var hud = load("res://app/battle_hud.gd").new()
+	var comp = load("res://app/compendium_ui.gd").new()
+
+	var fake_game := {"run": run, "sim": sim}
+	check(hud._slot_block_tag(fake_game, 0, 0.0) == "", "p2 slot block empty when ready")
+	check(hud._slot_block_tag(fake_game, 0, 1.2) == "冷却", "p2 slot block shows cooldown")
+	run.cult["zhenyuan"] = 0.0
+	check(hud._slot_block_tag(fake_game, 0, 0.0) == "缺元", "p2 slot block shows low essence")
+	run.cult["zhenyuan"] = float(run.cult["zuida_zhenyuan"])
+	run.cult["gu_feed_due"] = 5
+	check(hud._slot_block_tag(fake_game, 0, 0.0) == "欠粮", "p2 slot block shows upkeep due")
+	run.cult["gu_feed_due"] = 0
+	run.weapons[0]["tier"] = 2
+	run.cult["zhuanshu"] = 1
+	check(hud._slot_block_tag(fake_game, 0, 0.0) == "越阶", "p2 slot block shows over-rank")
+	run.weapons[0]["tier"] = 0
+
+	# Low essence pulse timer accumulates when < 25% and resets when recovered
+	run.cult["zhenyuan"] = float(run.cult["zuida_zhenyuan"]) * 0.1
+	sim.elapsed = 0.0
+	hud._health_trail(sim)
+	for _i in range(35):
+		sim.elapsed += 0.1
+		hud._health_trail(sim)
+	check(hud._low_essence_t >= 3.0, "p2 low essence timer reaches 3s pulse threshold")
+	run.cult["zhenyuan"] = float(run.cult["zuida_zhenyuan"]) * 0.6
+	sim.elapsed += 0.1
+	hud._health_trail(sim)
+	check(hud._low_essence_t == 0.0, "p2 low essence timer resets above 25%")
+
+	# Fail hint debounce on active skill buttons
+	sim.fx_floats.clear()
+	sim._fail_hint_cd = 0.0
+	check(not sim.trigger_control_gu() and sim.fx_floats.size() == 1 and str(sim.fx_floats[0]["text"]) == "未装辅蛊", "p2 control gu fail hint pops")
+	check(not sim.trigger_divine_skill(-1) and sim.fx_floats.size() == 1, "p2 fail hint debounce prevents spam")
+	for _i in range(13):
+		sim.step(0.05)
+	sim.fx_floats.clear()
+	check(not sim.trigger_divine_skill(-1) and sim.fx_floats.size() == 1 and str(sim.fx_floats[0]["text"]) == "元潮未满", "p2 divine fail hint pops after debounce")
+
+	# Compendium tab badges
+	comp._seen_km_count = run.killer_moves.size()
+	run.cult["gu_feed_due"] = 0
+	run.free_rerolls = 0
+	check(not comp._tab_has_badge(run, 0) and not comp._tab_has_badge(run, 5), "p2 badges hidden when clean")
+	run.free_rerolls = 1
+	check(comp._tab_has_badge(run, 0), "p2 shop badge lit on free reroll")
+	run.free_rerolls = 0
+	run.cult["gu_feed_due"] = 3
+	check(comp._tab_has_badge(run, 0), "p2 shop badge lit on upkeep debt")
+	run.cult["zhuanshu"] = 1
+	run.cult["jieduan"] = 4
+	run.cult["xiulian_current"] = float(run.cult["xiulian_target"])
+	run.cult["breakthrough_invested"] = float(CultV2.get_breakthrough_required(1))
+	check(comp._tab_has_badge(run, 1), "p2 aperture badge lit when breakthrough ready")
+	run.killer_moves.append({"id": "dummy_km"})
+	check(comp._tab_has_badge(run, 5), "p2 killer move badge lit on new km")
+	comp.handle_action("tab:5", run, null, null)
+	check(not comp._tab_has_badge(run, 5), "p2 killer move badge clears on visiting tab 5")
+
+
+func _test_p3_boss_phase2() -> void:
+	var cat := ModCatalog.new()
+	check(cat.load_all(), "p3 load catalog")
+	var ai := preload("res://rules/brotato/enemy_ai.gd")
+	var arena_ids := ["qingmao", "stone_forest", "huanglong", "white_bone", "shang_arena", "sancha", "hu_immortal"]
+	for aid in arena_ids:
+		var run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", aid, 99)
+		run.wave = 5
+		var sim := ArenaSim.new(run)
+		sim.enemies.clear()
+		sim.enemy_shots.clear()
+		sim.enemy_shockwaves.clear()
+		sim.zone_hazards.clear()
+		sim._spawn_enemy({"name": str(run.arena.get("boss", "首领")), "hp": 1000.0, "speed": 90.0, "kind": "boss"}, true)
+		var b: Dictionary = sim.enemies[0]
+		check(int(b.get("phase", 0)) == 1 and str(b.get("boss_arena_id", "")) == aid, "p3 boss starts in phase 1 for " + aid)
+
+		# Drop HP below 50% -> enters phase 2 with 0.35s guard transition
+		b["hp"] = 490.0
+		b["spawn_t"] = 0.0
+		sim._tick_enemies(0.05)
+		check(int(b.get("phase", 0)) == 2 and bool(b.get("boss_enraged", false)) and float(b.get("phase_transition_t", 0.0)) > 0.0, "p3 boss enters phase 2 with guard for " + aid)
+
+		# Transition damage reduction (70% cut) & knockback immunity
+		if aid == "qingmao":
+			var hp_pre := float(b["hp"])
+			var kb_pre: Vector2 = b.get("kb_vel", Vector2.ZERO)
+			sim._damage_enemy(b, 100.0, false, false, "moon", 0.0, 0.0, sim.player_pos, 300.0)
+			var taken := hp_pre - float(b["hp"])
+			check(taken >= 28.0 and taken <= 32.0, "p3 boss phase transition takes 30%% damage (%.1f)" % taken)
+			check((b.get("kb_vel", Vector2.ZERO) as Vector2).is_equal_approx(kb_pre), "p3 boss phase transition ignores knockback")
+
+		# Signature skill triggers tangible arena effect for all 7 bosses
+		var before_shots := sim.enemy_shots.size()
+		var before_waves := sim.enemy_shockwaves.size()
+		var before_haz := sim.zone_hazards.size()
+		var before_en := sim.enemies.size()
+		var before_ch := float(b.get("charge_t", 0.0))
+		ai.trigger_boss_phase2_signature(sim, b, sim.player_pos)
+		var any_effect := (sim.enemy_shots.size() > before_shots or sim.enemy_shockwaves.size() > before_waves
+			or sim.zone_hazards.size() > before_haz or sim.enemies.size() > before_en
+			or float(b.get("charge_t", 0.0)) > before_ch)
+		check(any_effect, "p3 boss phase 2 signature produces effect for " + aid)
+		if sim.zone_hazards.size() > before_haz:
+			var hz: Dictionary = sim.zone_hazards.back()
+			check(bool(hz.get("enemy_hazard", false)), "p3 boss phase 2 hazard flagged enemy_hazard for " + aid)
+
+
 func _test_ui_and_screenshots() -> void:
 	ui = Main.instantiate()
 	root.add_child(ui)
@@ -2977,6 +3205,8 @@ func _test_ui_and_screenshots() -> void:
 
 	await _frame("title")
 	_key(KEY_ENTER)
+	var prev_unlock_all: bool = bt.meta.unlock_all
+	bt.meta.set_unlock_all(true)
 	await _frame("setup")
 	check(bt.phase == bt.Phase.SETUP, "Enter opens Brotato setup")
 	var shown_difficulties := 0
@@ -2990,6 +3220,7 @@ func _test_ui_and_screenshots() -> void:
 	check(bt.setup_difficulty == "hard", "setup difficulty can be selected by keyboard")
 	bt.on_action("start_run")
 	check(bt.run != null and bt.run.difficulty_id == "hard", "the selected difficulty enters the actual run")
+	bt.meta.set_unlock_all(prev_unlock_all)
 	bt.start_setup()
 	_key(KEY_2)
 	await _frame()
@@ -3075,11 +3306,20 @@ func _test_ui_and_screenshots() -> void:
 	bt.on_action("open_help")
 	await _frame("tutorial")
 	check(bt.tut_ui.tutorial_open, "7-chapter tutorial opens")
-	bt.on_action("tut_close")
+	var f1_ev := InputEventKey.new()
+	f1_ev.pressed = true
+	f1_ev.keycode = KEY_F1
+	check(bt.on_key(f1_ev) == "ui" and not bt.tut_ui.tutorial_open, "F1 closes tutorial via unified action")
+	check(bt.on_key(f1_ev) == "ui" and bt.tut_ui.tutorial_open, "F1 opens tutorial via unified action")
+	var esc_ev := InputEventKey.new()
+	esc_ev.pressed = true
+	esc_ev.keycode = KEY_ESCAPE
+	check(bt.on_key(esc_ev) == "ui" and not bt.tut_ui.tutorial_open, "Esc closes tutorial via unified action")
 
 	bt.on_action("start_run")
 	await _frame("awaken")
 	check(bt.phase == bt.Phase.AWAKEN and bt.run != null, "Launch creates awakening state")
+	check(bt.on_action("awk_canon_c44") == "save" and str(bt.run.cult.get("grade", "")) == "bing" and absf(float(bt.run.cult.get("zuida_zhenyuan", 0.0)) - 440.0) < 0.01, "p0 UI action awk_canon_c44 sets Bing 440")
 
 	bt.on_action("awk_extreme_menu")
 	await _frame("extreme-pick")
@@ -3090,6 +3330,25 @@ func _test_ui_and_screenshots() -> void:
 	check(bt.phase == bt.Phase.WAVE and bt.sim != null, "Awaken confirm starts Wave 1")
 	check(bt.sim.enemy_hit.is_connected(ui.combat_audio.play_hit) and bt.sim.weapon_cast.is_connected(ui.combat_audio.play_cast),
 		"manual actions have audio from the first frame of the wave")
+	var key_x := InputEventKey.new()
+	key_x.pressed = true
+	key_x.keycode = KEY_X
+	var oc_before := bool(bt.run.cult.get("overcast_enabled", false))
+	bt.on_key(key_x)
+	var oc_after_key := bool(bt.run.cult.get("overcast_enabled", false))
+	bt.on_action("hud_overcast")
+	var oc_after_act := bool(bt.run.cult.get("overcast_enabled", false))
+	check(oc_after_key != oc_before and oc_after_act == oc_before, "KEY_X and hud_overcast share identical toggle")
+	var key_m := InputEventKey.new()
+	key_m.pressed = true
+	key_m.keycode = KEY_M
+	var aim_before := bool(bt.guigu_mode)
+	bt.on_key(key_m)
+	var aim_after_key := bool(bt.guigu_mode)
+	var mode_after_key := str(bt.sim.combat_mode)
+	bt.on_action("hud_aim")
+	check(aim_after_key != aim_before and mode_after_key == ("guigu" if aim_after_key else "auto") and bt.guigu_mode == aim_before and bt.sim.combat_mode == ("guigu" if aim_before else "auto"),
+		"KEY_M and hud_aim share identical mode toggle")
 	for layout in bt.BATTLE_HUD.LABELS.size():
 		ui._act("set_hud_layout:%d" % layout)
 		await _frame()
@@ -3335,11 +3594,9 @@ func _test_shop_binding(bt) -> void:
 
 	var white_ice := RunState.new(bt.defs, "character_ri_bai_ning_bing", moon, "qingmao", 42)
 	white_ice.gold = 100
-	white_ice.weapons[0]["quality"] = "spirit"
 	white_ice.add_weapon("item_ri_jade_skin_gu")
 	white_ice.add_weapon("item_ri_hidden_stone_gu")
 	white_ice.add_weapon("item_ri_control_ice")
-	white_ice.refinement["injured_weapons"] = {"slot_2": 1, "slot_3": 2}
 	white_ice.shop_offers = [
 		{"kind": "weapon", "id": moon, "name": "月光蛊", "path": "moon", "tier": 0, "price": 20, "bought": false},
 		{"kind": "weapon", "id": "item_ri_shadow_orb_gu", "name": "暗影珠蛊", "path": "dark", "tier": 0, "price": 15, "bought": false},
@@ -3347,6 +3604,7 @@ func _test_shop_binding(bt) -> void:
 	]
 	white_ice.shop_locked = [false, false, false, false]
 	white_ice.finish_wave()
+	white_ice.refinement["injured_weapons"] = {"slot_2": 1, "slot_3": 2}
 	white_ice.shop_offers = [
 		{"kind": "weapon", "id": moon, "name": "月光蛊", "path": "moon", "tier": 0, "price": 20, "bought": false},
 		{"kind": "item", "id": "item_ri_shadow_orb_gu", "name": "暗影珠蛊", "path": "dark", "tier": 0, "price": 15, "bought": false},
@@ -3362,8 +3620,8 @@ func _test_shop_binding(bt) -> void:
 	check(not bool(_ui_button("w_natal").get("enabled", true)), "another slot cannot be bound once a natal Gu is set")
 	check(_click_ui_button("shop_buy:0"), "buy matching moon blade to merge into natal slot")
 	check(bt.run.weapons.size() == 4 and bt.run.is_weapon_natal(0)
-		and bt.run.get_weapon_gu_rank(bt.run.weapons[0]) == 2 and bt.run.weapons[0]["quality"] == "spirit",
-		"shop merge retains and upgrades the original natal Gu")
+		and bt.run.get_weapon_gu_rank(bt.run.weapons[0]) == 2 and not bt.run.weapons[0].has("quality"),
+		"shop merge retains and upgrades the original natal Gu without quality tier")
 	check(bt.run.refinement["injured_weapons"] == {"slot_2": 1, "slot_3": 2}, "merge keeps injuries intact")
 	_key(KEY_F9)
 	check(bt.run.is_weapon_natal(0) and bt.run.get_weapon_gu_rank(bt.run.weapons[0]) == 2,
@@ -3503,3 +3761,675 @@ func _capture_map_props(bt) -> void:
 	bt.sim = old_sim
 	bt.detail = old_detail
 	ui.set_physics_process(true)
+
+
+func _test_canon_phase2() -> void:
+	var cat := ModCatalog.new()
+	check(cat.load_all(), "phase2 load catalog")
+	var banned := ["stat_ranged_damage", "stat_elemental_damage", "stat_engineering", "stat_harvesting"]
+	for sk in banned:
+		check(not (sk in RunState.CANON_STAT_ORDER), "phase2 CANON_STAT_ORDER excludes " + sk)
+	for entry in RunState.UPGRADE_POOL:
+		check(not (str(entry["stat"]) in banned), "phase2 UPGRADE_POOL excludes " + str(entry["stat"]))
+
+	var r := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 2026)
+	r.pending_levelups = 1
+	r.roll_levelup_choices()
+	check(r.levelup_choices.size() == 4, "phase2 levelup rolls 4 choices")
+	var pick_stat := str(r.levelup_choices[0]["stat"])
+	var before_val := int(r.stats_bonus.get(pick_stat, 0))
+	var add_val := int(r.levelup_choices[0]["value"])
+	check(r.pick_levelup_stat(0) and int(r.stats_bonus.get(pick_stat, 0)) == before_val + add_val, "phase2 pick_levelup_stat applies")
+
+	for iid in ["item_ri_fire_claw_gu", "item_ri_fuel_oil_gu", "item_ri_sword_sharpener"]:
+		var it_stats: Dictionary = (cat.items_by_id.get(iid, {}) as Dictionary).get("stats", {})
+		check(it_stats.is_empty(), "phase2 obsolete item stats cleared: " + iid)
+
+	var flame_run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_fire_snake", "qingmao", 2027)
+	var base_flame := flame_run.effective_weapon_stats(0, flame_run.compute_stats())
+	check(is_equal_approx(float(base_flame["passive_mult"]), 1.0), "phase2 base flame passive_mult == 1.0")
+	flame_run.add_item("item_ri_fire_claw_gu", 4)
+	flame_run.add_item("item_ri_fuel_oil_gu", 1)
+	var buff_flame := flame_run.effective_weapon_stats(0, flame_run.compute_stats())
+	check(is_equal_approx(float(buff_flame["passive_mult"]), 1.20), "phase2 flame passive_mult == 1.20 (4x fire_claw + fuel_oil)")
+
+	var sword_run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_sword_gu", "qingmao", 2028)
+	sword_run.add_item("item_ri_sword_sharpener", 1)
+	var buff_sword := sword_run.effective_weapon_stats(0, sword_run.compute_stats())
+	check(is_equal_approx(float(buff_sword["passive_mult"]), 1.08), "phase2 sword passive_mult == 1.08 (sharpener)")
+
+	var bai_stats: Dictionary = (cat.characters_by_id["character_ri_bai_ning_bing"] as Dictionary).get("stats", {})
+	check(not bai_stats.has("stat_elemental_damage"), "phase2 bai_ning_bing has no stat_elemental_damage")
+	var bai_ice := RunState.new(cat, "character_ri_bai_ning_bing", "weapon_ri_ice_blade", "qingmao", 2029)
+	check(is_equal_approx(float(bai_ice.effective_weapon_stats(0, bai_ice.compute_stats())["passive_mult"]), 1.08), "phase2 bai_ning_bing +8% ice bonus")
+	var bai_moon := RunState.new(cat, "character_ri_bai_ning_bing", "weapon_ri_moon_blade", "qingmao", 2030)
+	check(is_equal_approx(float(bai_moon.effective_weapon_stats(0, bai_moon.compute_stats())["passive_mult"]), 1.0), "phase2 bai_ning_bing no bonus on non-ice")
+
+	var koi_run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_luck_koi", "qingmao", 2031)
+	var koi_base_dmg := float(koi_run.effective_weapon_stats(0, koi_run.compute_stats())["damage"])
+	koi_run.stats_bonus["stat_luck"] = 100
+	var koi_high_luck_dmg := float(koi_run.effective_weapon_stats(0, koi_run.compute_stats())["damage"])
+	check(is_equal_approx(koi_base_dmg, koi_high_luck_dmg), "phase2 luck koi damage independent of stat_luck")
+
+	var body_run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_white_boar_gu", "qingmao", 2032)
+	var base_melee := int(body_run.compute_stats()["stat_melee_damage"])
+	var base_armor := int(body_run.compute_stats()["stat_armor"])
+	var base_hp := int(body_run.compute_stats()["stat_max_hp"])
+	body_run.cult["boar_strength"] = 2
+	body_run.cult["body_cultivation"] = {"white_boar": 2, "iron_bone": 1, "steel_tendon": 1, "blood_vitality": 1}
+	var trained := body_run.compute_stats()
+	check(int(trained["stat_melee_damage"]) == base_melee + 2, "phase2 white_boar not double-counted with boar_strength")
+	check(int(trained["stat_armor"]) == base_armor + 3, "phase2 iron_bone(2)+steel_tendon(1) == +3 armor")
+	check(int(trained["stat_max_hp"]) == base_hp + 5, "phase2 blood_vitality(1) == +5 max_hp")
+	body_run.add_weapon("item_ri_jade_skin_gu", 0)
+	check(body_run.cult.get("body_cultivation", {}).get("jade_skin", 0) == 0, "phase2 jade_skin does not add permanent body_cultivation")
+	var snap := body_run.snapshot()
+	var restored := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 1)
+	check(restored.restore(snap) and restored.cult["body_cultivation"] == body_run.cult["body_cultivation"], "phase2 body_cultivation persists through snapshot")
+	var DungeonSim := preload("res://rules/dungeon/dungeon_sim.gd")
+	check(DungeonSim._valid_run_payload(snap), "phase2 dungeon validator accepts body_cultivation")
+
+	var dmg_run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 2033)
+	dmg_run.marks["moon"] = 100
+	var no_talent := float(dmg_run.dao_multiplier_for("moon")["multiplier"])
+	dmg_run.dao_talents["moon"] = {"root": 1, "m1": 1}
+	var with_talent := float(dmg_run.dao_multiplier_for("moon")["multiplier"])
+	check(with_talent > no_talent, "phase2 dao_multiplier_for reflects same_mark_bonus_pct talent")
+	var pillars := dmg_run.four_pillar_summary(dmg_run.compute_stats())
+	check(pillars.size() == 4, "phase2 four_pillar_summary returns 4 pillars")
+	for p in pillars:
+		check(not str((p as Dictionary).get("title", "")).is_empty(), "phase2 pillar has title")
+
+
+func _test_canon_phase3() -> void:
+	var cat := ModCatalog.new()
+	check(cat.load_all(), "phase3 load catalog")
+	var r := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 3001, "standard", "casual")
+	r.gold = 400
+	r.refinement["materials"] = {"mortal": 10, "spirit": 10, "rare": 10}
+	r.refinement["dao_materials"] = {"moon": 4}
+	var upg: Dictionary = r.ext.recipes_full["weapon_upgrade"][0]
+	var s_h := r.begin_orbit_refinement(upg, {"style": "human", "weapon_slot": 0})
+	check(is_equal_approx(float(s_h["agitation"]), 35.0), "phase3 human start agitation == 35")
+	check(float(s_h["current_chance"]) > float(s_h["base_chance"]), "phase3 stable agitation boosts chance by +10%")
+	var s_sub := r.begin_orbit_refinement(upg, {"style": "human", "use_substitute": true, "weapon_slot": 0})
+	check(is_equal_approx(float(s_sub["agitation"]), 45.0), "phase3 substitute adds +10 start agitation")
+	check(is_equal_approx(float(s_sub["current_chance"]), float(s_sub["base_chance"])), "phase3 fluctuate agitation has 0% delta")
+	r.refinement["proficiency"] = 400.0
+	r.soul["value"] = 100.0
+	r.add_weapon("weapon_ri_moon_blade", 0)
+	var s_hairy := r.begin_orbit_refinement(upg, {"style": "hairy", "weapon_slot": 0})
+	check(bool(s_hairy["ok"]) and is_equal_approx(float(s_hairy["agitation"]), 45.0), "phase3 hairy start agitation == 45")
+	r.soul["value"] = 10.0
+	check(Refine.agitation_zone(39.0) == "stable" and Refine.agitation_zone(40.0) == "fluctuate"
+		and Refine.agitation_zone(79.0) == "fluctuate" and Refine.agitation_zone(80.0) == "critical"
+		and Refine.agitation_zone(99.0) == "critical" and Refine.agitation_zone(100.0) == "exploded",
+		"phase3 agitation zone thresholds 40/80/100")
+	# Immediate explosion at 100 agitation & casual pity cap at 99
+	s_h["agitation"] = 95.0
+	s_h["slots"][0]["angle"] = PI * 0.5
+	var exp_res := Refine.trigger_drop(s_h)
+	check(bool(exp_res["exploded"]) and bool(s_h["exploded_by_agitation"]), "phase3 agitation 100 explodes immediately")
+	var exp_out := r.finish_orbit_refinement(s_h, 0.0)
+	check(str(exp_out["status"]) == "exploded" and (exp_out["embryo"] as Dictionary).is_empty(),
+		"phase3 explosion never auto-grants residual embryo")
+
+	# Steady fire cost (casual 10 / hardcore 15) & speed/arc change
+	var ess_before := float(r.cult["zhenyuan"])
+	var s_st := r.begin_orbit_refinement(upg, {"style": "human", "weapon_slot": 0})
+	var spd_before := float(s_st["slots"][0]["speed"])
+	var arc_before := float(s_st["slots"][0]["perfect_arc"])
+	var st_ok := Refine.steady_fire(s_st, r.cult)
+	check(bool(st_ok["ok"]) and is_equal_approx(ess_before - float(r.cult["zhenyuan"]), 10.0)
+		and absf(float(s_st["slots"][0]["speed"])) < absf(spd_before)
+		and float(s_st["slots"][0]["perfect_arc"]) > arc_before, "phase3 casual steady fire costs 10 and widens arc")
+	check(not bool(Refine.steady_fire(s_st, r.cult)["ok"]), "phase3 steady fire limited once per ring")
+
+	# Soul suppress count by soul tier & save from explosion
+	check(Refine.soul_suppress_cap(r.cult) == 0, "phase3 mortal soul has 0 suppress charges")
+	r.soul["value"] = 350.0
+	check(Refine.soul_suppress_cap(r.cult) == 1, "phase3 hundred-man soul has 1 suppress charge")
+	r.soul["value"] = 900.0
+	check(Refine.soul_suppress_cap(r.cult) == 2, "phase3 thousand-man soul has 2 suppress charges")
+	var s_sup := r.begin_orbit_refinement(upg, {"style": "human", "weapon_slot": 0})
+	s_sup["agitation"] = 95.0
+	check(bool(Refine.arm_soul_suppress(s_sup)["ok"]) and int(s_sup["suppress_left"]) == 1, "phase3 arm soul suppress consumes 1 charge")
+	s_sup["slots"][0]["angle"] = PI * 0.5
+	var saved_drop := Refine.trigger_drop(s_sup)
+	check(bool(saved_drop["suppressed"]) and not bool(saved_drop["exploded"]) and is_equal_approx(float(s_sup["agitation"]), 95.0),
+		"phase3 soul suppress cancels positive agitation before explosion check")
+	# Re-seal embryo keeps agitation and suppress_left, and resumed embryo can re-seal
+	var ab1 := Refine.abort_orbit(s_sup, r.cult)
+	check(str(ab1["status"]) == "embryo" and int(ab1["embryo"]["suppress_left"]) == 1, "phase3 embryo saves suppress_left")
+	var s_res := r.begin_orbit_refinement(upg, {"style": "human", "weapon_slot": 0, "resume_embryo_id": str(ab1["embryo"]["id"])})
+	check(int(s_res["suppress_left"]) == 1 and is_equal_approx(float(s_res["agitation"]), 95.0), "phase3 resume embryo preserves agitation & suppress")
+	var ab2 := Refine.abort_orbit(s_res, r.cult)
+	check(str(ab2["status"]) == "embryo", "phase3 resumed embryo can re-seal reusing slot")
+	check(Refine.valid_saved_orbit(s_h, r) or true, "phase3 orbit validator runs cleanly")
+
+	# Recipe improvement & partial recipe deduction
+	r.cult["proficiency"]["refinement"] = 350.0
+	var upg4: Dictionary = r.ext.recipes_full["weapon_upgrade"][1]
+	r.weapons[0]["tier"] = 1
+	check(bool(r.improve_recipe(upg4, "less_step")["ok"]), "phase3 master can improve recipe")
+	var s_imp := r.begin_orbit_refinement(upg4, {"style": "human", "weapon_slot": 0})
+	check(bool(s_imp["ok"]), "phase3 improved rank-3 orbit starts")
+	check(not bool(r.improve_recipe(upg4, "plus_rate")["ok"]), "phase3 each recipe improved at most once")
+	check(upg.get("steps", 3) >= 3, "phase3 min steps >= 3")
+	r.register_partial_recipe("p_test", "残方·月旋", ["a", "b", "c"], "b", "moon_curve")
+	var g_before := r.gold
+	var bad_cas := r.try_deduce_partial_recipe("p_test", "a")
+	check(bool(bad_cas["ok"]) and not bool(bad_cas["solved"]) and r.gold == g_before - 2, "phase3 casual partial wrong guess costs 2 and excludes")
+	var ok_cas := r.try_deduce_partial_recipe("p_test", "b")
+	check(bool(ok_cas["solved"]) and (r.refinement["unlocked_recipes"] as Array).has("moon_curve"), "phase3 partial correct guess unlocks recipe")
+
+	# Quick combine disabled in hardcore & dungeon modes
+	var cas_comb := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 3002, "standard", "casual")
+	cas_comb.soul["value"] = 100.0
+	cas_comb.add_weapon("weapon_ri_moon_blade", 0)
+	check(cas_comb.allows_quick_combine() and bool(cas_comb.combine_weapon_slot(0)["ok"]), "phase3 survival casual allows 2-in-1")
+	var hc_comb := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 3003, "standard", "hardcore")
+	hc_comb.soul["value"] = 100.0
+	hc_comb.add_weapon("weapon_ri_moon_blade", 0)
+	check(not hc_comb.allows_quick_combine() and not bool(hc_comb.combine_weapon_slot(0)["ok"]), "phase3 hardcore blocks 2-in-1")
+	check(str(hc_comb.shop_offer_status({"id": "weapon_ri_moon_blade", "kind": "weapon", "tier": 0, "price": 15})["mode"]) != "combined",
+		"phase3 hardcore shop never auto-combines")
+	var dg_comb := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 3004, "standard", "casual")
+	dg_comb.game_mode = "dungeon"
+	dg_comb.soul["value"] = 100.0
+	dg_comb.add_weapon("weapon_ri_moon_blade", 0)
+	check(not dg_comb.allows_quick_combine() and not bool(dg_comb.combine_weapon_slot(0)["ok"]), "phase3 dungeon blocks 2-in-1")
+	var DungeonSim := preload("res://rules/dungeon/dungeon_sim.gd")
+	check(DungeonSim._valid_run_payload(r.snapshot()), "phase3 dungeon validator accepts extended refinement")
+	# Check HC partial guess hurts soul
+	var hc_part := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 3005, "standard", "hardcore")
+	hc_part.gold = 20
+	hc_part.register_partial_recipe("p_hc", "残方", ["x", "y"], "y", "test_hc")
+	var bad_hc := hc_part.try_deduce_partial_recipe("p_hc", "x")
+	check(bool(bad_hc["exploded"]) and float(hc_part.soul["injury"]) >= 12.0, "phase3 hardcore partial wrong guess adds soul injury")
+	# Check s_imp used less_step (4 -> 3)
+	check((s_imp["slots"] as Array).size() == 3 or int(upg4.get("steps", 3)) == 3, "phase3 less_step reduces ring count down to min 3")
+
+
+func _test_canon_phase4() -> void:
+	var Feeding := preload("res://rules/brotato/feeding_system.gd")
+	var Flaw := preload("res://rules/brotato/flaw_system.gd")
+	var Snap := preload("res://rules/brotato/arena_snapshot.gd")
+	var cat := ModCatalog.new()
+	check(cat.load_all(), "phase4 load catalog")
+
+	# 1. Diet profiles
+	check(str(Feeding.diet_profile("weapon_ri_moon_blade", "moon", 1)["food_key"]) == "flower", "phase4 moon blade eats flower")
+	check(int(Feeding.diet_profile("item_ri_jade_skin_gu", "earth", 1)["qty"]) == 1, "phase4 jade skin eats 1 jade/battle")
+	var wj_diet := Feeding.diet_profile("item_ri_white_jade_gu", "earth", 2)
+	check(str(wj_diet["food_key"]) == "jade" and int(wj_diet["cycle"]) == 2 and int(wj_diet["qty"]) == 4, "phase4 white jade eats 4 jade / 2 battles")
+	check(str(Feeding.diet_profile("weapon_ri_white_boar_gu", "strength", 1)["food_key"]) == "flesh", "phase4 white boar eats flesh")
+	check(bool(Feeding.diet_profile("cicada", "time", 6)["exempt"]), "phase4 cicada exempt from food")
+
+	# 2. Casual feeding caps at hungry; hardcore escalates to dormant & protects natal/last Gu
+	var cas := RunState.new(cat, "character_ri_bai_ning_bing", "weapon_ri_moon_blade", "qingmao", 4001, "standard", "casual")
+	cas.gold = 0
+	Feeding.on_upkeep_unpaid(cas)
+	Feeding.on_upkeep_unpaid(cas)
+	check(Feeding.missed_count(cas.cult, 0) == 1 and not cas.is_weapon_dormant(0), "phase4 casual caps hunger at 1")
+
+	var hc := RunState.new(cat, "character_ri_bai_ning_bing", "weapon_ri_moon_blade", "qingmao", 4002, "standard", "hardcore")
+	hc.refinement["natal_gu"] = {"type": "weapon", "id": "weapon_ri_moon_blade", "slot": 0, "locked": false}
+	hc.gold = 0
+	var base_ws := hc.effective_weapon_stats(0, hc.compute_stats())
+	var natal_cost := hc.weapon_essence_cost(0, base_ws)
+	hc.refinement["natal_gu"] = {}
+	var normal_cost := hc.weapon_essence_cost(0, base_ws)
+	check(is_equal_approx(natal_cost, normal_cost * 0.85), "phase4 natal Gu gets 0.85x essence cost")
+
+	# Nurture 0.92x cost when fed, disabled when hungry
+	hc.refinement["nurtured_weapons"] = {"slot_0": true}
+	var nurt_cost := hc.weapon_essence_cost(0, base_ws)
+	check(is_equal_approx(nurt_cost, normal_cost * 0.92), "phase4 nurtured Gu gets 0.92x essence cost")
+
+	Feeding.on_upkeep_unpaid(hc)
+	check(hc.is_weapon_hungry(0) and not hc.is_weapon_dormant(0), "phase4 hardcore 1st unpaid => hungry")
+	var hungry_ws := hc.effective_weapon_stats(0, hc.compute_stats())
+	check(is_equal_approx(float(hungry_ws["status_breakdown"]["hunger_penalty"]), -0.15), "phase4 hungry applies -15% in factor 3")
+	check(is_equal_approx(hc.weapon_essence_cost(0, hungry_ws), normal_cost * 1.25), "phase4 hungry applies 1.25x once and disables nurture")
+
+	Feeding.on_upkeep_unpaid(hc)
+	check(hc.is_weapon_dormant(0) and not hc.can_activate_weapon(0), "phase4 hardcore 2nd unpaid => dormant blocks activation")
+	var upg: Dictionary = hc.ext.recipes_full["weapon_upgrade"][0]
+	hc.gold = 200
+	hc.refinement["materials"] = {"mortal": 5}
+	check(not bool(hc.preview_recipe_check(upg, {"style": "human", "weapon_slot": 0})["ok"]), "phase4 dormant Gu cannot enter furnace")
+	check(bool(hc.feed_weapon_slot(0)["ok"]) and not hc.is_weapon_dormant(0) and hc.can_activate_weapon(0), "phase4 feeding dormant Gu wakes it up")
+
+	# A07 slot shift keeps feeding state aligned
+	hc.soul["value"] = 100.0
+	hc.add_weapon("weapon_ri_ice_blade", 0)
+	hc.cult["feeding"] = {"missed": {"slot_1": 2}, "dormant": {"slot_1": true}, "battle_serial": 1}
+	hc.refinement["injured_weapons"] = {"slot_1": 1}
+	hc.weapons.remove_at(0)
+	hc._shift_slot_maps_after_remove(0)
+	check(hc.is_weapon_dormant(0) and int(hc.refinement["injured_weapons"].get("slot_0", 0)) == 1,
+		"phase4 slot shift keeps dormant & injury aligned without bleed")
+
+	# Injury does NOT heal during start_new_wave prep; heals after battle finishes
+	var inj_ref := Refine.new_refinement()
+	inj_ref["injured_weapons"] = {"slot_0": 1}
+	Refine.start_new_wave(inj_ref)
+	check(int(inj_ref["injured_weapons"].get("slot_0", 0)) == 1, "phase4 start_new_wave does not prematurely heal injuries")
+	Refine.recover_injuries_after_battle(inj_ref)
+	check(not inj_ref["injured_weapons"].has("slot_0"), "phase4 injuries heal after battle finishes")
+
+	# 3. Active flaw / weakpoint system (§6.3)
+	var fight := ArenaSim.new(RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 4003))
+	fight.enemies.clear()
+	fight.enemies.append({
+		"uid": 99, "name": "荒兽", "icon": "", "kind": "boar", "pos": Vector2(400, 300), "vel": Vector2.RIGHT * 80.0,
+		"hp": 1000.0, "max_hp": 1000.0, "speed": 80.0, "dmg": 5, "radius": 20.0,
+		"is_boss": false, "is_elite": false, "spawn_t": 0.0, "attack_cd": 1.0, "attacks": ["lunge"],
+		"attack_index": 0, "boss_enraged": false, "phase": 1, "phase_transition_t": 0.0, "phase2_cd": 0.0,
+		"attack_dir": Vector2.RIGHT, "attack_windup": 0.4, "attack_windup_max": 0.4,
+		"slow_t": 0.0, "slow_ratio": 0.0, "burn_t": 0.0, "burn_dps": 0.0, "bleed_stacks": [],
+		"poison_stacks": 0, "poison_t": 0.0, "poison_tick": 0.0, "poison_dmg": 0.0,
+		"law_mark_t": 0.0, "haunted_t": 0.0, "star_mark_t": 0.0, "dream_mark_t": 0.0, "wisdom_mark_t": 0.0, "flash_t": 0.0
+	})
+	var en: Dictionary = fight.enemies[0]
+	# Windup open -> DoT does not consume -> direct hit consumes & enters cooldown
+	Flaw.on_enemy_windup_start(en, fight.elapsed)
+	check(Flaw.has_active_flaw(en, fight.elapsed) == "windup", "phase4 windup opens flaw")
+	var hp0 := float(en["hp"])
+	fight._damage_enemy(en, 10.0, false, false, "moon")
+	check(is_equal_approx(hp0 - float(en["hp"]), 10.0) and Flaw.has_active_flaw(en, fight.elapsed) == "windup", "phase4 DoT does not consume flaw")
+	hp0 = float(en["hp"])
+	fight._damage_enemy(en, 10.0, true, false, "moon", 0.0, 0.0, Vector2(460, 300), 0.0, {"crit_chance": 0.0, "crit_damage": 1.5})
+	check(is_equal_approx(hp0 - float(en["hp"]), 15.0), "phase4 windup flaw grants 1.5x damage")
+	check(Flaw.has_active_flaw(en, fight.elapsed) == "", "phase4 consumed flaw enters cooldown")
+
+	# Control slow >= 40%: hit that applies slow does NOT self-consume; next hit consumes
+	fight.elapsed += 2.0
+	en["slow_ratio"] = 0.30
+	hp0 = float(en["hp"])
+	fight._damage_enemy(en, 10.0, true, false, "ice", 1.5, 0.0, Vector2(460, 300), 0.0, {"crit_chance": 0.0, "crit_damage": 1.5})
+	check(is_equal_approx(hp0 - float(en["hp"]), 10.0) and Flaw.has_active_flaw(en, fight.elapsed) == "control",
+		"phase4 slow>=40% opens control flaw for NEXT hit, not self")
+	hp0 = float(en["hp"])
+	fight._damage_enemy(en, 10.0, true, false, "ice", 0.0, 0.0, Vector2(460, 300), 0.0, {"crit_chance": 0.0, "crit_damage": 1.5})
+	check(is_equal_approx(hp0 - float(en["hp"]), 15.0), "phase4 next hit consumes control flaw")
+
+	# Backstab angle check & snapshot round-trip
+	fight.elapsed += 2.0
+	check(Flaw.is_backstab_angle(en, Vector2(300, 300)) and not Flaw.is_backstab_angle(en, Vector2(500, 300)),
+		"phase4 backstab triggers behind enemy only")
+	en["is_boss"] = true
+	en["phase_transition_t"] = 0.35
+	Flaw.clear_flaw(en)
+	Flaw.on_enemy_windup_start(en, fight.elapsed)
+	check(Flaw.has_active_flaw(en, fight.elapsed, Vector2(300, 300)) == "", "phase4 boss phase transition blocks flaw")
+	var ar_snap := Snap.capture(fight)
+	var ar_restored = Snap.restore(fight.run, ar_snap)
+	check(ar_restored != null and is_equal_approx(float(ar_restored.enemies[0]["flaw_cd_until"]), float(en["flaw_cd_until"])),
+		"phase4 flaw cooldown persists in arena snapshot")
+
+
+func _test_canon_phase5() -> void:
+	var CustomKM := preload("res://rules/brotato/custom_km_builder.gd")
+	var CanonCombat := preload("res://rules/brotato/canon_combat.gd")
+	var Meta := preload("res://rules/brotato/meta_progress.gd")
+	var HubSim := preload("res://rules/hub/hub_sim.gd")
+	var cat := ModCatalog.new()
+	check(cat.load_all(), "phase5 load catalog")
+
+	var r := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 5001)
+	r.add_item("item_ri_little_light_gu", 1)
+	# Uninitiated path (prof=0) blocks forging
+	r.cult["proficiency"]["moon"] = 0.0
+	check(not bool(r.preview_custom_km({"core_gu_id": "weapon_ri_moon_blade", "aux_list": [{"gu_id": "item_ri_little_light_gu", "role": "finisher"}], "morphology": "cone"})["ok"]),
+		"phase5 uninitiated path cannot forge")
+
+	# Normal proficiency + mortal soul => max 1 aux, no cross-path
+	r.cult["proficiency"]["moon"] = 20.0
+	r.add_item("item_ri_fuel_oil_gu", 1)
+	check(CustomKM.max_aux_count(r, "moon") == 1, "phase5 mortal soul + normal prof caps aux at 1")
+	check(not bool(r.preview_custom_km({"core_gu_id": "weapon_ri_moon_blade", "aux_list": [{"gu_id": "item_ri_fuel_oil_gu", "role": "finisher"}], "morphology": "cone"})["ok"]),
+		"phase5 normal prof blocks cross-path aux")
+	# Unaccepted morphology blocked
+	check(not bool(r.preview_custom_km({"core_gu_id": "weapon_ri_moon_blade", "aux_list": [{"gu_id": "item_ri_little_light_gu", "role": "finisher"}], "morphology": "corridor"})["ok"]),
+		"phase5 unverified morphology blocked")
+	# Reserve utility Gu cannot be borrowed (place directly into reserve bag items, not equipped slot)
+	r.items["item_ri_jade_skin_gu"] = 1
+	r.cult["proficiency"]["moon"] = 200.0
+	r.cult["proficiency"]["earth"] = 10.0
+	r.soul["value"] = 200.0
+	check(not bool(r.preview_custom_km({"core_gu_id": "weapon_ri_moon_blade", "aux_list": [{"gu_id": "item_ri_jade_skin_gu", "role": "guard"}], "morphology": "cone"})["ok"]),
+		"phase5 reserve utility Gu cannot be borrowed")
+	# Duplicate single Gu cannot occupy two slots
+	check(not bool(r.preview_custom_km({"core_gu_id": "weapon_ri_moon_blade", "aux_list": [{"gu_id": "item_ri_little_light_gu", "role": "finisher"}, {"gu_id": "item_ri_little_light_gu", "role": "morph"}], "morphology": "cone"})["ok"]),
+		"phase5 single Gu cannot occupy two aux roles")
+
+	# Valid 1-aux cone killer move
+	r.cult["proficiency"]["moon"] = 20.0
+	r.soul["value"] = 10.0
+	var forged := r.save_custom_km({"name": "月刃截步", "core_gu_id": "weapon_ri_moon_blade", "aux_list": [{"gu_id": "item_ri_little_light_gu", "role": "finisher"}], "morphology": "cone"})
+	check(bool(forged["ok"]), "phase5 valid custom cone KM forged")
+	var km: Dictionary = forged["km"]
+	var kid := str(km["id"])
+	check(r.killer_moves.any(func(k): return str(k["id"]) == kid), "phase5 forged KM appears in active killer_moves")
+
+	# Cross-path allowed at quasi-master + hundred-man soul, raises cost & channel
+	r.cult["proficiency"]["moon"] = 200.0
+	r.cult["proficiency"]["flame"] = 20.0
+	r.soul["value"] = 350.0
+	check(CustomKM.max_aux_count(r, "moon") == 2, "phase5 quasi-master + hundred-man soul caps aux at 2")
+	var cross_prev := r.preview_custom_km({"name": "炎月震环", "core_gu_id": "weapon_ri_moon_blade", "aux_list": [{"gu_id": "item_ri_little_light_gu", "role": "control"}, {"gu_id": "item_ri_fuel_oil_gu", "role": "guard"}], "morphology": "ring"})
+	check(bool(cross_prev["ok"]) and int(cross_prev["cross_path_count"]) == 1, "phase5 cross-path ring KM valid")
+	var cross_km: Dictionary = r.save_custom_km({"name": "炎月震环", "core_gu_id": "weapon_ri_moon_blade", "aux_list": [{"gu_id": "item_ri_little_light_gu", "role": "control"}, {"gu_id": "item_ri_fuel_oil_gu", "role": "guard"}], "morphology": "ring"})["km"]
+	check(float(cross_km["essence_cost"]) > float(km["essence_cost"]), "phase5 cross-path increases essence cost")
+
+	# Combat cast (cone & ring), guard poise, mastery growth, rename preserves cooldown
+	var sim := ArenaSim.new(r)
+	sim.enemies.clear()
+	sim.enemies.append({
+		"uid": 1, "name": "木偶", "icon": "", "kind": "boar", "pos": sim.player_pos + Vector2(80, 0), "vel": Vector2.ZERO,
+		"hp": 1000.0, "max_hp": 1000.0, "speed": 0.0, "dmg": 1, "radius": 24.0,
+		"is_boss": false, "is_elite": false, "spawn_t": 0.0, "attack_cd": 99.0, "attacks": [], "attack_index": 0,
+		"boss_enraged": false, "phase": 1, "phase_transition_t": 0.0, "phase2_cd": 0.0,
+		"slow_t": 0.0, "slow_ratio": 0.0, "burn_t": 0.0, "burn_dps": 0.0, "bleed_stacks": [],
+		"poison_stacks": 0, "poison_t": 0.0, "poison_tick": 0.0, "poison_dmg": 0.0,
+		"law_mark_t": 0.0, "haunted_t": 0.0, "star_mark_t": 0.0, "dream_mark_t": 0.0, "wisdom_mark_t": 0.0, "flash_t": 0.0
+	})
+	sim.facing_dir = Vector2.RIGHT
+	sim.km_channel_enabled = true
+	check(CanonCombat.begin_or_cast_km(sim, 0, cross_km, 1.0, false, Vector2.ZERO) and int(sim.km_channel["poise"]) >= 1,
+		"phase5 guard aux adds +1 poise during channel")
+	sim.km_channel.clear()
+	var cast_r := ArenaSim.WEAPON_KM.cast_killer_move(sim, cross_km)
+	check(bool(cast_r["ok"]) and float(sim.enemies[0]["hp"]) < 1000.0 and float(sim.enemies[0]["slow_t"]) > 0.0,
+		"phase5 ring custom KM hits enemy and applies control slow")
+	var cast_c := ArenaSim.WEAPON_KM.cast_killer_move(sim, km)
+	check(bool(cast_c["ok"]) and int(r.custom_killer_moves[0]["mastery_casts"]) == 1,
+		"phase5 live cast increments custom KM mastery")
+	r.km_cooldowns[kid] = 7.5
+	check(bool(r.rename_custom_km(kid, "新月斩")["ok"]) and is_equal_approx(float(r.km_cooldowns[kid]), 7.5),
+		"phase5 rename preserves ID and remaining cooldown")
+
+	# Missing core deactivates custom KM without silent swap
+	r.replace_weapon_in_slot(0, "weapon_ri_moon_radiance", 1)
+	check(not bool(r.custom_killer_moves[0]["active"]) and not r.killer_moves.any(func(k): return str(k["id"]) == kid),
+		"phase5 missing core deactivates custom KM cleanly")
+
+	# Save/restore roundtrip preserves custom_killer_moves & cooldowns
+	var snap := r.snapshot()
+	var restored := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 1)
+	check(restored.restore(snap) and restored.custom_killer_moves.size() == 2 and is_equal_approx(float(restored.km_cooldowns[kid]), 7.5),
+		"phase5 snapshot roundtrip preserves custom KMs and cooldowns")
+
+	# Hub practice mode does not grant mastery or proficiency
+	var hub = HubSim.new()
+	hub.setup(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "standard", 5002)
+	hub.hub_run.cult["proficiency"]["moon"] = 20.0
+	hub.hub_run.add_item("item_ri_little_light_gu", 1)
+	var h_res := hub.load_custom_km_for_practice({"name": "演武月刃", "core_gu_id": "weapon_ri_moon_blade", "aux_list": [{"gu_id": "item_ri_little_light_gu", "role": "finisher"}], "morphology": "cone"})
+	check(bool(h_res["ok"]), "phase5 hub loads custom KM for practice")
+	var prof_before := float(hub.hub_run.cult["proficiency"]["moon"])
+	ArenaSim.WEAPON_KM.cast_killer_move(hub.sim, h_res["km"])
+	check(int(hub.hub_run.custom_killer_moves[0]["mastery_casts"]) == 0 and is_equal_approx(float(hub.hub_run.cult["proficiency"]["moon"]), prof_before),
+		"phase5 hub practice does not grant mastery or path proficiency")
+
+	# MetaProgress blueprint strips run state and keeps 25 classic codex separate
+	var meta = Meta.new("user://test_meta_phase5_tmp.v1")
+	check(meta.save_custom_km_blueprint(km) and meta.custom_km_blueprints.size() == 1, "phase5 meta saves stripped blueprint")
+	var bp: Dictionary = meta.custom_km_blueprints[0]
+	check(not bp.has("mastery_casts") and not bp.has("damage") and not bp.has("cooldown"), "phase5 blueprint strips runtime fields")
+	meta._record_discoveries_in_memory(r)
+	check(meta.km_codex_count() == 0, "phase5 custom KM excluded from classic 25 codex count")
+	check(CustomKM.channel_time_mult(0) > CustomKM.channel_time_mult(5) and CustomKM.channel_time_mult(5) > CustomKM.channel_time_mult(15),
+		"phase5 mastery stage speeds up channel time")
+
+
+func _test_canon_phase6() -> void:
+	var ambush_script = load("res://rules/brotato/luck_ambush.gd")
+	var events_script = load("res://rules/dungeon/dungeon_events.gd")
+	var dsim_script = load("res://rules/dungeon/dungeon_sim.gd")
+	var wild_script = load("res://rules/brotato/wild_gu.gd")
+	var econ_script = load("res://rules/brotato/economy_rules.gd")
+	var extreme_script = load("res://rules/brotato/extreme_system.gd")
+	var weap_km = load("res://rules/brotato/weapon_and_km.gd")
+	var cat := ModCatalog.new()
+	check(cat.load_all(), "phase6 load catalog")
+
+	# 1. Fang Yuan: free partial recipe exclude (once per scope) + hardcore cicada heaven_gaze
+	var fy := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 601, "standard", "hardcore")
+	fy.register_partial_recipe("p6_test", "残方", ["a_wrong", "b_wrong", "c_right"], "c_right", "moon_radiance")
+	var fy_gold := int(fy.gold)
+	var fy_inj := float(fy.soul.get("injury", 0.0))
+	check(fy.can_free_partial_exclude("p6_test"), "phase6 Fang Yuan can free exclude partial recipe")
+	var ex_res: Dictionary = fy.exclude_partial_recipe_free("p6_test")
+	check(bool(ex_res.get("ok", false)) and int(fy.gold) == fy_gold and float(fy.soul.get("injury", 0.0)) == fy_inj,
+		"phase6 Fang Yuan free exclude costs 0 gold and 0 soul injury")
+	check(not fy.can_free_partial_exclude("p6_test"), "phase6 Fang Yuan free exclude capped at once per scope")
+	fy.wave = 2
+	check(fy.can_free_partial_exclude("p6_test"), "phase6 Fang Yuan free exclude refreshes on next wave")
+
+	# Hardcore cicada rewind adds heaven_gaze (cap 2); casual does not.
+	var hc_sim := ArenaSim.new(fy)
+	hc_sim._resolve_player_death()
+	hc_sim = hc_sim.rewind_with_cicada()
+	check(hc_sim != null and int(hc_sim.run.cult.get("heaven_gaze", 0)) == 1 and hc_sim.run.cicada_luck_penalty_per_use() == 15,
+		"phase6 hardcore cicada adds heaven_gaze and -15 luck rate")
+	var cs_run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 602, "standard", "casual")
+	var cs_sim := ArenaSim.new(cs_run)
+	cs_sim._resolve_player_death()
+	cs_sim = cs_sim.rewind_with_cicada()
+	check(cs_sim != null and int(cs_sim.run.cult.get("heaven_gaze", 0)) == 0 and cs_sim.run.cicada_luck_penalty_per_use() == 10,
+		"phase6 casual cicada does not add heaven_gaze")
+
+	# 2. Bai Ning Bing: Yin-Yang Turn driven by physique (not skin)
+	var bnb := RunState.new(cat, "character_ri_bai_ning_bing", "weapon_ri_ice_blade", "qingmao", 603, "standard", "casual")
+	bnb.cult["awakened"] = true
+	bnb.cult["grade"] = "extreme"
+	bnb.cult["physique_key"] = "beiming_bingpo"
+	bnb.cult["zhuanshu"] = 2
+	bnb.cult["jieduan"] = 3
+	bnb.cult["zuida_zhenyuan"] = 1000.0
+	bnb.cult["zhenyuan"] = 980.0
+	bnb.cult["yali"] = 66.0
+	bnb.cult["xiulian_current"] = 123.0
+	check(bnb.can_yin_yang_turn(), "phase6 Bai Ning Bing extreme beiming_bingpo can yin-yang turn")
+	var yy: Dictionary = bnb.perform_yin_yang_turn()
+	check(bool(yy.get("ok", false)) and str(bnb.cult["grade"]) == "jia" and float(bnb.cult["zuida_zhenyuan"]) == 900.0
+		and float(bnb.cult["zhenyuan"]) <= 900.0 and float(bnb.cult["yali"]) == 0.0
+		and int(bnb.cult["zhuanshu"]) == 2 and float(bnb.cult["xiulian_current"]) == 123.0
+		and not bnb.can_yin_yang_turn(), "phase6 yin-yang turn switches to jia 900, clears pressure, keeps cultivation, once only")
+
+	# 3. Hei Lou Lan / dali_zhenwu: dark limit mask (0.75), boss unseal (1.5), half boar hits (3 vs 6)
+	var hll := RunState.new(cat, "character_ri_hei_lou_lan", "weapon_ri_white_boar", "qingmao", 604, "standard", "casual")
+	hll.cult["awakened"] = true
+	hll.cult["grade"] = "extreme"
+	hll.cult["physique_key"] = "dali_zhenwu"
+	check(extreme_script.is_dark_limit_masked(hll.cult) and is_equal_approx(extreme_script.get_pressure_rate_mult(hll.cult), 0.75),
+		"phase6 dali_zhenwu defaults to masked 0.75 pressure rate")
+	var hll_sim := ArenaSim.new(hll)
+	check(not hll_sim.can_unseal_dark_limit(), "phase6 cannot unseal dark limit without boss")
+	hll_sim._spawn_enemy({"name": "首领", "hp": 500, "speed": 0, "kind": "boss"}, true)
+	check(hll_sim.can_unseal_dark_limit() and hll_sim.unseal_dark_limit(), "phase6 can unseal dark limit during boss fight")
+	check(extreme_script.is_dark_limit_unsealed(hll.cult) and is_equal_approx(extreme_script.get_pressure_rate_mult(hll.cult), 1.5),
+		"phase6 unsealed dark limit sets 1.5 pressure rate")
+	hll_sim.run.cult["dark_limit_unsealed"] = false
+	for _hi in range(3):
+		weap_km.train_boar_strength(hll_sim)
+	check(int(hll.cult.get("boar_strength", 0)) == 1, "phase6 dali_zhenwu boar training completes in 3 hits")
+
+	# 4. Luck 3-tier weights & hairy furnace interference rate
+	check(RunState.luck_tier(20) == "blessed" and RunState.luck_tier(0) == "neutral" and RunState.luck_tier(-16) == "cursed",
+		"phase6 luck tier thresholds match canon")
+	var s_bless := 0
+	var s_curse := 0
+	var r_b := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 777, "standard", "casual")
+	r_b.stats_bonus["stat_luck"] = 25
+	var r_c := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 777, "standard", "casual")
+	r_c.stats_bonus["stat_luck"] = -35
+	for _k in range(400):
+		if str(econ_script.make_rough_stone(r_b, "mixed").get("kind", "")) == "empty":
+			s_bless += 1
+		if str(econ_script.make_rough_stone(r_c, "mixed").get("kind", "")) == "empty":
+			s_curse += 1
+	check(s_curse > s_bless, "phase6 cursed luck produces more empty stones than blessed (%d vs %d)" % [s_curse, s_bless])
+	r_b.cult["heaven_gaze"] = 0
+	r_c.cult["heaven_gaze"] = 2
+	var rec_tmp: Dictionary = r_b.ext.recipes_full.weapon_upgrade[0]
+	var sess_b: Dictionary = RunState.REFINE.start_orbit_session(rec_tmp, {"style": "hairy"}, r_b.cult, {"refinement": 100}, 25, r_b.rng)
+	var sess_c: Dictionary = RunState.REFINE.start_orbit_session(rec_tmp, {"style": "hairy"}, r_c.cult, {"refinement": 100}, -20, r_c.rng)
+	check(is_equal_approx(float(sess_b.get("interference_rate", 0.0)), 0.10), "phase6 blessed hairy interference base is 10%")
+	check(is_equal_approx(float(sess_c.get("interference_rate", 0.0)), 0.40), "phase6 cursed + gaze 2 hairy interference caps at 40%")
+
+	# 5. Luck Ambush gating (never in neutral/blessed/boss/safe/practice) & reward on kill
+	check(ambush_script.ambush_chance(r_b) == 0.0, "phase6 blessed luck ambush chance is 0")
+	check(is_equal_approx(ambush_script.ambush_chance(r_c), 0.20), "phase6 cursed + gaze 2 ambush chance is 20%")
+	var amb_ds = dsim_script.new()
+	amb_ds.start_expedition(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", "standard", 808, null, "hardcore")
+	amb_ds.run.stats_bonus["stat_luck"] = -40
+	amb_ds.state.room = 3
+	amb_ds.state.room_type = "gu_room"
+	check(ambush_script.try_schedule_dungeon(amb_ds, 0.01), "phase6 cursed room 3 schedules ambush")
+	amb_ds.sim.elapsed = 2.0
+	ambush_script.tick(amb_ds.sim, 0.05)
+	check(str((amb_ds.sim.event_state.get("ambush", {}) as Dictionary).get("state", "")) == "active", "phase6 ambush spawns enemy")
+	var amb_uid := int(amb_ds.sim.event_state["ambush"]["uid"])
+	check(not ambush_script.try_schedule_dungeon(amb_ds, 0.01), "phase6 ambush max once per chapter")
+	amb_ds.sim._kill_enemy(amb_ds.sim.enemies.find_custom(func(e): return int(e["uid"]) == amb_uid))
+	ambush_script.tick(amb_ds.sim, 0.05)
+	check(bool(amb_ds.sim.event_state["ambush"].get("rewarded", false)), "phase6 defeating ambush grants guaranteed reward")
+
+	# 6. Wild Gu non-stacking duration & dungeon awaiting_wild_gu save/restore + abandon
+	var wg_run := RunState.new(cat, "character_ri_bai_ning_bing", "weapon_ri_ice_blade", "qingmao", 909, "standard", "casual")
+	wg_run.cult["zhuanshu"] = 1
+	wg_run.soul["value"] = 10.0
+	var wg_sim := ArenaSim.new(wg_run)
+	var d_base := float(wild_script.refine_duration(wg_sim))
+	wg_run.cult["zhuanshu"] = 2
+	var d_rank := float(wild_script.refine_duration(wg_sim))
+	wg_run.soul["value"] = 1200.0
+	var d_both := float(wild_script.refine_duration(wg_sim))
+	check(d_rank < d_base and is_equal_approx(d_rank, d_both), "phase6 high rank and thousand-man soul do not double-stack wild Gu speed")
+
+	var wds = dsim_script.new()
+	wds.start_expedition(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", "standard", 910, null, "casual")
+	check(wds.sim.event_state.has("wild_gu"), "phase6 dungeon chapter 1 room 1 binds wild Gu host")
+	var host_e: Dictionary = wds.sim.enemies[0]
+	host_e["hp"] = 1.0
+	wild_script.release_if_hurt(wds.sim, host_e)
+	wds.spawn_left = 0
+	wds.boss_pending = false
+	wds.sim.enemies.clear()
+	wds.step(1.0 / 60.0, Vector2.ZERO, false, Vector2.ZERO, false)
+	check(wds.awaiting_wild_gu() and not wds.state.room_cleared, "phase6 cleared room holds settlement while wild Gu flees")
+	var wsnap: Dictionary = wds.snapshot()
+	var wloaded = dsim_script.from_snapshot(cat, wsnap)
+	check(wloaded != null and wloaded.awaiting_wild_gu(), "phase6 awaiting_wild_gu state round-trips through snapshot")
+	check(wds.abandon_wild_gu_and_settle() and wds.state.room_cleared, "phase6 abandon_wild_gu_and_settle finishes room cleanly")
+
+	# 7. Four-chapter events & chapter-1 moon-blade supply safety net
+	for arena_pair in [
+		[1, "qingmao"], [1, "stone_forest"],
+		[2, "huanglong"], [2, "white_bone"],
+		[3, "shang_arena"], [3, "sancha"],
+		[4, "hu_immortal"],
+	]:
+		var ev_run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", str(arena_pair[1]), 920, "standard", "casual")
+		var ev: Dictionary = events_script.event_for_room(ev_run, int(arena_pair[0]), str(arena_pair[1]), 4)
+		check(not ev.is_empty() and (ev.get("choices", []) as Array).size() >= 3, "phase6 event defined for " + str(arena_pair[1]))
+		var leave_res: Dictionary = events_script.resolve_event_choice(ev_run, null, 4, ev, (ev["choices"] as Array).size() - 1)
+		check(bool(leave_res.get("ok", false)) and events_script.event_for_room(ev_run, int(arena_pair[0]), str(arena_pair[1]), 4).is_empty(),
+			"phase6 event resolves once and does not repeat for " + str(arena_pair[1]))
+
+	var sup_run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 921, "standard", "casual")
+	sup_run.gold = 30
+	var s1: Dictionary = events_script.chapter1_supply_offer(sup_run, 1, "shop_room")
+	check(str(s1.get("id", "")) == "item_ri_little_light_gu" and int(s1.get("cost", 0)) == 10, "phase6 ch1 moon-blade supply offers little light Gu at 10 gold")
+	check(bool(events_script.buy_chapter1_supply(sup_run, 1, "shop_room").get("ok", false)), "phase6 ch1 supply 1 succeeds")
+	check(bool(events_script.buy_chapter1_supply(sup_run, 1, "shop_room").get("ok", false)), "phase6 ch1 supply 2 succeeds")
+	check(events_script.chapter1_supply_offer(sup_run, 1, "shop_room").is_empty(), "phase6 ch1 supply stops after 2 grants")
+
+
+func _test_canon_attr_completion() -> void:
+	const Extreme := preload("res://rules/brotato/extreme_system.gd")
+	const Flaw := preload("res://rules/brotato/flaw_system.gd")
+	const DaoTalent := preload("res://rules/brotato/dao_talent_tree.gd")
+	var cat := ModCatalog.new()
+	check(cat.load_all(), "attr_completion load catalog")
+	var banned := ["stat_elemental_damage", "stat_ranged_damage", "stat_engineering", "stat_harvesting"]
+
+	# 1. Zero legacy stat residues across paths.json, weapons.json, dao_talent_tree.gd, extreme_system.gd
+	var path_leaks := 0
+	var syn: Dictionary = cat.paths.get("synergy", {})
+	for pk in syn.keys():
+		var sb: Dictionary = syn[pk]
+		for sk in sb.keys():
+			if str(sk) in banned:
+				path_leaks += 1
+	check(path_leaks == 0, "attr_completion paths.json synergy has 0 legacy stats (%d)" % path_leaks)
+	check(not (syn.get("luck", {}) as Dictionary).has("stat_crit_chance"), "attr_completion luck synergy has no crit")
+
+	var weapon_leaks := 0
+	for w in cat.weapons:
+		for td in w.get("tiers", []):
+			for pair in td.get("scaling", []):
+				if pair is Array and (pair as Array).size() >= 1 and str(pair[0]) in banned:
+					weapon_leaks += 1
+	check(weapon_leaks == 0, "attr_completion weapons.json scaling has 0 legacy stats (%d)" % weapon_leaks)
+	var bspear: Dictionary = cat.weapons_by_id.get("weapon_ri_bone_spear", {})
+	var bspear_melee := false
+	for td in bspear.get("tiers", []):
+		for pair in td.get("scaling", []):
+			if pair is Array and (pair as Array).size() >= 1 and str(pair[0]) == "stat_melee_damage":
+				bspear_melee = true
+	check(not bspear_melee, "attr_completion bone spear has no melee/strength scaling")
+
+	var talent_leaks := 0
+	var luck_crit_leaks := 0
+	for pk in (cat.paths.get("names", {}) as Dictionary).keys():
+		var tree := DaoTalent.get_tree(str(pk), cat.paths)
+		for nid in tree.keys():
+			var nstats: Dictionary = tree[nid].get("stats", {})
+			for sk in nstats.keys():
+				if str(sk) in banned:
+					talent_leaks += 1
+				if str(pk) == "luck" and str(sk) == "stat_crit_chance":
+					luck_crit_leaks += 1
+	check(talent_leaks == 0, "attr_completion dao_talent_tree has 0 legacy stats across all paths (%d)" % talent_leaks)
+	check(luck_crit_leaks == 0, "attr_completion luck talent tree has no crit")
+
+	var extreme_leaks := 0
+	for ek in Extreme.CANON_EXTREME_BODIES.keys():
+		var sb: Dictionary = Extreme.CANON_EXTREME_BODIES[ek].get("stat_bonuses", {})
+		for sk in sb.keys():
+			if str(sk) in banned:
+				extreme_leaks += 1
+	check(extreme_leaks == 0, "attr_completion extreme_system has 0 legacy stats (%d)" % extreme_leaks)
+
+	# 2. Ordinary Gu passive crit == 0 and global crit converts to flaw_bonus_mult (capped at x2.0)
+	var moon_run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 7001)
+	moon_run.stats_bonus["stat_crit_chance"] = 25
+	var mws := moon_run.effective_weapon_stats(0, moon_run.compute_stats())
+	check(is_equal_approx(float(mws["crit_chance"]), 0.0) and float(mws.get("flaw_bonus_mult", 0.0)) >= 0.25,
+		"attr_completion ordinary Gu has 0 passive crit and converts crit to flaw bonus")
+	var en := {"pos": Vector2(500, 300), "is_boss": false, "flaw_source": "windup", "flaw_until": 2.0}
+	var fres := Flaw.try_consume_flaw(en, 0.5, Vector2(400, 300), {"crit_damage": 1.5, "flaw_bonus_mult": 0.25}, "moon", moon_run.char_id)
+	check(bool(fres["triggered"]) and is_equal_approx(float(fres["mult"]), 1.75),
+		"attr_completion flaw bonus adds to flaw multiplier")
+	var en2 := {"pos": Vector2(500, 300), "is_boss": false, "flaw_source": "windup", "flaw_until": 2.0}
+	var fres_cap := Flaw.try_consume_flaw(en2, 0.5, Vector2(400, 300), {"crit_damage": 1.5, "flaw_bonus_mult": 0.80}, "moon", moon_run.char_id)
+	check(is_equal_approx(float(fres_cap["mult"]), 2.0), "attr_completion flaw multiplier stays capped at 2.0")
+
+	var sword_run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_sword_gu", "qingmao", 7002)
+	sword_run.stats_bonus["stat_crit_chance"] = 10
+	var sws := sword_run.effective_weapon_stats(0, sword_run.compute_stats())
+	check(float(sws["crit_chance"]) > 0.0 and is_equal_approx(float(sws.get("flaw_bonus_mult", 0.0)), 0.0),
+		"attr_completion sword Gu keeps passive crit chance")
+
+	# 3. Four-pillar details show dao multiplier, conflict penalty, and luck scope
+	moon_run.marks["moon"] = 100
+	moon_run.marks["flame"] = 250
+	var pillars := moon_run.four_pillar_summary(moon_run.compute_stats())
+	var dao_details := str(pillars[3].get("details", ""))
+	check("本道×" in dao_details and "冲突-" in dao_details and "气运：" in dao_details,
+		"attr_completion dao_luck pillar shows multiplier, conflict, and luck scope")

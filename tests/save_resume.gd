@@ -41,10 +41,13 @@ func _run() -> void:
 	_test_slots()
 	_test_phases()
 	_test_refinement()
+	_test_early_explosion()
 	_test_embryo_target()
 	_test_furnace_roll()
 	_test_wave()
+	_test_wild_refinement()
 	_test_boss_cast()
+	_test_boss_phase2_resume()
 	_test_arenas()
 	_test_compatibility()
 	await _test_restored_scene()
@@ -208,6 +211,38 @@ func _test_refinement() -> void:
 	check(game.run.snapshot() == completed, "the completed session cannot apply a second result")
 
 
+func _test_early_explosion() -> void:
+	_start(1)
+	_finish_wave()
+	game.run.gold = 900
+	game.run.refinement.materials = {"mortal": 30, "spirit": 30, "rare": 30}
+	game.run.weapons[0].tier = 1
+	desk._act("sel_w:0")
+	desk._act("craft_orbit:weapon_upgrade_2")
+	for i in 3:
+		var slot: Dictionary = game.ref_ui.session.slots[i]
+		slot.angle = slot.impurity_angle if i != 1 else PI * 0.5
+		_key(KEY_SPACE)
+		var save: Dictionary = Save.read_data(desk.save_path)
+		check(not game._parse_save(save).is_empty(), "reload drop %d including early explosion" % (i + 1))
+	_key(KEY_F5)
+	var result: Dictionary = Save.read_data(desk.save_path)
+	var paid: Dictionary = game.run.snapshot()
+	check(result.orbit.active_index == 3 and result.orbit.agitation == 100.0 and result.orbit.outcome.status == "exploded", "real explosion before fourth ring")
+	check(game.load_run(desk.save_path) and game.ref_ui.is_open() and game.run.snapshot() == paid, "F5 on early failure keeps one fee and one backlash")
+	for invalid in ["success", "guaranteed", "missing_ring", "counts"]:
+		var bad := result.duplicate(true)
+		match invalid:
+			"success": bad.orbit.outcome.status = "success"
+			"guaranteed": bad.orbit.pity_guaranteed = true
+			"missing_ring": bad.orbit.slots[0].status = "pending"
+			"counts": bad.orbit.miss_count = 0
+		check(game._parse_save(bad).is_empty(), "reject invalid explosion " + invalid)
+	desk._act("orb_done")
+	_key(KEY_F9)
+	check(not game.ref_ui.is_open() and game.run.gold == 850 and game.run.refinement.fail_count == 1, "closing the result does not repeat the transaction")
+
+
 func _test_furnace_roll() -> void:
 	_start()
 	_finish_wave()
@@ -292,6 +327,39 @@ func _test_wave() -> void:
 		"spring autumn cicada still rolls back to the original wave opening")
 
 
+func _test_wild_refinement() -> void:
+	_start(1)
+	var sim = game.sim
+	sim.elapsed = 2.1
+	sim.time_left = sim.wave_duration - sim.elapsed
+	sim.spawn_acc = 0.95
+	sim._tick_spawner(0.01)
+	var enemy: Dictionary = sim.enemies[0]
+	enemy.pos = sim.player_pos + Vector2(160, 0)
+	sim._damage_enemy(enemy, 9999, false, false)
+	var hunt: Dictionary = sim.event_state.wild_gu
+	sim.player_pos = hunt.fleeing[1].pos
+	_key(KEY_F)
+	for frame in 12:
+		sim.step(1.0 / 60.0)
+	check(hunt.target == 1 and hunt.progress > 0.0 and hunt.progress < 1.0, "F starts refining the nearer fleeing Gu")
+	_key(KEY_F5)
+	_key(KEY_F9)
+	var loaded = game.sim
+	check(loaded != sim and loaded.event_state.wild_gu == hunt and loaded.committed_essence() == 36.0,
+		"F5/F9 restores both fleeing Gu, exact progress and essence commitment")
+	for frame in 50:
+		sim.step(1.0 / 60.0)
+		loaded.step(1.0 / 60.0)
+	check(loaded.event_state.wild_gu.get("caught") == "item_ri_lightning_wing_gu" and loaded.run.weapons.size() == 2
+		and loaded.run.snapshot() == sim.run.snapshot() and ArenaSnapshot.capture(loaded) == ArenaSnapshot.capture(sim),
+		"resuming mid-refinement awards one equipped Gu and matches uninterrupted play")
+	_key(KEY_F5)
+	_key(KEY_F9)
+	check(game.sim.event_state.wild_gu == loaded.event_state.wild_gu and game.sim.run.weapons == loaded.run.weapons
+		and game.sim.committed_essence() == 0.0, "loading an already refined Gu cannot duplicate it")
+
+
 func _test_boss_cast() -> void:
 	desk.paused = false
 	game.guigu_mode = true
@@ -331,6 +399,35 @@ func _test_boss_cast() -> void:
 	_key(KEY_F9)
 	check(game.run.km_cooldowns == loaded.run.km_cooldowns and game.run.log == loaded.run.log,
 		"loading after a cast keeps the cooldown without announcing another unlock")
+
+
+func _test_boss_phase2_resume() -> void:
+	_start()
+	game.run.wave = 5
+	game.sim.enemies.clear()
+	game.sim._spawn_enemy({"name": "雷冠头狼", "hp": 1000.0, "speed": 90.0, "kind": "boss"}, true)
+	var b: Dictionary = game.sim.enemies[0]
+	b["phase"] = 2
+	b["boss_enraged"] = true
+	b["phase_transition_t"] = 0.20
+	b["phase2_cd"] = 1.5
+	b["boss_arena_id"] = "qingmao"
+	var snap := ArenaSnapshot.capture(game.sim)
+	var restored = ArenaSnapshot.restore(game.run, snap)
+	check(restored != null and int(restored.enemies[0].get("phase", 0)) == 2
+		and absf(float(restored.enemies[0].get("phase_transition_t", 0.0)) - 0.20) < 0.001
+		and str(restored.enemies[0].get("boss_arena_id", "")) == "qingmao",
+		"boss phase 2 state persists across snapshot restore")
+	# Legacy save missing phase fields backfills from boss_enraged
+	var legacy := snap.duplicate(true)
+	legacy["enemies"][0].erase("phase")
+	legacy["enemies"][0].erase("phase_transition_t")
+	legacy["enemies"][0].erase("phase2_cd")
+	legacy["enemies"][0].erase("boss_arena_id")
+	var legacy_restored = ArenaSnapshot.restore(game.run, legacy)
+	check(legacy_restored != null and int(legacy_restored.enemies[0].get("phase", 0)) == 2
+		and str(legacy_restored.enemies[0].get("boss_arena_id", "")) == "qingmao",
+		"legacy boss snapshot backfills phase 2 from boss_enraged")
 
 
 func _test_arenas() -> void:

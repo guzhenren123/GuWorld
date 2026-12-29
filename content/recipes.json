@@ -1,8 +1,0 @@
-[
-  {
-    "id":"moon_merge", "name":"合炼月芒蛊", "main":"moonlight",
-    "support":"little_light", "count":2, "result":"moon_radiance",
-    "price":3, "chance":70, "source":"卷一第98、106节",
-    "note":"首版要求先到二转。费用、七成成功率、失败损失与稳火选项为改编。"
-  }
-]

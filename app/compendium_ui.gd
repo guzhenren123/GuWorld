@@ -10,6 +10,7 @@ const STONE_TAB = preload("res://app/compendium/stone_tab.gd")
 const SHOP_TAB = preload("res://app/compendium/shop_tab.gd")
 const APERTURE_SOUL_TAB = preload("res://app/compendium/aperture_soul_tab.gd")
 const DAO_TAB = preload("res://app/compendium/dao_tab.gd")
+const KM_FORGE_VIEW = preload("res://app/compendium/km_forge_view.gd")
 
 const TAB_NAMES: Array[String] = ["商铺补给", "空窍突破", "魂魄修界", "道痕流派", "炼蛊合炼", "杀招图鉴", "顽石坊"]
 
@@ -20,6 +21,11 @@ var dao_group_idx := 0
 var dao_view_mode := "tree" # "tree" (天赋星图) or "milestones" (心印质变)
 var sel_talent_node := "root"
 var km_page := 0
+var km_forge_open := false
+var ckm_core_id := ""
+var ckm_aux: Array = []
+var ckm_morph := "cone"
+var ckm_name_idx := 0
 var sel_path := "moon"
 var aux_page := 0
 var shop_stats_open := false
@@ -29,6 +35,7 @@ var ref_style := "human"
 var use_dao_mat := false
 var use_sub_mat := false
 var notice := ""
+var _seen_km_count := -1
 const STONE_REVEAL_TIME := 2.0
 var stone_anim_active := false
 var stone_anim_time := 0.0
@@ -58,7 +65,12 @@ func handle_action(act: String, run: Object, ref_ui, tut_ui) -> String:
 		return "stay"
 	if act.begins_with("tab:"):
 		tab = clampi(int(act.substr(4)), 0, TAB_NAMES.size() - 1)
+		if tab == 5:
+			_seen_km_count = (run.killer_moves as Array).size()
 		return "stay"
+	if act == "km_toggle_forge" or act.begins_with("ckm_"):
+		if KM_FORGE_VIEW.handle_action(self, act, run):
+			return "stay"
 	if act.begins_with("km_page:"):
 		var last_page := maxi(0, ceili(float(run.defs.killer_moves.size()) / 14.0) - 1)
 		km_page = clampi(int(act.get_slice(":", 1)), 0, last_page)
@@ -214,6 +226,10 @@ func handle_action(act: String, run: Object, ref_ui, tut_ui) -> String:
 		var sr: Dictionary = run.shop_suppress_extreme_pressure()
 		notice = "空窍压力降至 %.0f%%" % float(run.cult["yali"]) if bool(sr.get("ok", false)) else str(sr.get("reason", ""))
 		return "stay"
+	if act == "apt_yin_yang_turn":
+		var yr: Dictionary = run.perform_yin_yang_turn()
+		notice = "阴阳转身成功：已转甲等900真元，暂停十绝压力" if bool(yr.get("ok", false)) else str(yr.get("reason", ""))
+		return "stay"
 	if act == "apt_fortify" or act == "apt_lotus":
 		var id := "item_ri_eternal_aperture_gu" if act == "apt_fortify" else "item_ri_heavenly_essence_lotus"
 		notice = str(run.defs.items_by_id[id]["name"]) + "已购入" if run.buy_aperture_item(id) else "当前无法购入"
@@ -323,7 +339,7 @@ func handle_action(act: String, run: Object, ref_ui, tut_ui) -> String:
 		return "stay"
 	if act == "ref_toggle_style":
 		if ref_style == "human":
-			if REFINE.can_use_hairy_style(run.refinement, int(run.insight.get("refinement", 0))):
+			if REFINE.can_use_hairy_style(run.refinement, int(run.insight.get("refinement", 0)), run.cult):
 				ref_style = "hairy"
 			else:
 				notice = "需炼道熟练度 ≥301 或 炼道心印 ≥25 开启毛民天地流"
@@ -357,6 +373,13 @@ func handle_action(act: String, run: Object, ref_ui, tut_ui) -> String:
 			run.add_item(rid, 1)
 			notice = "购入酒材：%s" % str((run.defs.items_by_id.get(rid, {}) as Dictionary).get("name", rid))
 		return "stay"
+	if act.begins_with("improve_rec:"):
+		var irid := act.substr(12)
+		var irec := _find_recipe(run, irid)
+		if not irec.is_empty():
+			var ires: Dictionary = run.improve_recipe(irec, "plus_rate")
+			notice = "已改良 %s（成率 +5%%）" % str(irec.get("name", irid)) if bool(ires.get("ok", false)) else str(ires.get("reason", ""))
+		return "stay"
 	if act.begins_with("craft_orbit:"):
 		var rid := act.substr(12)
 		var rec := _find_recipe(run, rid)
@@ -367,7 +390,7 @@ func handle_action(act: String, run: Object, ref_ui, tut_ui) -> String:
 			"weapon_slot": sel_weapon,
 			"use_dao_material": use_dao_mat,
 			"use_substitute": use_sub_mat,
-			"path": str(run.weapons[sel_weapon]["path"]) if (str(rec.get("category", "")) == "weapon_upgrade" and sel_weapon < run.weapons.size()) else str(rec.get("path", ""))
+			"path": str(run.weapons[sel_weapon]["path"]) if (str(rec.get("category", "")) == "weapon_upgrade" and sel_weapon >= 0 and sel_weapon < run.weapons.size()) else str(rec.get("path", ""))
 		}
 		var sess: Dictionary = run.begin_orbit_refinement(rec, opts)
 		if bool(sess.get("ok", false)):
@@ -402,6 +425,18 @@ func handle_action(act: String, run: Object, ref_ui, tut_ui) -> String:
 		return "stay"
 
 	return "none"
+
+
+func _tab_has_badge(run: Object, idx: int) -> bool:
+	match idx:
+		0:
+			return int(run.cult.get("gu_feed_due", 0)) > 0 or int(run.free_rerolls) > 0
+		1:
+			return CULT_V2.can_breakthrough(run.cult)
+		5:
+			var cur := (run.killer_moves as Array).size()
+			return _seen_km_count >= 0 and cur > _seen_km_count
+	return false
 
 
 func _find_recipe(run: Object, rid: String) -> Dictionary:
@@ -439,11 +474,15 @@ func draw(ui: CanvasItem, paint, th, run: Object, hits: Array, vp: Vector2) -> v
 	var tab_area := Rect2(mx, 67, top.size.x, 34)
 	ui.draw_rect(tab_area, Color(th.c("bg_card"), 0.94))
 	var tw := tab_area.size.x / TAB_NAMES.size()
+	if _seen_km_count < 0:
+		_seen_km_count = (run.killer_moves as Array).size()
 	var points: int = run.dao_talent_total_available()
 	for i in range(TAB_NAMES.size()):
 		var tr := Rect2(mx + i * tw, tab_area.position.y, tw, tab_area.size.y)
 		var label := TAB_NAMES[i] + ("  +%d" % points if i == 3 and points > 0 else "")
 		th.quiet_btn(ui, hits, "tab:%d" % i, tr, label, tab == i, true, false, 15)
+		if _tab_has_badge(run, i):
+			ui.draw_circle(Vector2(tr.end.x - 12.0, tr.position.y + 9.0), 4.0, Color("f0c45a"))
 
 	if notice != "":
 		var nb := Rect2(mx, 106, top.size.x, 26)
@@ -538,17 +577,16 @@ func _draw_refine_tab(ui: CanvasItem, paint, th, run: Object, hits: Array, r: Re
 	if sel_weapon >= 0 and sel_weapon < run.weapons.size():
 		var tw: Dictionary = run.weapons[sel_weapon]
 		var twd: Dictionary = run.defs.weapons_by_id.get(str(tw["id"]), {})
-		var tq: String = str(tw.get("quality", "normal"))
-		var tq_col: Color = Color.html(str(REFINE.QUALITY_COLORS.get(tq, "#b59049")))
 		var t_natal: bool = run.is_weapon_natal(sel_weapon)
 		paint.draw_file(ui, str(twd.get("icon", "")), tgt_r.position + Vector2(20, 19), Vector2(26, 26))
-		th.txt(ui, "bold", tgt_r.position + Vector2(40, 23), "目标槽 %d：%s · %d转 · [%s]%s" % [
+		th.txt(ui, "bold", tgt_r.position + Vector2(40, 23), "目标槽 %d：%s · %d转%s" % [
 			sel_weapon + 1, str(twd.get("name", "")).split("（")[0], run.get_weapon_gu_rank(tw),
-			str(REFINE.QUALITY_LABELS.get(tq, "凡品")), " [本命]" if t_natal else ""],
-			12, tq_col.darkened(0.34 if th.is_light() else 0.0) if tq != "normal" else th.c("ink_title"))
+			" [本命]" if t_natal else ""],
+			12, th.c("accent") if t_natal else th.c("ink_title"))
 	else:
 		th.txt(ui, "body", tgt_r.position + Vector2(12, 23), "当前未选中升转武器槽（可在商铺补给页点选武器）", 11, th.c("ink_muted"))
-	th.txt(ui, "body", Vector2(tgt_r.end.x - 166, tgt_r.position.y + 23), "全槽完美 → 极品 / 异变", 10, th.c("accent"))
+	var mode_tip := "硬核 · 无硬保底 / 本命双倍反噬" if run.is_hardcore() else "休闲 · 双败必成 / 不毁主蛊"
+	th.txt(ui, "body", Vector2(tgt_r.end.x - 196, tgt_r.position.y + 23), mode_tip, 10, th.c("accent"))
 
 	# Recipe List
 	var recs: Array = run.ext.recipes_full.get(cat_ids[ref_cat], [])
@@ -559,9 +597,13 @@ func _draw_refine_tab(ui: CanvasItem, paint, th, run: Object, hits: Array, r: Re
 		var cr := Rect2(left.position.x + 20, ry, left.size.x - 40, 70)
 		var chk: Dictionary = run.preview_recipe_check(rec, {"style": ref_style, "weapon_slot": sel_weapon, "use_dao_material": use_dao_mat, "use_substitute": use_sub_mat})
 		th.panel(ui, cr, "bg_card_alt" if bool(chk["ok"]) else "bg_sidebar", "accent" if bool(chk["ok"]) else "border_warm", 1.5 if bool(chk["ok"]) else 1.0)
-		var pity := REFINE.is_guaranteed_pity(run.refinement, str(rec["id"]))
-		th.txt(ui, "bold", cr.position + Vector2(12, 22), "%s · %d元石%s" % [str(rec["name"]), int(chk.get("gold", rec["gold"])), " [双败必成!]" if pity else ""], 14, th.c("ink_title"))
-		th.draw_wrapped(ui, "body", cr.position + Vector2(12, 40), cr.size.x - 165, str(rec.get("desc", "")), 11, th.c("ink_primary"), 15.0, 2)
+		var pity := REFINE.is_guaranteed_pity(run.refinement, str(rec["id"]), run.dao_mode)
+		var imp_tag := "" if str(chk.get("improved_mode", "")).is_empty() else " [已改良]"
+		th.txt(ui, "bold", cr.position + Vector2(12, 22), "%s · %d元石%s%s" % [str(rec["name"]), int(chk.get("gold", rec["gold"])), " [双败必成!]" if pity else "", imp_tag], 13, th.c("ink_title"))
+		th.draw_wrapped(ui, "body", cr.position + Vector2(12, 40), cr.size.x - 165, str(rec.get("desc", "")), 10, th.c("ink_primary"), 14.0, 2)
+		var imp_chk: Dictionary = run.can_improve_recipe(rec)
+		if bool(imp_chk.get("ok", false)):
+			th.quiet_btn(ui, hits, "improve_rec:%s" % str(rec["id"]), Rect2(cr.end.x - 216, cr.position.y + 8, 68, 22), "改良+5%", false, true, false, 10)
 		var b_lbl := "入炉炼制" if bool(chk["ok"]) else str(chk.get("reason", "不可"))
 		th.btn(ui, hits, "craft_orbit:%s" % str(rec["id"]), Rect2(cr.position.x + cr.size.x - 142, cr.position.y + 16, 130, 38), b_lbl, bool(chk["ok"]), bool(chk["ok"]), bool(chk["ok"]), 12)
 		ry += 76.0
@@ -578,14 +620,14 @@ func _draw_refine_tab(ui: CanvasItem, paint, th, run: Object, hits: Array, r: Re
 			th.btn(ui, hits, "reverse:%s" % str(rev["id"]), Rect2(rr.position.x + rr.size.x - 118, rr.position.y + 10, 106, 32), "转炼", false, run.fusion_material_count(str(rev["input_id"])) > 0, false, 12)
 			ry += 58.0
 
-	# Bottom-left Furnace Lore & Quality Reference Strip (fills empty space cleanly!)
+	# Bottom-left Furnace Lore & Agitation Reference Strip (fills empty space cleanly!)
 	var tip_h := left.end.y - ry - 20.0
 	if tip_h >= 78.0:
 		var tip_r := Rect2(left.position.x + 20, ry + 6.0, left.size.x - 40, minf(tip_h - 6.0, 112.0))
 		th.panel(ui, tip_r, "bg_sidebar", "border_gold", 1.1)
-		th.txt(ui, "bold", tip_r.position + Vector2(14, 21), "炉法流派与成色要诀", 13, th.c("ink_title"))
-		var guide_s := "· 人族隔绝流（+8元石）：稳妥护蛊，炸炉不毁主蛊（最多轻伤 1 波可用凡材温养恢复）。\n· 毛民天地流（免加费）：更高几率出灵品/极品/异变成色，但非本命主蛊炸炉有 25% 销毁风险。\n· 精准火候：全槽完美落入绿区 → 【极品 / 异变】；同一配方连败两次触发「双败必成」保底。"
-		th.draw_wrapped(ui, "body", tip_r.position + Vector2(14, 40), tip_r.size.x - 28, guide_s, 11, th.c("ink_primary"), 17.0, 4)
+		th.txt(ui, "bold", tip_r.position + Vector2(14, 21), "炉法、躁动与手段要诀", 13, th.c("ink_title"))
+		var guide_s := "· 人族流（躁35/+8石）稳控；毛民流（躁45/免加费省1凡材）伴变速逆转与干扰。\n· 躁动：<40 稳定(+10%) · 40–79 波动 · 80–99 危急(-25%) · 100 爆炉。\n· 手段：稳火[Q]降速扩弧 · 镇压[E]抵消躁动 · 智道预告 · ≥33% 可封胚续炼。"
+		th.draw_wrapped(ui, "body", tip_r.position + Vector2(14, 38), tip_r.size.x - 28, guide_s, 10, th.c("ink_primary"), 15.0, 4)
 
 	# Right Column: 4 Crisp Bordered Mini-Cards (zero overlap)
 	var rx := right.position.x + 20.0
@@ -595,9 +637,10 @@ func _draw_refine_tab(ui: CanvasItem, paint, th, run: Object, hits: Array, r: Re
 	# Card 1: Proficiency & Materials
 	var mc1 := Rect2(rx, r_y, rw_full, 82.0)
 	th.panel(ui, mc1, "bg_sidebar", "border_gold", 1.2)
-	var ref_prof := float(run.refinement.get("proficiency", 0.0))
-	th.txt(ui, "bold", mc1.position + Vector2(12, 22), "炼道造诣：%d 级" % int(ref_prof), 15, th.c("ink_title"))
-	th.bar(ui, Rect2(mc1.position.x + 12, mc1.position.y + 30, mc1.size.x - 24, 16), fmod(ref_prof, 1.0) if ref_prof < 10.0 else 1.0, th.c("accent"), "每炼一次提升火候与成率", 10)
+	var ref_prof := REFINE.effective_proficiency(run.cult, run.refinement)
+	var ref_info := CULT_V2.get_proficiency_info(run.cult, "refinement")
+	th.txt(ui, "bold", mc1.position + Vector2(12, 22), "炼道造诣：%.0f · %s" % [ref_prof, str(ref_info.get("name", "无"))], 14, th.c("ink_title"))
+	th.bar(ui, Rect2(mc1.position.x + 12, mc1.position.y + 30, mc1.size.x - 24, 16), clampf(ref_prof / 301.0, 0.0, 1.0), th.c("accent"), "大师(301)开启毛民流与改良方", 10)
 	_draw_material_stock(ui, paint, th, run.refinement, Rect2(mc1.position + Vector2(12, 51), Vector2(mc1.size.x - 24, 26)), true)
 	r_y = mc1.end.y + 10.0
 
@@ -668,6 +711,9 @@ func _draw_material_stock(ui: CanvasItem, paint, th, refinement: Dictionary, row
 
 
 func _draw_km_tab(ui: CanvasItem, paint, th, run: Object, hits: Array, r: Rect2) -> void:
+	if km_forge_open:
+		KM_FORGE_VIEW.draw(self, ui, paint, th, run, hits, r)
+		return
 	var mcs: bool = th.is_mcs()
 	var km_r := r
 	var book_info: Dictionary = {}
@@ -681,6 +727,7 @@ func _draw_km_tab(ui: CanvasItem, paint, th, run: Object, hits: Array, r: Rect2)
 	var pages := maxi(1, ceili(float(list.size()) / 14.0))
 	km_page = clampi(km_page, 0, pages - 1)
 	th.txt(ui, "brush", km_r.position + Vector2(12 if mcs else 24, 28 if mcs else 38), "%d 式凡人杀招" % list.size(), 22, th.c("ink_title"))
+	th.btn(ui, hits, "km_toggle_forge", Rect2(km_r.end.x - 518, km_r.position.y + (4 if mcs else 16), 116, 30), "自创推演", false, true, true, 12)
 	if pages > 1:
 		var y := km_r.position.y + (4.0 if mcs else 16.0)
 		th.btn(ui, hits, "km_page:%d" % (km_page - 1), Rect2(km_r.end.x - 392, y, 54, 30), "上一页", false, km_page > 0, false, 10)

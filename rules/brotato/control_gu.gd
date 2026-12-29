@@ -1,6 +1,7 @@
 extends RefCounted
 
 const VFX = preload("res://rules/brotato/gu_vfx_atlas.gd")
+const FLAW = preload("res://rules/brotato/flaw_system.gd")
 const CAST_RANGE := 310.0
 const RESISTANCE_SECONDS := 1.5
 
@@ -76,12 +77,14 @@ static func _apply(enemy: Dictionary, gu: Dictionary, center: Vector2, origin: V
 	enemy["control_wake"] = bool(gu.get("wake", false)) and not boss
 	enemy["control_slow"] = minf(0.30, maxf(slow, 0.30 if root else 0.0)) if boss else slow
 	if not boss and bool(gu.get("interrupt", false)):
+		FLAW.on_enemy_windup_end(enemy)
 		enemy["attack_windup"] = 0.0
 		enemy["charge_t"] = 0.0
 		enemy["active_attack"] = ""
 		enemy["attack_cd"] = maxf(float(enemy["attack_cd"]), duration)
 	elif boss and (lock or bool(gu.get("interrupt", false))):
 		enemy["attack_cd"] = maxf(float(enemy["attack_cd"]), duration + 0.22)
+	FLAW.on_enemy_control_applied(enemy, elapsed, root or lock, float(enemy["control_slow"]))
 	if push != 0.0 and not boss:
 		var position: Vector2 = enemy["pos"]
 		var direction := center.direction_to(position)

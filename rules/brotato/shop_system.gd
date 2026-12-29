@@ -118,8 +118,11 @@ static func shop_tier_chances(player_rank: int, luck: int, mode: String = DIFFIC
 		p3 *= scale
 		sum_hi = 0.92
 	var high_tier_rate := float(DIFFICULTY.profile(mode)["shop_high_tier"])
-	var p0 := maxf(0.0, 1.0 - sum_hi * high_tier_rate)
-	return [p0, p1 * high_tier_rate, p2 * high_tier_rate, p3 * high_tier_rate]
+	var rare_mult := 1.15 if luck >= 20 else (0.90 if luck <= -16 else 1.0)
+	var hi_scaled := minf(0.96, sum_hi * rare_mult) * high_tier_rate
+	var scale_out := (hi_scaled / sum_hi) if sum_hi > 0.0001 else 0.0
+	var p0 := maxf(0.0, 1.0 - hi_scaled)
+	return [p0, p1 * scale_out, p2 * scale_out, p3 * scale_out]
 
 
 static func roll_shop_tier(run, player_rank: int, luck: int) -> int:
@@ -420,10 +423,11 @@ static func shop_offer_status(run, off: Dictionary) -> Dictionary:
 			result["mode"] = "equipped"
 		else:
 			var merge_slot := -1
-			for s in role_slots:
-				if str(run.weapons[s]["id"]) == id and int(run.weapons[s]["tier"]) == tier and tier < 3:
-					merge_slot = s
-					break
+			if bool(run.allows_quick_combine()):
+				for s in role_slots:
+					if str(run.weapons[s]["id"]) == id and int(run.weapons[s]["tier"]) == tier and tier < 3:
+						merge_slot = s
+						break
 			if merge_slot >= 0:
 				result["weapon_slot"] = merge_slot
 				result["mode"] = "combined"
@@ -474,14 +478,11 @@ static func shop_weapon_timing(run, off: Dictionary, status: Dictionary, stats: 
 	var w_path := str(weapon.get("path", (run.defs.weapons_by_id.get(str(weapon.get("id", "")), {}) as Dictionary).get("path", "moon")))
 	var mods := DAO_TALENT.aggregate_path_mods(run.dao_talents, w_path, run.defs.paths)
 	var rank: int = int(run.get_weapon_gu_rank(weapon))
-	var frames: float = float(run._weapon_cooldown_frames(rank, run.weapon_tier_data(weapon),
-		REFINE.quality_bonus_stats(str(weapon["quality"]))))
+	var frames: float = float(run._weapon_cooldown_frames(rank, run.weapon_tier_data(weapon)))
 	var is_attack := not bool(run.is_utility_gu(str(weapon["id"])))
 	var cd: float = float(run._effective_weapon_cooldown(frames, stats, mods, 24.0 if not is_attack else 3.2))
-	if is_attack:
-		cd = maxf(0.11, cd * 0.68)
 	return {
-		"essence": float(run._weapon_essence_cost(weapon, frames, float(mods.get("essence_save_pct", 0.0)), cultivation)),
+		"essence": float(run._weapon_essence_cost(weapon, frames, float(mods.get("essence_save_pct", 0.0)), cultivation, slot if mode == "combined" else -1)),
 		"cooldown": cd,
 	}
 

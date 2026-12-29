@@ -85,14 +85,29 @@ func ground_offset_2d() -> Vector2:
 	return origin - focus
 
 
-func project_ground_circle(center: Vector2, radius: float, segments: int = 36) -> PackedVector2Array:
+static var _unit_circles: Dictionary = {}
+
+
+static func _unit_circle(segments: int) -> PackedVector2Array:
 	var count := maxi(8, segments)
+	if _unit_circles.has(count):
+		return _unit_circles[count]
+	var pts := PackedVector2Array()
+	pts.resize(count)
+	for i in range(count):
+		var a := TAU * float(i) / float(count)
+		pts[i] = Vector2(cos(a), sin(a))
+	_unit_circles[count] = pts
+	return pts
+
+
+func project_ground_circle(center: Vector2, radius: float, segments: int = 36) -> PackedVector2Array:
+	var unit := _unit_circle(segments)
+	var count := unit.size()
 	var pts := PackedVector2Array()
 	pts.resize(count + 1)
 	for i in range(count):
-		var a := TAU * float(i) / float(count)
-		var wp := center + Vector2(cos(a), sin(a)) * radius
-		pts[i] = project(wp, 0.0)
+		pts[i] = project(center + unit[i] * radius, 0.0)
 	pts[count] = pts[0]
 	return pts
 

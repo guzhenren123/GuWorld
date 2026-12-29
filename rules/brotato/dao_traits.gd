@@ -13,6 +13,11 @@ const MAX_CONFLICT_PENALTY_V2 := 0.50
 const MAX_CONFLICT_MITIGATION_V2 := 0.80
 
 
+static func _milestone_level(insight: Dictionary, cult: Dictionary, path: String) -> int:
+	var prof_map: Dictionary = cult.get("proficiency", {})
+	return maxi(int(insight.get(path, 0)), CULT_V2.proficiency_to_milestone(float(prof_map.get(path, 0.0))))
+
+
 static func compute_multiplier_from_marks(marks: Dictionary, insight: Dictionary, path: String, cult: Dictionary, diverse_count: int = 0, talent_same_bonus_pct: float = 0.0, talent_conflict_reduce: float = 0.0) -> Dictionary:
 	var target: int = int(marks.get(path, 0))
 	var raw_other := 0
@@ -42,7 +47,7 @@ static func compute_multiplier_from_marks(marks: Dictionary, insight: Dictionary
 		r_mitigation += EXTREME.get_global_conflict_mitigation(physique_key)
 
 	if path != "transformation" and per_path_disc.has("transformation"):
-		var t_ins: int = int(insight.get("transformation", 0))
+		var t_ins: int = _milestone_level(insight, cult, "transformation")
 		var t_lim := 0
 		if t_ins >= 100: t_lim = 80
 		elif t_ins >= 75: t_lim = 60
@@ -50,12 +55,12 @@ static func compute_multiplier_from_marks(marks: Dictionary, insight: Dictionary
 		elif t_ins >= 25: t_lim = 20
 		per_path_disc["transformation"] = int(per_path_disc["transformation"]) + mini(int(marks.get("transformation", 0)), t_lim)
 
-	var heaven_m: int = int(insight.get("heaven", 0))
+	var heaven_m: int = _milestone_level(insight, cult, "heaven")
 	if heaven_m >= 100:
 		r_mitigation += 0.22
 	elif heaven_m >= 50:
 		r_mitigation += 0.10
-	var form_m: int = int(insight.get("formation", 0))
+	var form_m: int = _milestone_level(insight, cult, "formation")
 	if form_m >= 100 and diverse_count >= 4:
 		r_mitigation += 0.18
 	elif form_m >= 75 and diverse_count >= 3:
@@ -222,10 +227,10 @@ static func tick_all_traits(sim: Object, dt: float) -> void:
 			_add_tmp(tmp, "stat_speed", 15)
 			_add_tmp(tmp, "stat_dodge", 10)
 
-	# 4. Luck (运道): 25 luck->crit (up to +12%), 100 luck shield every 5s
+	# 4. 运道技法保留固定收益。气运数值只影响机缘。
 	var m_luck := int(ins.get("luck", 0))
 	if m_luck >= 25:
-		_add_tmp(tmp, "stat_crit_chance", mini(12, int(float(sim.cached_stats.get("luck", 0)) / 15.0) * 2))
+		_add_tmp(tmp, "stat_crit_chance", 2)
 	if m_luck >= 100 and _timer_due(rt, "luck_guard", 5.0, step):
 		if int(rt.get("luck_shield", 0)) == 0 and run.rng.randf() < 0.30:
 			rt["luck_shield"] = 1
@@ -505,7 +510,7 @@ static func on_player_hit_enemy(sim: Object, enemy: Dictionary, real_dmg: float,
 
 	# Luck crit bonus (75)
 	if crit and int(ins.get("luck", 0)) >= 75 and run.rng.randf() < 0.25:
-		sim._damage_enemy(enemy, 15.0 + float(sim.cached_stats.get("luck", 0)) * 0.7, false, false, "luck")
+		sim._damage_enemy(enemy, 15.0, false, false, "luck")
 
 	# Element/Combat ratio hits
 	if int(ins.get("metal", 0)) >= 50 and bool(enemy.get("is_elite", false)):
@@ -589,7 +594,8 @@ static func on_hurt(sim: Object, dmg: float, before_hp: float) -> void:
 		if not tgt.is_empty():
 			sim._spawn_slash_ray(ppos, tgt["pos"], Color("fae06b"), 12.0 + float(sim.cached_stats.get("armor", 0)) * 2.0, "metal")
 	if int(ins.get("ice", 0)) >= 50:
-		sim._pulse_aoe(ppos, 130.0, 10.0 + float(sim.cached_stats.get("elemental_damage", 0)) * 0.4, Color("79d8ff"), "ice", 0.0, 0.35, 1.5)
+		var ice_m := float(run.dao_multiplier_for("ice").get("multiplier", 1.0)) * maxf(0.5, 1.0 + float(sim.cached_stats.get("percent_damage", 0)) / 100.0)
+		sim._pulse_aoe(ppos, 130.0, 10.0 * ice_m + float(sim.cached_stats.get("elemental_damage", 0)) * 0.4, Color("79d8ff"), "ice", 0.0, 0.35, 1.5)
 	if int(ins.get("rule", 0)) >= 75 and dmg > float(sim.cached_stats.get("max_hp", 15)) * 0.45:
 		sim._heal_player(maxi(1, int(dmg - float(sim.cached_stats.get("max_hp", 15)) * 0.45)))
 	if int(ins.get("time", 0)) >= 100 and before_hp >= float(sim.cached_stats.get("max_hp", 15)) * 0.30 and sim.hp < float(sim.cached_stats.get("max_hp", 15)) * 0.30:

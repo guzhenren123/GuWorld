@@ -103,7 +103,7 @@ func ensure_loaded() -> void:
 
 func _load_fonts() -> void:
 	var fallback := SystemFont.new()
-	fallback.font_names = PackedStringArray(["Microsoft YaHei UI", "Noto Sans CJK SC", "SimSun"])
+	fallback.font_names = PackedStringArray(["Microsoft YaHei UI", "Noto Sans CJK SC", "Noto Sans SC", "Droid Sans Fallback", "SimSun", "sans-serif"])
 	var ui_bold := SystemFont.new()
 	ui_bold.font_names = fallback.font_names
 	ui_bold.font_weight = 700
@@ -122,8 +122,16 @@ func _load_fonts() -> void:
 			ff.data = bytes
 			ff.fallbacks = [fallback]
 			_fonts[k] = ff
+		elif ResourceLoader.exists(path):
+			var rf := ResourceLoader.load(path) as Font
+			_fonts[k] = rf if rf != null else fallback
 		else:
 			_fonts[k] = fallback
+	if OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios"):
+		if _fonts.get("body") != null:
+			_fonts["ui"] = _fonts["body"]
+		if _fonts.get("bold") != null:
+			_fonts["ui_bold"] = _fonts["bold"]
 
 
 func font(kind: String = "body") -> Font:
@@ -235,6 +243,8 @@ func ui_tex(name: String) -> Texture2D:
 			var img := Image.new()
 			if img.load_png_from_buffer(FileAccess.get_file_as_bytes(path)) == OK:
 				_ui_textures[name] = ImageTexture.create_from_image(img)
+		elif ResourceLoader.exists(path):
+			_ui_textures[name] = ResourceLoader.load(path) as Texture2D
 	return _ui_textures[name]
 
 

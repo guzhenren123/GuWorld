@@ -4,14 +4,41 @@ const DIFFICULTY = preload("res://rules/brotato/difficulty.gd")
 const DAO = preload("res://rules/brotato/dao_traits.gd")
 
 
+static func _migrate_liquor_clue(ref: Dictionary) -> void:
+	const OLD := "item_ri_liquor_worm"
+	const ITEM := "item_ri_liquor_worm_1"
+	var partials: Variant = ref.get("partial_recipes")
+	var clue: Variant = partials.get("qingmao_liquor_clue") if partials is Dictionary else null
+	if clue is Dictionary:
+		if clue.get("answer_id") == OLD:
+			clue.answer_id = ITEM
+		if clue.get("unlock_recipe_id") == "liquor_four_flavor":
+			clue.unlock_recipe_id = "liquor_2"
+		for key in ["candidates", "excluded"]:
+			if not clue.get(key) is Array:
+				continue
+			var fixed := []
+			for id in clue[key]:
+				var changed: Variant = ITEM if id == OLD else id
+				if not fixed.has(changed) and not (key == "excluded" and changed == clue.get("answer_id")):
+					fixed.append(changed)
+			clue[key] = fixed
+	var unlocked: Variant = ref.get("unlocked_recipes")
+	if unlocked is Array and unlocked.has("liquor_four_flavor"):
+		unlocked.erase("liquor_four_flavor")
+		if not unlocked.has("liquor_2"):
+			unlocked.append("liquor_2")
+
+
 static func snapshot(run) -> Dictionary:
-	return {
+	var out := {
 		"v": 2,
 		"rng_seed": run.rng.seed,
 		"rng_state": run.rng.state,
 		"char_id": run.char_id,
 		"arena_id": run.arena_id,
 		"difficulty_id": run.difficulty_id,
+		"dao_mode": run.dao_mode,
 		"wave": run.wave,
 		"gold": run.gold,
 		"rough_stones": (run.rough_stones as Array).duplicate(true),
@@ -47,6 +74,11 @@ static func snapshot(run) -> Dictionary:
 		"auto_cast_km": run.auto_cast_km,
 		"kills_total": run.kills_total,
 		"wave_kills": run.wave_kills,
+		"meta_wild_gu_refined": run.meta_wild_gu_refined,
+		"meta_orbit_refined": run.meta_orbit_refined,
+		"meta_orbit_extreme": run.meta_orbit_extreme,
+		"meta_rough_opened": run.meta_rough_opened,
+		"meta_bosses_slain": run.meta_bosses_slain,
 		"wave_damage_paths": run.wave_damage_paths.duplicate(true),
 		"wave_summary": run.wave_summary.duplicate(true),
 		"ref_marks_wave": run.ref_marks_wave,
@@ -55,6 +87,12 @@ static func snapshot(run) -> Dictionary:
 		"shop_locked": (run.shop_locked as Array).duplicate(true),
 		"log": (run.log as Array).duplicate()
 	}
+	if str(run.game_mode) == "dungeon":
+		out["game_mode"] = "dungeon"
+	if not (run.custom_killer_moves as Array).is_empty():
+		out["custom_killer_moves"] = (run.custom_killer_moves as Array).duplicate(true)
+		out["custom_km_seq"] = int(run._custom_km_seq)
+	return out
 
 
 static func _restore_weapons(run, saved: Array) -> void:
@@ -63,6 +101,7 @@ static func _restore_weapons(run, saved: Array) -> void:
 	for weapon in run.weapons:
 		var definition: Dictionary = run.defs.weapons_by_id[str(weapon["id"])]
 		weapon["path"] = str(definition.get("path", weapon.get("path", "moon")))
+		weapon.erase("quality")
 
 	# Earlier builds sometimes saved a sorted inventory with the old natal slot.
 	var natal: Dictionary = run.refinement.get("natal_gu", {})
@@ -149,6 +188,8 @@ static func restore(run, raw: Variant, in_wave := false) -> bool:
 	run.char_def = run.defs.characters_by_id[cid]
 	run.arena = run.defs.arenas_by_id.get(aid, run.arena)
 	run.difficulty_id = DIFFICULTY.normalize(str(d.get("difficulty_id", DIFFICULTY.STANDARD)))
+	run.dao_mode = run.normalize_dao_mode(str(d.get("dao_mode", "casual")))
+	run.game_mode = "dungeon" if str(d.get("game_mode", "survival")) == "dungeon" else "survival"
 	run.wave = clampi(int(d.get("wave", 1)), 1, int(run.max_waves))
 	run.gold = maxi(0, int(d.get("gold", 30)))
 	run.rough_stones = (d.get("rough_stones", []) as Array).duplicate(true) if d.get("rough_stones", []) is Array else []
@@ -171,6 +212,7 @@ static func restore(run, raw: Variant, in_wave := false) -> bool:
 			run.item_order.append(str(k))
 	if d.get("refinement") is Dictionary:
 		run.refinement = (d["refinement"] as Dictionary).duplicate(true)
+		_migrate_liquor_clue(run.refinement)
 	if d.get("cult") is Dictionary:
 		run.cult = (d["cult"] as Dictionary).duplicate(true)
 	_restore_weapons(run, d["weapons"])
@@ -181,6 +223,12 @@ static func restore(run, raw: Variant, in_wave := false) -> bool:
 	if d.get("cult") is Dictionary:
 		if not run.cult.has("overcast_enabled"):
 			run.cult["overcast_enabled"] = false
+		if not run.cult.has("body_cultivation") or not (run.cult["body_cultivation"] is Dictionary):
+			var bc := {}
+			var old_boar := clampi(int(run.cult.get("boar_strength", 0)), 0, 3)
+			if not d.has("dao_mode") and old_boar > 0:
+				bc["white_boar"] = old_boar
+			run.cult["body_cultivation"] = bc
 		run.cult.erase("rank_overrides")
 		run.cult.erase("yali_suppressed_wave")
 		var former_ownership: Dictionary = run.cult.get("control_gu_owned", {})
@@ -227,6 +275,18 @@ static func restore(run, raw: Variant, in_wave := false) -> bool:
 	if d.get("insight") is Dictionary:
 		for k in (d["insight"] as Dictionary).keys():
 			run.insight[str(k)] = int(d["insight"][k])
+	# Merge legacy insight into proficiency only for pre-Phase-1 saves (missing dao_mode)
+	# so exact V2 snapshot roundtrips remain byte-for-byte identical.
+	if not d.has("dao_mode"):
+		var prof_restore: Dictionary = run.cult.get("proficiency", {})
+		for pk in run.insight.keys():
+			var ps := str(pk)
+			var iv := int(run.insight[ps])
+			if iv > 0:
+				var min_prof := float(run.CULT_V2.milestone_to_proficiency(iv))
+				if float(prof_restore.get(ps, 0.0)) < min_prof:
+					prof_restore[ps] = min_prof
+		run.cult["proficiency"] = prof_restore
 	run.dao_talents.clear()
 	if d.get("dao_talents") is Dictionary:
 		for pk in (d["dao_talents"] as Dictionary).keys():
@@ -249,6 +309,11 @@ static func restore(run, raw: Variant, in_wave := false) -> bool:
 	run.auto_cast_km = bool(d.get("auto_cast_km", true))
 	run.kills_total = int(d.get("kills_total", 0))
 	run.wave_kills = int(d.get("wave_kills", 0))
+	run.meta_wild_gu_refined = int(d.get("meta_wild_gu_refined", 0))
+	run.meta_orbit_refined = int(d.get("meta_orbit_refined", 0))
+	run.meta_orbit_extreme = int(d.get("meta_orbit_extreme", 0))
+	run.meta_rough_opened = int(d.get("meta_rough_opened", 0))
+	run.meta_bosses_slain = int(d.get("meta_bosses_slain", 0))
 	run.wave_damage_paths = d.get("wave_damage_paths", {}).duplicate(true)
 	run.wave_summary = d.get("wave_summary", {}).duplicate(true)
 	run.ref_marks_wave = int(d.get("ref_marks_wave", 0))
@@ -289,5 +354,19 @@ static func restore(run, raw: Variant, in_wave := false) -> bool:
 		run.roll_levelup_choices()
 	else:
 		run.levelup_choices.clear()
+	run.custom_killer_moves.clear()
+	run._custom_km_seq = maxi(0, int(d.get("custom_km_seq", 0)))
+	var seen_km := {}
+	if d.get("custom_killer_moves") is Array:
+		for ckm in d["custom_killer_moves"]:
+			if ckm is Dictionary and not str(ckm.get("id", "")).is_empty():
+				var instance: Dictionary = ckm.duplicate(true)
+				if seen_km.has(instance.id):
+					var cd := float(run.km_cooldowns.get(instance.id, 0.0))
+					instance.id = run._new_custom_id()
+					run.km_cooldowns[instance.id] = cd
+				seen_km[instance.id] = true
+				run.custom_killer_moves.append(instance)
+	run._custom_km_seq = maxi(run.custom_killer_moves.size(), run._custom_km_seq)
 	run.refresh_killer_moves(false)
 	return true
