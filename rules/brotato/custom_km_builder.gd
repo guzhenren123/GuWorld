@@ -7,6 +7,8 @@ const CULT_V2 = preload("res://rules/brotato/cultivation_v2.gd")
 const SOUL = preload("res://rules/brotato/soul_system.gd")
 
 const MAX_BLUEPRINTS := 12
+const CORE_COST := 38.0
+const AUX_COST := 10.0
 
 const MORPHOLOGIES := {
 	"cone": {"name": "扇斩", "enabled": true, "reason": ""},
@@ -66,6 +68,52 @@ static func max_aux_count(run, core_path: String) -> int:
 
 static func can_cross_path(cult: Dictionary, core_path: String) -> bool:
 	return path_proficiency(cult, core_path) >= 101.0
+
+
+static func mind_concurrency(run) -> int:
+	var tier := SOUL.get_tier_index(float(run.soul.get("value", 10.0)))
+	return 4 if tier >= 5 else (3 if tier >= 3 else (2 if tier >= 1 else 1))
+
+
+static func foreign_gu(run, core_id: String, gid: String) -> bool:
+	return _gu_path(run, gid) != _gu_path(run, core_id) and not (
+		core_id == "weapon_ri_moon_blade" and gid == "item_ri_little_light_gu")
+
+
+static func cross_path_blocker(run, core_id: String, gid: String) -> String:
+	var core_path := _gu_path(run, core_id)
+	if not can_cross_path(run.cult, core_path):
+		return "%s未达准大师（101），不可跨道搭配「%s」" % [run.path_name(core_path), _gu_name(run, gid)]
+	var path := _gu_path(run, gid)
+	if path_proficiency(run.cult, path) < 1.0:
+		return "辅道%s尚未入门（熟练度需≥1）" % run.path_name(path)
+	return ""
+
+
+static func power_multiplier(aux_count: int) -> float:
+	return 1.25 + 0.18 * aux_count
+
+
+static func base_cooldown(aux_count: int) -> float:
+	return clampf(7.5 + 1.5 * aux_count, 7.5, 13.5)
+
+
+static func base_cost(aux_count: int, cross_count: int) -> float:
+	return (CORE_COST + AUX_COST * aux_count) * (1.0 + 0.12 * cross_count)
+
+
+# A stronger, dormant copy must not lend its rank or damage to a usable Gu.
+static func best_slot_for(run, gu_id: String, require_active: bool) -> int:
+	var best := -1
+	var rank := -1
+	for i in run.weapons.size():
+		if run.weapons[i].id != gu_id or (require_active and not run.can_activate_weapon(i)):
+			continue
+		var current: int = run.get_weapon_gu_rank(run.weapons[i])
+		if current > rank:
+			rank = current
+			best = i
+	return best
 
 
 static func mastery_stage_name(casts: int) -> String:
@@ -147,7 +195,6 @@ static func validate_and_preview(run, draft: Dictionary, stats := {}, require_ac
 		return {"ok": false, "reason": "当前魂魄与流派境界最多容纳 %d 只辅蛊" % aux_cap}
 
 	var used := {core_id: 1}
-	var cross_allow := can_cross_path(run.cult, core_path)
 	var cross_count := 0
 	var has_guard := false
 	var has_control := false
@@ -173,12 +220,10 @@ static func validate_and_preview(run, draft: Dictionary, stats := {}, require_ac
 		used[gid] = next_need
 
 		var apath := _gu_path(run, gid)
-		var is_moon_pair := (core_id == "weapon_ri_moon_blade" and gid == "item_ri_little_light_gu")
-		if apath != core_path and not is_moon_pair:
-			if not cross_allow:
-				return {"ok": false, "reason": "%s未达准大师（101），不可跨道搭配「%s」" % [run.path_name(core_path), _gu_name(run, gid)]}
-			if path_proficiency(run.cult, apath) < 1.0:
-				return {"ok": false, "reason": "辅道%s尚未入门（熟练度需≥1）" % run.path_name(apath)}
+		if foreign_gu(run, core_id, gid):
+			var blocker := cross_path_blocker(run, core_id, gid)
+			if not blocker.is_empty():
+				return {"ok": false, "reason": blocker}
 			cross_count += 1
 		comp_paths.append(apath)
 		match role:
@@ -192,16 +237,7 @@ static func validate_and_preview(run, draft: Dictionary, stats := {}, require_ac
 
 	if check_only:
 		return {"ok": true}
-	# Use the best available instance. At release, an inactive higher-rank copy
-	# cannot silently lend its damage to a lower-rank Gu.
-	var best_slot := -1
-	var best_rank := -1
-	for s in range(run.weapons.size()):
-		if str(run.weapons[s]["id"]) == core_id and (not require_active or run.can_activate_weapon(s)):
-			var r: int = int(run.get_weapon_gu_rank(run.weapons[s]))
-			if r > best_rank:
-				best_rank = r
-				best_slot = s
+	var best_slot := best_slot_for(run, core_id, require_active)
 	var core_dmg := 18.0
 	var core_range := 220.0
 	if best_slot >= 0:
@@ -210,13 +246,11 @@ static func validate_and_preview(run, draft: Dictionary, stats := {}, require_ac
 		core_range = float(ws.get("range", 220.0))
 
 	var aux_cnt := aux_clean.size()
-	var km_dmg := core_dmg * (1.25 + 0.18 * float(aux_cnt))
+	var km_dmg := core_dmg * power_multiplier(aux_cnt)
 	var km_rad := clampf((150.0 if morph == "ring" else 170.0) + 18.0 * float(aux_cnt), 130.0, 320.0)
 	if has_morph:
 		km_rad *= 1.22
 	var km_range := clampf(maxf(core_range, km_rad), 160.0, 360.0)
-	var km_cd := clampf(7.5 + 1.5 * float(aux_cnt), 7.5, 13.5)
-	var base_cost := (38.0 + 10.0 * float(aux_cnt)) * (1.0 + 0.12 * float(cross_count))
 	var casts := int(draft.get("mastery_casts", 0))
 	var k_name := str(draft.get("name", "")).strip_edges()
 	if k_name.is_empty():
@@ -240,8 +274,8 @@ static func validate_and_preview(run, draft: Dictionary, stats := {}, require_ac
 		"damage": km_dmg,
 		"radius": km_rad,
 		"range": km_range,
-		"cooldown": km_cd,
-		"essence_cost": base_cost,
+		"cooldown": base_cooldown(aux_cnt),
+		"essence_cost": base_cost(aux_cnt, cross_count),
 		"cross_path_count": cross_count,
 		"has_guard": has_guard,
 		"has_control": has_control,

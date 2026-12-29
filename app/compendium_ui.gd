@@ -10,9 +10,8 @@ const STONE_TAB = preload("res://app/compendium/stone_tab.gd")
 const SHOP_TAB = preload("res://app/compendium/shop_tab.gd")
 const APERTURE_SOUL_TAB = preload("res://app/compendium/aperture_soul_tab.gd")
 const DAO_TAB = preload("res://app/compendium/dao_tab.gd")
-const KM_FORGE_VIEW = preload("res://app/compendium/km_forge_view.gd")
 
-const TAB_NAMES: Array[String] = ["商铺补给", "空窍突破", "魂魄修界", "道痕流派", "炼蛊合炼", "杀招图鉴", "顽石坊"]
+const TAB_NAMES: Array[String] = ["商铺补给", "空窍修炼", "魂魄修持", "道痕流派", "炼蛊合炼", "行旅卷 · 杀招", "顽石坊"]
 
 var tab := 0
 var sel_weapon := 0
@@ -20,14 +19,10 @@ var sel_item := ""
 var dao_group_idx := 0
 var dao_view_mode := "tree" # "tree" (天赋星图) or "milestones" (心印质变)
 var sel_talent_node := "root"
-var km_page := 0
-var km_forge_open := false
-var ckm_core_id := ""
-var ckm_aux: Array = []
-var ckm_morph := "cone"
-var ckm_name_idx := 0
 var sel_path := "moon"
 var aux_page := 0
+var soul_preview := -1
+var shop_pillars_open := false
 var shop_stats_open := false
 var converge_src := ""
 var ref_cat := 0 # 0=weapon_upgrade, 1=relic, 2=aptitude, 3=canon_fusion, 4=liquor
@@ -36,6 +31,7 @@ var use_dao_mat := false
 var use_sub_mat := false
 var notice := ""
 var _seen_km_count := -1
+var pending_safety: Dictionary = {}
 const STONE_REVEAL_TIME := 2.0
 var stone_anim_active := false
 var stone_anim_time := 0.0
@@ -57,23 +53,64 @@ func tick_stone_animation(delta: float) -> bool:
 	return true
 
 
+func focus_path(run: Object, path: String) -> void:
+	if path not in run.all_path_ids():
+		return
+	sel_path = path
+	_sync_dao_group_for_path(run, path)
+	sel_talent_node = _best_focus_node(run, path)
+
+
+func focus_main_path(run: Object) -> void:
+	focus_path(run, str(run.cult.get("main_path", "")))
+
+
+func mark_killer_seen(run) -> void:
+	_seen_km_count = run.killer_moves.size()
+
+
 func handle_action(act: String, run: Object, ref_ui, tut_ui) -> String:
 	notice = ""
 	if stone_anim_active:
 		if act == "stone_reveal_close" and stone_anim_time >= STONE_REVEAL_TIME:
 			reset_stone_animation()
 		return "stay"
-	if act.begins_with("tab:"):
-		tab = clampi(int(act.substr(4)), 0, TAB_NAMES.size() - 1)
-		if tab == 5:
-			_seen_km_count = (run.killer_moves as Array).size()
-		return "stay"
-	if act == "km_toggle_forge" or act.begins_with("ckm_"):
-		if KM_FORGE_VIEW.handle_action(self, act, run):
+	if not pending_safety.is_empty():
+		if act == "gu_warning_cancel":
+			pending_safety.clear()
+			notice = "已取消本次操作"
 			return "stay"
-	if act.begins_with("km_page:"):
-		var last_page := maxi(0, ceili(float(run.defs.killer_moves.size()) / 14.0) - 1)
-		km_page = clampi(int(act.get_slice(":", 1)), 0, last_page)
+		if act == "gu_warning_confirm":
+			var pending := pending_safety.duplicate(true)
+			pending_safety.clear()
+			match str(pending.get("kind", "")):
+				"shop":
+					return _execute_shop_buy(run, int(pending.get("slot", -1)))
+				"combine":
+					return _execute_combine(run, int(pending.get("slot", -1)))
+				"sell":
+					return _execute_sell(run, int(pending.get("slot", -1)))
+				"dismantle":
+					return _execute_dismantle(run, int(pending.get("slot", -1)))
+			return "stay"
+		return "stay"
+	if act.begins_with("tab:"):
+		var target := clampi(int(act.substr(4)), 0, TAB_NAMES.size() - 1)
+		if target == 5:
+			mark_killer_seen(run)
+			return "view"
+		tab = target
+		return "stay"
+	if act == "shop_pillars":
+		shop_pillars_open = not shop_pillars_open
+		return "stay"
+	if act == "shop_pillar_stats":
+		shop_stats_open = not shop_stats_open
+		return "stay"
+	if act in ["go_cultivate", "go_soul", "go_path"]:
+		tab = ["go_cultivate", "go_soul", "go_path"].find(act) + 1
+		if tab == 3:
+			focus_main_path(run)
 		return "stay"
 	if act == "next_wave":
 		return "start_wave"
@@ -86,9 +123,6 @@ func handle_action(act: String, run: Object, ref_ui, tut_ui) -> String:
 		return "stay"
 	if act == "toggle_auto_stone":
 		run.cult["auto_stone"] = not bool(run.cult.get("auto_stone", true))
-		return "stay"
-	if act == "toggle_auto_km":
-		run.auto_cast_km = not run.auto_cast_km
 		return "stay"
 	if act == "cycle_policy":
 		var pols := CULT_V2.V2_ESSENCE_POLICIES
@@ -131,9 +165,6 @@ func handle_action(act: String, run: Object, ref_ui, tut_ui) -> String:
 			_: result = run.sell_rough_stone()
 		notice = str(result.get("message", result.get("reason", "")))
 		return "stay"
-	if act == "shop_stats":
-		shop_stats_open = not shop_stats_open
-		return "stay"
 	if act == "shop_reroll":
 		if not run.reroll_shop():
 			notice = "元石不足无法刷新"
@@ -142,12 +173,15 @@ func handle_action(act: String, run: Object, ref_ui, tut_ui) -> String:
 		notice = "蛊虫已喂养" if run.settle_gu_upkeep() else "元石不足，暂无法补喂"
 		return "stay"
 	if act.begins_with("shop_buy:"):
-		var res: Dictionary = run.buy_offer(int(act.substr(9)))
-		if not bool(res.get("ok", false)):
-			notice = str(res.get("reason", "购买失败"))
-		elif res.get("mode") == "equipped":
-			sel_weapon = run.weapons.size() - 1
-		return "stay"
+		var shop_slot := int(act.substr(9))
+		if shop_slot >= 0 and shop_slot < run.shop_offers.size():
+			var offer: Dictionary = run.shop_offers[shop_slot]
+			var status: Dictionary = run.shop_offer_status(offer)
+			var warning: Dictionary = run.shop_attack_warning(offer, status)
+			if not warning.is_empty():
+				pending_safety = {"kind": "shop", "slot": shop_slot, "warning": warning}
+				return "stay"
+		return _execute_shop_buy(run, shop_slot)
 	if act.begins_with("shop_lock:"):
 		var slot := int(act.substr(10))
 		if slot >= 0 and slot < run.shop_locked.size():
@@ -159,29 +193,23 @@ func handle_action(act: String, run: Object, ref_ui, tut_ui) -> String:
 			notice = str(sres.get("reason", ""))
 		return "stay"
 	if act == "w_combine":
-		var cres: Dictionary = run.combine_weapon_slot(sel_weapon)
-		if bool(cres.get("ok", false)):
-			sel_weapon = int(cres["weapon_slot"])
-			notice = "本命蛊升转成功！" if run.is_weapon_natal(sel_weapon) else "二合一升阶成功！"
-		else:
-			notice = str(cres.get("reason", ""))
-		return "stay"
+		var combine_warning: Dictionary = run.combine_weapon_warning(sel_weapon)
+		if not combine_warning.is_empty():
+			pending_safety = {"kind": "combine", "slot": sel_weapon, "warning": combine_warning}
+			return "stay"
+		return _execute_combine(run, sel_weapon)
 	if act == "w_sell":
-		var sres: Dictionary = run.sell_weapon(sel_weapon)
-		if bool(sres.get("ok", false)):
-			sel_weapon = clampi(sel_weapon, 0, maxi(0, run.weapons.size() - 1))
-			notice = "售出获 +%d 元石" % int(sres.get("gold", 0))
-		else:
-			notice = str(sres.get("reason", ""))
-		return "stay"
+		var sell_warning: Dictionary = run.weapon_removal_warning(sel_weapon, "售出后")
+		if not sell_warning.is_empty():
+			pending_safety = {"kind": "sell", "slot": sel_weapon, "warning": sell_warning}
+			return "stay"
+		return _execute_sell(run, sel_weapon)
 	if act == "w_dismantle":
-		var dres: Dictionary = run.dismantle_weapon(sel_weapon)
-		if bool(dres.get("ok", false)):
-			sel_weapon = clampi(sel_weapon, 0, maxi(0, run.weapons.size() - 1))
-			notice = "拆解成功，获精材与道痕精材！"
-		else:
-			notice = str(dres.get("reason", ""))
-		return "stay"
+		var dismantle_warning: Dictionary = run.weapon_removal_warning(sel_weapon, "拆解后")
+		if not dismantle_warning.is_empty():
+			pending_safety = {"kind": "dismantle", "slot": sel_weapon, "warning": dismantle_warning}
+			return "stay"
+		return _execute_dismantle(run, sel_weapon)
 	if act == "w_natal":
 		var nres: Dictionary = run.bind_natal_weapon(sel_weapon)
 		notice = "已定为本命蛊！" if bool(nres.get("ok", false)) else str(nres.get("reason", ""))
@@ -191,15 +219,23 @@ func handle_action(act: String, run: Object, ref_ui, tut_ui) -> String:
 		notice = "温养完成！" if bool(hres.get("ok", false)) else str(hres.get("reason", ""))
 		return "stay"
 	if act == "apt_push":
-		if not run.shop_push_cultivation():
+		var before := int(run.cult.jieduan)
+		if run.shop_push_cultivation():
+			notice = "静修有成 · 晋入%s" % run.essence_stage_label() if int(run.cult.jieduan) > before else "静修有成 · 本波已静修"
+		else:
 			notice = "需 12 元石或已达当前转巅峰"
 		return "stay"
 	if act == "apt_stab":
-		if not run.shop_stabilize_wall():
-			notice = "无法继续温壁稳固"
+		if run.shop_stabilize_wall():
+			notice = "温壁完成 · 蓄元增益 %.0f%%" % (float(run.cult.stabilize_bonus) * 100.0)
+		else:
+			notice = run.wall_stabilization_quote().reason
 		return "stay"
 	if act == "apt_ess":
-		if not run.shop_buy_essence_restore():
+		var before := float(run.cult.zhenyuan)
+		if run.shop_buy_essence_restore():
+			notice = "温养元海 · 真元 +%.1f" % (float(run.cult.zhenyuan) - before)
+		else:
 			notice = "真元已满或需要 10 元石"
 		return "stay"
 	if act == "apt_purify":
@@ -207,12 +243,12 @@ func handle_action(act: String, run: Object, ref_ui, tut_ui) -> String:
 		notice = "提纯 50 精元 · 催蛊和破境折合 120 普元" if bool(pres.get("ok", false)) else "需同转酒虫与 ≥100 普通真元（每波限2次）"
 		return "stay"
 	if act == "apt_invest":
+		if not CULT_V2.can_invest_breakthrough(run.cult):
+			notice = APERTURE_SOUL_TAB.next_step(run)
+			return "view"
 		var st: Dictionary = run.compute_stats()
-		var ires := CULT_V2.invest_breakthrough_essence(run.cult, 120.0, int(st.get("luck", 0)))
-		if not bool(ires.get("ok", false)):
-			notice = "需先修至本转巅峰或真元不足"
-		else:
-			notice = "灌注破境壁垒！已攒 %.0f / %.0f" % [float(ires["invested"]), float(ires["required"])]
+		var ires := CULT_V2.invest_breakthrough_essence(run.cult, APERTURE_SOUL_TAB.INVEST_AMOUNT, int(st.get("luck", 0)))
+		notice = "蓄元已满，现可破境" if ires.ready else "灌注完成 · 蓄元 %.1f / %.0f" % [ires.invested, ires.required]
 		return "stay"
 	if act == "apt_break":
 		var bres := CULT_V2.attempt_rank_breakthrough(run.cult)
@@ -236,6 +272,9 @@ func handle_action(act: String, run: Object, ref_ui, tut_ui) -> String:
 		return "stay"
 
 	# Soul Tab Actions
+	if act.begins_with("soul_tier:"):
+		soul_preview = clampi(int(act.get_slice(":", 1)), 0, SOUL.TIERS.size() - 1)
+		return "view"
 	if act == "soul_nourish":
 		var prev := SOUL.preview_nourish(run.soul, int(run.items.get("item_ri_guts_gu", 0)) > 0)
 		if not bool(prev["ok"]):
@@ -244,8 +283,11 @@ func handle_action(act: String, run: Object, ref_ui, tut_ui) -> String:
 			notice = "需 %d 元石" % int(prev["price"])
 		else:
 			run.gold -= int(prev["price"])
-			SOUL.shop_nourish(run.soul, int(run.items.get("item_ri_guts_gu", 0)) > 0)
-			notice = "凝炼壮魂成功 · 魂底 +%.0f" % float(prev["gain"])
+			var result := SOUL.shop_nourish(run.soul, int(run.items.get("item_ri_guts_gu", 0)) > 0)
+			soul_preview = -1
+			notice = "凝炼壮魂 · 魂底 +%.0f" % float(result.gained)
+			if result.upgraded:
+				notice += " · 晋入%s" % SOUL.TIERS[result.after_tier].name
 		return "stay"
 	if act == "soul_refine":
 		var prev := SOUL.preview_refine(run.soul)
@@ -255,8 +297,11 @@ func handle_action(act: String, run: Object, ref_ui, tut_ui) -> String:
 			notice = "需 %d 元石" % int(prev["price"])
 		else:
 			run.gold -= int(prev["price"])
+			var before := float(run.soul.impurity)
 			SOUL.shop_refine_impurity(run.soul)
-			notice = "澄魂祛杂完成 · 杂浊 -25%"
+			notice = "澄魂祛杂 · 杂浊 %.0f%% → %.0f%%" % [before, run.soul.impurity]
+			if SOUL.is_injured(run.soul):
+				notice += " · 重伤，攻伐 -%d%%" % SOUL.INJURY_DAMAGE_PENALTY
 		return "stay"
 	if act == "soul_soothe":
 		var prev := SOUL.preview_soothe(run.soul)
@@ -267,7 +312,9 @@ func handle_action(act: String, run: Object, ref_ui, tut_ui) -> String:
 		else:
 			run.gold -= int(prev["price"])
 			SOUL.shop_soothe(run.soul)
-			notice = "养魂安魄完成 · 魂伤恢复"
+			notice = "养魂安魄 · 魂伤降至 " + SOUL.injury_label(run.soul)
+			if SOUL.is_injured(run.soul):
+				notice += " · 仍为重伤"
 		return "stay"
 
 	# Dao Marks Tab Actions
@@ -278,9 +325,7 @@ func handle_action(act: String, run: Object, ref_ui, tut_ui) -> String:
 		dao_view_mode = act.substr(9)
 		return "stay"
 	if act.begins_with("dao_sel:"):
-		sel_path = act.substr(8)
-		_sync_dao_group_for_path(run, sel_path)
-		sel_talent_node = _best_focus_node(run, sel_path)
+		focus_path(run, act.substr(8))
 		return "stay"
 	if act.begins_with("dao_node:"):
 		var nid := act.substr(9)
@@ -313,8 +358,9 @@ func handle_action(act: String, run: Object, ref_ui, tut_ui) -> String:
 			notice = str(rres.get("reason", "当前流派暂无已分配点数"))
 		return "stay"
 	if act == "dao_lock_main":
+		var already_locked := bool(run.cult.get("main_path_locked", false)) and str(run.cult.get("main_path", "")) == sel_path
 		run.cult["main_path"] = sel_path
-		run.cult["main_path_locked"] = not (bool(run.cult.get("main_path_locked", false)) and str(run.cult.get("main_path", "")) == sel_path)
+		run.cult["main_path_locked"] = not already_locked
 		notice = "已锁定主修：%s（商铺替换提升至 45%%）" % run.path_name(sel_path) if bool(run.cult["main_path_locked"]) else "已解除主修锁定"
 		return "stay"
 	if act == "dao_engrave":
@@ -447,6 +493,68 @@ func _find_recipe(run: Object, rid: String) -> Dictionary:
 	return {}
 
 
+func _execute_shop_buy(run: Object, slot: int) -> String:
+	var res: Dictionary = run.buy_offer(slot)
+	if not bool(res.get("ok", false)):
+		notice = str(res.get("reason", "购买失败"))
+	elif res.get("mode") == "equipped":
+		sel_weapon = run.weapons.size() - 1
+	return "stay"
+
+
+func _execute_combine(run: Object, slot: int) -> String:
+	var cres: Dictionary = run.combine_weapon_slot(slot)
+	if bool(cres.get("ok", false)):
+		sel_weapon = int(cres["weapon_slot"])
+		notice = "本命蛊升转成功！" if run.is_weapon_natal(sel_weapon) else "二合一升阶成功！"
+	else:
+		notice = str(cres.get("reason", ""))
+	return "stay"
+
+
+func _execute_sell(run: Object, slot: int) -> String:
+	var sres: Dictionary = run.sell_weapon(slot)
+	if bool(sres.get("ok", false)):
+		sel_weapon = clampi(sel_weapon, 0, maxi(0, run.weapons.size() - 1))
+		notice = "售出获 +%d 元石" % int(sres.get("gold", 0))
+	else:
+		notice = str(sres.get("reason", ""))
+	return "stay"
+
+
+func _execute_dismantle(run: Object, slot: int) -> String:
+	var dres: Dictionary = run.dismantle_weapon(slot)
+	if bool(dres.get("ok", false)):
+		sel_weapon = clampi(sel_weapon, 0, maxi(0, run.weapons.size() - 1))
+		notice = "拆解成功，获精材与道痕精材！"
+	else:
+		notice = str(dres.get("reason", ""))
+	return "stay"
+
+
+func _draw_safety_warning(ui: CanvasItem, th, hits: Array, vp: Vector2) -> void:
+	var warning: Dictionary = pending_safety.get("warning", {})
+	ui.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.03, 0.04, 0.05, 0.68), true)
+	hits.append({"id": "gu_warning_blocked", "rect": Rect2(Vector2.ZERO, vp), "enabled": true})
+	var box := Rect2((vp.x - 590.0) * 0.5, (vp.y - 286.0) * 0.5, 590.0, 286.0)
+	th.panel(ui, box, "bg_card", "border_gold", 1.5)
+	th.frame(ui, box)
+	th.txt(ui, "brush", box.position + Vector2(26, 39), "攻击蛊可用性提醒", 25, th.c("ink_title"))
+	th.txt(ui, "ui", box.position + Vector2(28, 67),
+		str(warning.get("operation", "这次操作")) + str(warning.get("detail", "")), 14, th.c("accent"))
+	var before := int(warning.get("before", 0))
+	var after := int(warning.get("after", 0))
+	th.txt(ui, "ui_bold", box.position + Vector2(28, 102),
+		"当前可催动攻击蛊：%d → %d" % [before, after], 18, Color("e8a152"))
+	th.draw_wrapped(ui, "body", box.position + Vector2(28, 128), box.size.x - 56,
+		"按下「仍然执行」后，当前修为下可能没有自动攻击蛊。你仍可在战斗中按 X 开启越阶强催，但会额外耗元并承担反噬风险。",
+		13, th.c("ink_primary"), 19.0, 3)
+	th.quiet_btn(ui, hits, "gu_warning_cancel",
+		Rect2(box.position.x + 28, box.end.y - 49, 220, 34), "暂不执行", false, true, false, 14)
+	th.btn(ui, hits, "gu_warning_confirm",
+		Rect2(box.end.x - 248, box.end.y - 49, 220, 34), "仍然执行", false, true, true, 14)
+
+
 func draw(ui: CanvasItem, paint, th, run: Object, hits: Array, vp: Vector2) -> void:
 	th.backdrop(ui, vp)
 	if tab == 0:
@@ -460,16 +568,28 @@ func draw(ui: CanvasItem, paint, th, run: Object, hits: Array, vp: Vector2) -> v
 		"%s · 第 %d/%d 波" % [difficulty["name"], run.wave, run.max_waves], 14, th.c("ink_primary"))
 	th.txt(ui, "ui_bold", top.position + Vector2(274, 33), "元石 %d" % run.gold, 19, th.ui_text_color("gold"))
 	var high_tier_rate := float(difficulty["shop_high_tier"])
-	if high_tier_rate < 1.0:
-		th.txt(ui, "ui", top.position + Vector2(414, 33), "高转抽取 ×%.2f" % high_tier_rate, 13, th.c("ink_muted"))
 	var x := top.end.x
-	th.quiet_btn(ui, hits, "toggle_auto_stone", Rect2(x - 423, 18, 103, 36),
-		"自动补元 " + ("开" if bool(run.cult.get("auto_stone", true)) else "关"), bool(run.cult.get("auto_stone", true)), true, false, 13)
+	# Keep feedback in the masthead so purchasing or investing never moves a target.
+	var note := Rect2(mx + 400, 15, top.size.x - 972, 42)
+	if notice != "":
+		var wrap: bool = th.font("bold").get_string_size(notice, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x > note.size.x
+		th.draw_wrapped(ui, "bold", note.position + Vector2(0, 17 if wrap else 26), note.size.x, notice, 13,
+			th.ui_text_color("health") if tab == 2 and SOUL.is_injured(run.soul) else th.accent_ink(), 18, 2)
+	elif high_tier_rate < 1.0 and tab == 0:
+		th.txt(ui, "ui", note.position + Vector2(0, 26), "高转抽取 ×%.2f" % high_tier_rate, 13, th.c("ink_muted"))
+	else:
+		th.txt(ui, "body", note.position + Vector2(0, 26), "、".join([run.aptitude_label(), run.essence_stage_label()]), 14, th.c("ink_muted"))
+	th.tab_btn(ui, hits, "shop_stats", Rect2(x - 561, 16, 130, 40), "蛊师属性 [P]", false, true, 15)
+	if tab != 1:
+		th.quiet_btn(ui, hits, "toggle_auto_stone", Rect2(x - 423, 18, 103, 36),
+			"自动补元 " + ("开" if bool(run.cult.get("auto_stone", true)) else "关"), bool(run.cult.get("auto_stone", true)), true, false, 13)
+	else:
+		th.quiet_btn(ui, hits, "study_perks", Rect2(x - 423, 18, 103, 36), "破境天赋谱", false, true, false, 14)
 	th.quiet_btn(ui, hits, "open_settings", Rect2(x - 312, 18, 48, 36), "设置", false, true, false, 13)
 	th.quiet_btn(ui, hits, "open_theme", Rect2(x - 255, 18, 48, 36), "配色", false, true, false, 13)
 	th.quiet_btn(ui, hits, "open_help", Rect2(x - 198, 18, 48, 36), "教程", false, true, false, 13)
-	th.quiet_btn(ui, hits, "next_wave", Rect2(x - 138, 18, 126, 36),
-		"出战 第%d波" % (run.wave + 1) if run.wave < run.max_waves else "查看战果", false, true, true, 16)
+	var next := "第 %d 波 [N]" % (run.wave + 1) if run.wave < run.max_waves else "查看战果"
+	th.seal_btn(ui, hits, "next_wave", Rect2(x - 143, 15, 136, 42), "择取天赋" if run.pending_perk_pick else next, true, 15)
 
 	var tab_area := Rect2(mx, 67, top.size.x, 34)
 	ui.draw_rect(tab_area, Color(th.c("bg_card"), 0.94))
@@ -480,16 +600,11 @@ func draw(ui: CanvasItem, paint, th, run: Object, hits: Array, vp: Vector2) -> v
 	for i in range(TAB_NAMES.size()):
 		var tr := Rect2(mx + i * tw, tab_area.position.y, tw, tab_area.size.y)
 		var label := TAB_NAMES[i] + ("  +%d" % points if i == 3 and points > 0 else "")
-		th.quiet_btn(ui, hits, "tab:%d" % i, tr, label, tab == i, true, false, 15)
+		th.tab_btn(ui, hits, "tab:%d" % i, tr.grow_individual(-2, 0, -2, 0), "%d   %s" % [i + 1, label], tab == i, true, 15)
 		if _tab_has_badge(run, i):
 			ui.draw_circle(Vector2(tr.end.x - 12.0, tr.position.y + 9.0), 4.0, Color("f0c45a"))
 
-	if notice != "":
-		var nb := Rect2(mx, 106, top.size.x, 26)
-		ui.draw_rect(nb, th.c("bg_card_alt"))
-		th.txt_center(ui, "body", nb, notice, 13, th.c("ink_primary"))
-
-	var main_r := Rect2(mx, 140 if notice != "" else 109, top.size.x, vp.y - (156 if notice != "" else 125))
+	var main_r := Rect2(mx, 109, top.size.x, vp.y - 125)
 
 	match tab:
 		0: _draw_shop_tab(ui, paint, th, run, hits, main_r)
@@ -497,8 +612,10 @@ func draw(ui: CanvasItem, paint, th, run: Object, hits: Array, vp: Vector2) -> v
 		2: _draw_soul_tab(ui, paint, th, run, hits, main_r)
 		3: _draw_dao_tab(ui, paint, th, run, hits, main_r)
 		4: _draw_refine_tab(ui, paint, th, run, hits, main_r)
-		5: _draw_km_tab(ui, paint, th, run, hits, main_r)
 		6: _draw_stone_shop(ui, paint, th, run, hits, main_r)
+	if not pending_safety.is_empty():
+		hits.clear()
+		_draw_safety_warning(ui, th, hits, vp)
 
 
 func _draw_stone_shop(ui: CanvasItem, paint, th, run: Object, hits: Array, r: Rect2) -> void:
@@ -708,83 +825,3 @@ func _draw_material_stock(ui: CanvasItem, paint, th, refinement: Dictionary, row
 		if paint.draw_material(ui, key, Vector2(x + 12, row.get_center().y), 26.0):
 			x += 27.0
 		th.txt(ui, "bold", Vector2(x, row.get_center().y + 4.0), "%s %d" % [label, amount], 11, th.c("accent"))
-
-
-func _draw_km_tab(ui: CanvasItem, paint, th, run: Object, hits: Array, r: Rect2) -> void:
-	if km_forge_open:
-		KM_FORGE_VIEW.draw(self, ui, paint, th, run, hits, r)
-		return
-	var mcs: bool = th.is_mcs()
-	var km_r := r
-	var book_info: Dictionary = {}
-	if mcs:
-		book_info = th.draw_book_folio(ui, Rect2(r.position.x - 16, r.position.y - 12, r.size.x + 32, r.size.y + 24))
-		km_r = book_info["full"]
-	else:
-		th.panel(ui, r, "bg_card", "border_gold", 1.0)
-		th.frame(ui, r)
-	var list: Array = run.defs.killer_moves
-	var pages := maxi(1, ceili(float(list.size()) / 14.0))
-	km_page = clampi(km_page, 0, pages - 1)
-	th.txt(ui, "brush", km_r.position + Vector2(12 if mcs else 24, 28 if mcs else 38), "%d 式凡人杀招" % list.size(), 22, th.c("ink_title"))
-	th.btn(ui, hits, "km_toggle_forge", Rect2(km_r.end.x - 518, km_r.position.y + (4 if mcs else 16), 116, 30), "自创推演", false, true, true, 12)
-	if pages > 1:
-		var y := km_r.position.y + (4.0 if mcs else 16.0)
-		th.btn(ui, hits, "km_page:%d" % (km_page - 1), Rect2(km_r.end.x - 392, y, 54, 30), "上一页", false, km_page > 0, false, 10)
-		th.txt_center(ui, "bold", Rect2(km_r.end.x - 336, y, 48, 30), "%d / %d" % [km_page + 1, pages], 12, th.c("ink_primary"))
-		th.btn(ui, hits, "km_page:%d" % (km_page + 1), Rect2(km_r.end.x - 284, y, 54, 30), "下一页", false, km_page + 1 < pages, false, 10)
-	th.btn(ui, hits, "toggle_auto_km", Rect2(km_r.end.x - 210, km_r.position.y + (4 if mcs else 16), 196, 32), "杀招施放：" + ("自动催动" if run.auto_cast_km else "心念按键[右键/1-4]"), run.auto_cast_km, true, true, 12)
-	th.divider(ui, km_r.position.x + 8, km_r.end.x - 8, km_r.position.y + (42 if mcs else 52), false)
-
-	var l_page: Rect2 = book_info.get("left", Rect2(km_r.position.x + 20.0, km_r.position.y, (km_r.size.x - 56.0) * 0.5, km_r.size.y))
-	var r_page: Rect2 = book_info.get("right", Rect2(l_page.end.x + 16.0, km_r.position.y, l_page.size.x, km_r.size.y))
-	var ch := clampf((km_r.size.y - (52.0 if mcs else 68.0)) / 7.0 - 5.0, 62.0, 78.0)
-	var unlocked_ids := {}
-	for u in run.killer_moves:
-		unlocked_ids[str(u["id"])] = true
-
-	var page_start := km_page * 14
-	var owned_wids := {}
-	for w in run.weapons:
-		owned_wids[str(w["id"])] = true
-	for i in range(mini(14, list.size() - page_start)):
-		var km: Dictionary = list[page_start + i]
-		var col := 0 if (mcs and i < 7) else (1 if mcs else (i % 2))
-		var row := (i if i < 7 else (i - 7)) if mcs else int(i / 2)
-		var pg := l_page if col == 0 else r_page
-		var cr := Rect2(pg.position.x + (4.0 if mcs else 0.0), km_r.position.y + (48.0 if mcs else 60.0) + float(row) * (ch + 5.0), pg.size.x - (8.0 if mcs else 0.0), ch)
-		var active := unlocked_ids.has(str(km["id"]))
-		var kp_col: Color = run.path_color(str(km.get("path", "")))
-		th.panel(ui, cr, "bg_card_alt" if active else "bg_sidebar", "accent" if active else "border_warm", 1.8 if active else 1.0)
-		ui.draw_rect(Rect2(cr.position.x + 1, cr.position.y + 1, 4.5, cr.size.y - 2), kp_col, true)
-		if active and not mcs:
-			th.corner_ticks(ui, cr, th.c("border_gold"), 6.0)
-		var ic_sz := minf(52.0, cr.size.y - 12.0)
-		var ic_box := Rect2(cr.position.x + 12, cr.position.y + (cr.size.y - ic_sz) * 0.5, ic_sz, ic_sz)
-		if mcs:
-			th.draw_jade_slot(ui, ic_box)
-			paint.draw_file(ui, str(km.get("icon", "")), ic_box.get_center(), Vector2(ic_sz * 0.64, ic_sz * 0.64), Color.WHITE if active else Color(1, 1, 1, 0.55))
-		else:
-			ui.draw_rect(ic_box, th.c("bg_card"), true)
-			ui.draw_rect(ic_box, kp_col if active else th.c("border_warm"), false, 1.3)
-			paint.draw_file(ui, str(km.get("icon", "")), ic_box.get_center(), Vector2(40, 40), Color.WHITE if active else Color(1, 1, 1, 0.55))
-
-		var comps: Array = km.get("required_gu", [])
-		var owned_cnt := 0
-		for cent in comps:
-			var scid := str((cent as Dictionary).get("gu_id", "")) if cent is Dictionary else str(cent)
-			if owned_wids.has(scid) or int(run.items.get(scid, 0)) > 0:
-				owned_cnt += 1
-		var prg_txt := ("★ 已领悟" if active else ("组件 %d/%d" % [owned_cnt, comps.size()] if not comps.is_empty() else "待凑齐"))
-		var bd_r := Rect2(cr.end.x - 76, cr.position.y + 7, 66, 17)
-		if active:
-			th.pill(ui, bd_r, prg_txt, kp_col, 9)
-		elif owned_cnt > 0:
-			th.pill(ui, bd_r, prg_txt, th.c("accent"), 9)
-		else:
-			ui.draw_rect(bd_r, Color(0.5, 0.5, 0.5, 0.14), true)
-			ui.draw_rect(bd_r, th.c("border_warm"), false, 1.0)
-			th.txt_center(ui, "bold", bd_r, prg_txt, 9, th.c("ink_muted"))
-
-		th.txt(ui, "bold", cr.position + Vector2(74, 21), "%s [%s道]" % [str(km["name"]), run.path_name(str(km["path"])).trim_suffix("道")], 13, th.c("accent") if active else th.c("ink_title"))
-		th.draw_wrapped(ui, "body", cr.position + Vector2(74, 37), cr.size.x - 86, str(km.get("description", "")), 10, th.c("ink_primary") if active else th.c("ink_muted"), 13.0, 3)

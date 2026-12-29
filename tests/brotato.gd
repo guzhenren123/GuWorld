@@ -826,6 +826,38 @@ func _test_arena_events_and_weapons() -> void:
 	var cat := ModCatalog.new()
 	cat.load_all()
 
+	# White Bone Milk Spring must pay the actual result: add the spear when
+	# the attack role has room, otherwise compensate without a false banner.
+	var spring_full := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "white_bone", 1074)
+	var spring_full_gold := spring_full.gold
+	var spring_full_sim := ArenaSim.new(spring_full)
+	ArenaEvents._complete_site(spring_full_sim, {"kind": "milk_spring"})
+	check(spring_full.weapons.size() == 1 and spring_full.gold == spring_full_gold + 18
+		and str(spring_full_sim.banner_text).contains("+18 元石"), "full attack slot pays milk spring compensation")
+
+	var spring_open := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_thunder_shield", "white_bone", 1075)
+	var spring_open_gold := spring_open.gold
+	var spring_open_sim := ArenaSim.new(spring_open)
+	ArenaEvents._complete_site(spring_open_sim, {"kind": "milk_spring"})
+	check(spring_open.weapons.size() == 2 and str(spring_open.weapons[1]["id"]) == "weapon_ri_bone_spear"
+		and spring_open.gold == spring_open_gold, "milk spring adds bone spear when attack slot is open")
+
+	var spring_unsafe := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_bone_spear", "white_bone", 1076)
+	spring_unsafe.cult["zhuanshu"] = 1
+	var unsafe_gold := spring_unsafe.gold
+	var spring_unsafe_sim := ArenaSim.new(spring_unsafe)
+	ArenaEvents._complete_site(spring_unsafe_sim, {"kind": "milk_spring"})
+	check(int(spring_unsafe.weapons[0]["tier"]) == 0 and spring_unsafe.gold == unsafe_gold + 18
+		and str(spring_unsafe_sim.banner_text).contains("暂不可安全升阶"), "milk spring protects the last usable attack Gu")
+
+	var spring_safe := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_bone_spear", "white_bone", 1077)
+	spring_safe.cult["zhuanshu"] = 2
+	var spring_safe_gold := spring_safe.gold
+	var spring_safe_sim := ArenaSim.new(spring_safe)
+	ArenaEvents._complete_site(spring_safe_sim, {"kind": "milk_spring"})
+	check(int(spring_safe.weapons[0]["tier"]) == 1 and spring_safe.gold == spring_safe_gold,
+		"milk spring upgrades bone spear when the new rank remains usable")
+
 	# Test all 7 arenas load + destructible pillars drop Dao materials + Stone Forest boss unlocks hidden_stone
 	for ar in cat.arenas:
 		var aid := str(ar["id"])
@@ -1693,6 +1725,30 @@ func _test_shop_purchase_preview() -> void:
 		and is_equal_approx(float(upgrade["essence"]), run.weapon_essence_cost(0, stats))
 		and is_equal_approx(float(upgrade["cooldown"]), float(stats["cooldown"])),
 		"the upgrade preview matches the resulting weapon essence and cooldown")
+
+	# A one-attack build must get a reversible warning before a shop merge
+	# raises its only attack Gu beyond the character's current rank.
+	var warning_run := RunState.new(catalog, "character_ri_bai_ning_bing", "weapon_ri_ice_blade", "shang_arena", 1362)
+	warning_run.cult["zhuanshu"] = 3
+	warning_run.weapons[0]["tier"] = 2
+	warning_run.shop_offers = [{"kind": "weapon", "id": "weapon_ri_ice_blade", "tier": 2, "price": 20, "bought": false}]
+	warning_run.shop_locked = [false]
+	var warning_status := warning_run.shop_offer_status(warning_run.shop_offers[0])
+	var warning := warning_run.shop_attack_warning(warning_run.shop_offers[0], warning_status)
+	check(warning_status["mode"] == "combined" and int(warning["before"]) == 1 and int(warning["after"]) == 0,
+		"shop preview detects the last usable attack Gu becoming unavailable")
+	var comp_ui := preload("res://app/compendium_ui.gd").new()
+	var old_tier := int(warning_run.weapons[0]["tier"])
+	comp_ui.handle_action("shop_buy:0", warning_run, null, null)
+	check(not comp_ui.pending_safety.is_empty() and int(warning_run.weapons[0]["tier"]) == old_tier,
+		"shop warning pauses purchase without mutating the run")
+	comp_ui.handle_action("gu_warning_cancel", warning_run, null, null)
+	check(comp_ui.pending_safety.is_empty() and int(warning_run.weapons[0]["tier"]) == old_tier,
+		"shop warning cancellation preserves the build")
+	comp_ui.handle_action("shop_buy:0", warning_run, null, null)
+	comp_ui.handle_action("gu_warning_confirm", warning_run, null, null)
+	check(int(warning_run.weapons[0]["tier"]) == 3 and bool(warning_run.shop_offers[0]["bought"]),
+		"shop warning confirmation executes the requested merge")
 
 
 func _test_gu_rank_curves_and_passives() -> void:
@@ -3197,6 +3253,7 @@ func _test_p3_boss_phase2() -> void:
 func _test_ui_and_screenshots() -> void:
 	ui = Main.instantiate()
 	root.add_child(ui)
+	# Preserve coverage of the classic HUD diamonds and inline shop controls.
 	ui.set_physics_process(false)
 	ui.save_path = "user://bt-ui-v2-test.tmp"
 	if FileAccess.file_exists(ui.save_path):
@@ -3503,6 +3560,9 @@ func _test_ui_and_screenshots() -> void:
 	for ti in range(1, 7):
 		bt.on_action("tab:%d" % ti)
 		await _frame("tab-" + str(ti))
+		if ti == 5:
+			check(bt.study_page == "killer" and bt.comp_ui.tab == 4, "shop shortcut opens travel scroll above the previous tab")
+			bt.on_action("study_close")
 		if ti == 6:
 			var prior_gold: int = r.gold
 			bt.on_action("stone_buy")
@@ -3544,11 +3604,13 @@ func _test_ui_and_screenshots() -> void:
 			check(shown_actions.size() == aperture_actions.size() and FileAccess.file_exists("res://art/mod/ui/ui_aperture_sea.png"),
 				"aperture art and cultivation actions fit the viewport")
 
-	bt.on_action("km_page:1")
+	bt.on_action("exp_killer")
+	bt.on_action("weave:codex:1")
 	await _frame("killer-moves-2")
-	check(bt.comp_ui.km_page == 1, "new killer moves are reachable on the second codex page")
-	bt.on_action("km_page:0")
-	check(bt.comp_ui.km_page == 0, "killer move codex can return to the first page")
+	check(bt.expedition.killer.book_page == 1, "new killer moves are reachable on the second codex page")
+	bt.on_action("weave:codex:0")
+	check(bt.expedition.killer.book_page == 0, "killer move codex can return to the first page")
+	bt.on_action("study_close")
 
 	# Open Orbit Refinement Stage UI
 	var orb_rec: Dictionary = {}
@@ -3618,7 +3680,9 @@ func _test_shop_binding(bt) -> void:
 	check(_click_ui_button("sel_w:2"), "select another role slot in the shop")
 	await _frame()
 	check(not bool(_ui_button("w_natal").get("enabled", true)), "another slot cannot be bound once a natal Gu is set")
-	check(_click_ui_button("shop_buy:0"), "buy matching moon blade to merge into natal slot")
+	check(_click_ui_button("shop_buy:0"), "open warning before merging matching moon blade into natal slot")
+	await _frame()
+	check(_click_ui_button("gu_warning_confirm"), "confirm matching moon blade merge")
 	check(bt.run.weapons.size() == 4 and bt.run.is_weapon_natal(0)
 		and bt.run.get_weapon_gu_rank(bt.run.weapons[0]) == 2 and not bt.run.weapons[0].has("quality"),
 		"shop merge retains and upgrades the original natal Gu without quality tier")
@@ -3653,8 +3717,13 @@ func _test_shop_binding(bt) -> void:
 	_key(KEY_F9)
 	check(bt.run.shop_locked[0] and bt.run.shop_offers[0] == offer, "wave-end autosave restores the carried offer")
 	await _frame()
-	check(_click_ui_button("shop_buy:0") and bt.run.shop_offers[0]["bought"] and not bt.run.shop_locked[0],
-		"buying the carried Gu clears its lock")
+	check(_click_ui_button("shop_buy:0"), "open warning for carried Gu purchase")
+	await _frame()
+	var carried_confirm := _ui_button("gu_warning_confirm")
+	if bool(carried_confirm.get("enabled", false)):
+		_click_ui_button("gu_warning_confirm")
+	check(bt.run.shop_offers[0]["bought"] and not bt.run.shop_locked[0],
+		"confirming the carried Gu purchase clears its lock")
 
 
 func _ui_button(action: String) -> Dictionary:

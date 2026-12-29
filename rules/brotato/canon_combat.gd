@@ -12,14 +12,7 @@ const GUARD_COOLDOWN := 5.5
 
 
 static func mind_concurrency(run) -> int:
-	var tier_idx: int = SOUL.get_tier_index(float(run.soul.get("value", 10.0)))
-	if tier_idx >= 5:
-		return 4
-	if tier_idx >= 3:
-		return 3
-	if tier_idx >= 1:
-		return 2
-	return 1
+	return CUSTOM_KM.mind_concurrency(run)
 
 
 static func mind_label(run) -> String:

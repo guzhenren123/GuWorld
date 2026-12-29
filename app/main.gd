@@ -136,6 +136,9 @@ func _handle_back_request() -> void:
 		else:
 			_act("dg_to_hub")
 		return
+	if brotato.has_study_overlay():
+		_act(brotato.expedition.killer.back_action() if brotato.study_page == "killer" else "study_close")
+		return
 	if brotato.phase_tag() == "shop" and brotato.ref_ui != null and brotato.ref_ui.is_open():
 		_act("orb_back")
 		return
@@ -285,6 +288,7 @@ func _on_window_resized() -> void:
 
 func _blur() -> void:
 	mouse_blocked = false
+	brotato.expedition.killer.cancel_gesture()
 	touch_controls.reset()
 	if dungeon.active and dungeon.phase == "play":
 		dungeon.paused = true
@@ -488,7 +492,20 @@ func _input(event: InputEvent) -> void:
 		if paused or brotato.phase_tag() != "wave" or _has_wave_overlay():
 			queue_redraw()
 		return
+	if event is InputEventMouseButton and brotato.study_page == "killer" and not _has_system_overlay() and not _destination_hidden():
+		var editor := brotato.expedition.killer
+		var dragging := editor.drag != ""
+		var drop := editor.pointer_action(event, buttons, brotato)
+		if drop != "" or dragging or editor.drag != "":
+			pointer = event.position
+			if drop != "":
+				_act(drop)
+			queue_redraw()
+			return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
+		if event.pressed and brotato.has_study_overlay() and not _has_system_overlay():
+			_act(brotato.expedition.killer.back_action() if brotato.study_page == "killer" else "study_close")
+			return
 		if event.pressed and _battle_active():
 			if hub.active:
 				if hub.depth_cam.valid and not hub.depth_cam.is_screen_in_viewport(event.position):
@@ -502,6 +519,10 @@ func _input(event: InputEvent) -> void:
 				if brotato.depth_cam.valid and not brotato.depth_cam.is_screen_in_viewport(event.position):
 					return
 				brotato.pending_right_skill = event.position
+		return
+	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		if brotato.study_page == "inventory" and not _has_system_overlay() and brotato.expedition.grid_area.has_point(event.position):
+			_act("exp_scroll:1" if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else "exp_scroll:-1")
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if not event.pressed:
@@ -530,6 +551,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
+	brotato.expedition.killer.drag = ""
 	var k: int = event.keycode
 	if (k == KEY_SHIFT or k == KEY_SPACE) and _battle_active():
 		if hub.active:
@@ -575,6 +597,8 @@ func _input(event: InputEvent) -> void:
 	if k == KEY_F1:
 		if brotato.is_active():
 			brotato.handle_key(self, k)
+			buttons.clear()
+			focus = -1
 			queue_redraw()
 		else:
 			_act("help")
@@ -593,7 +617,10 @@ func _input(event: InputEvent) -> void:
 			_load()
 		return
 	# A combat hotkey (1–4 or R) must not choose a hidden upgrade or retry.
-	if _destination_hidden() and k in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_R]:
+	if _destination_hidden() and k in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_R, KEY_N, KEY_Q, KEY_E, KEY_P, KEY_I, KEY_U, KEY_K, KEY_LEFT, KEY_RIGHT]:
+		return
+	if k == KEY_Z and event.ctrl_pressed and brotato.study_page == "killer" and not _has_system_overlay():
+		_act("weave:undo")
 		return
 	if k == KEY_TAB and dungeon.active and not _has_wave_overlay() and (dungeon.map_open or dungeon.is_live(brotato)):
 		_act("dg_map_close" if dungeon.map_open else "dg_map")
@@ -601,15 +628,20 @@ func _input(event: InputEvent) -> void:
 	if k == KEY_TAB and not buttons.is_empty():
 		pointer = Vector2(-1, -1)
 		var direction := -1 if event.shift_pressed else 1
+		# Camp hit tests are front to back. Read the pages in draw order.
+		if brotato.phase in [BrotatoUI.Phase.LEVELUP, BrotatoUI.Phase.SHOP] or brotato.has_study_overlay():
+			direction *= -1
 		if focus < 0 and direction < 0:
 			focus = 0
 		for i in buttons.size():
 			focus = posmod(focus + direction, buttons.size())
 			if bool(buttons[focus].get("enabled", true)):
-				break
+				queue_redraw()
+				return
+		focus = -1
 		queue_redraw()
 		return
-	if k == KEY_ENTER and focus >= 0 and focus < buttons.size():
+	if k in [KEY_ENTER, KEY_KP_ENTER] and focus >= 0 and focus < buttons.size():
 		if bool(buttons[focus].get("enabled", true)):
 			_act(buttons[focus].action)
 		return
@@ -618,7 +650,7 @@ func _input(event: InputEvent) -> void:
 			if k == KEY_ESCAPE or k == KEY_G:
 				_act("meta_close")
 			return
-		if paused and brotato.phase_tag() == "wave" and k != KEY_ESCAPE:
+		if paused and brotato.phase_tag() == "wave" and k not in [KEY_ESCAPE, KEY_P, KEY_I, KEY_U, KEY_K] and not brotato.has_study_overlay():
 			return
 		if brotato.handle_key(self, k):
 			buttons.clear()
@@ -893,8 +925,12 @@ func _transition_info(from_tag: String, to_tag: String) -> Dictionary:
 	return info_data
 
 
-func _has_wave_overlay() -> bool:
+func _has_system_overlay() -> bool:
 	return brotato.tut_ui != null and (brotato.tut_ui.tutorial_open or brotato.tut_ui.theme_picker_open or brotato.tut_ui.settings_open)
+
+
+func _has_wave_overlay() -> bool:
+	return brotato.has_study_overlay() or _has_system_overlay()
 
 
 var _loaded_dungeon_floor := ""
@@ -977,7 +1013,10 @@ func _draw() -> void:
 			brotato.render_overlay(self)
 	if help_open:
 		Menus.help(self)
-	if wave_visible and not info.is_empty() and Time.get_ticks_msec() <= info_until:
+	if (brotato.phase in [BrotatoUI.Phase.LEVELUP, BrotatoUI.Phase.SHOP] or brotato.has_study_overlay()) and focus >= 0 and focus < buttons.size():
+		var area: Rect2 = buttons[focus].rect
+		brotato.th.corner_ticks(self, area.grow(5), brotato.th.c("accent"), 10)
+	if wave_visible and not brotato.has_study_overlay() and not info.is_empty() and Time.get_ticks_msec() <= info_until:
 		var vp := vp_size()
 		var banner := Rect2((vp.x - 380.0) * 0.5, vp.y - 128.0, 380.0, 38.0)
 		if brotato.th != null and brotato.th.is_mcs() and brotato.th.ui_tex("jade_tab") != null:

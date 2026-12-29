@@ -328,8 +328,9 @@ static func draw_end(game, ui: CanvasItem, _paint, vp: Vector2) -> void:
 	th.draw_wrapped(ui, "body", meta_box.position + Vector2(14, 98), meta_box.size.x - 28, line3, 11, th.c("ink_muted"), 15.0, 1)
 
 	var btn_y := box.end.y - 58.0
-	var bw4 := (box.size.x - 64.0 - 30.0) / 4.0
-	th.seal_btn(ui, hits, "restart", Rect2(box.position.x + 32, btn_y, bw4, 46), "重整旗鼓", true, 15)
-	th.tab_btn(ui, hits, "bt_hub", Rect2(box.position.x + 32 + bw4 + 10, btn_y, bw4, 46), "青茅大厅", false, true, 14)
-	th.tab_btn(ui, hits, "open_meta", Rect2(box.position.x + 32 + (bw4 + 10) * 2, btn_y, bw4, 46), "查看蛊界志", false, true, 14)
-	th.tab_btn(ui, hits, "back_title", Rect2(box.position.x + 32 + (bw4 + 10) * 3, btn_y, bw4, 46), "返回标题", false, true, 14)
+	var bw5 := (box.size.x - 64.0 - 40.0) / 5.0
+	th.seal_btn(ui, hits, "restart", Rect2(box.position.x + 32, btn_y, bw5, 46), "重整旗鼓", true, 15)
+	th.tab_btn(ui, hits, "bt_hub", Rect2(box.position.x + 32 + bw5 + 10, btn_y, bw5, 46), "青茅大厅", false, true, 14)
+	th.tab_btn(ui, hits, "open_meta", Rect2(box.position.x + 32 + (bw5 + 10) * 2, btn_y, bw5, 46), "查看蛊界志", false, true, 14)
+	th.tab_btn(ui, hits, "shop_stats", Rect2(box.position.x + 32 + (bw5 + 10) * 3, btn_y, bw5, 46), "蛊师属性 [P]", false, true, 14)
+	th.tab_btn(ui, hits, "back_title", Rect2(box.position.x + 32 + (bw5 + 10) * 4, btn_y, bw5, 46), "返回标题", false, true, 14)

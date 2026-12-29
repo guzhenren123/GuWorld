@@ -72,6 +72,9 @@ static func snapshot(run) -> Dictionary:
 		"awakening_pending": run.awakening_pending,
 		"pending_perk_pick": run.pending_perk_pick,
 		"auto_cast_km": run.auto_cast_km,
+		"custom_recipes": run.custom_recipes.duplicate(true),
+		"weave_mastery": run.weave_mastery.duplicate(),
+		"weave_reserve": run.weave_reserve.duplicate(true),
 		"kills_total": run.kills_total,
 		"wave_kills": run.wave_kills,
 		"meta_wild_gu_refined": run.meta_wild_gu_refined,
@@ -368,5 +371,12 @@ static func restore(run, raw: Variant, in_wave := false) -> bool:
 				seen_km[instance.id] = true
 				run.custom_killer_moves.append(instance)
 	run._custom_km_seq = maxi(run.custom_killer_moves.size(), run._custom_km_seq)
+	run.custom_recipes = run.WEAVE.restore_recipes(run, d.get("custom_recipes", []))
+	run.weave_mastery = [0, 0, 0]
+	if d.get("weave_mastery") is Array:
+		for i in mini(run.WEAVE.SLOTS, d.weave_mastery.size()):
+			if run.custom_recipes[i] is Dictionary and d.weave_mastery[i] is int:
+				run.weave_mastery[i] = maxi(0, d.weave_mastery[i])
+	run.weave_reserve = run.WEAVE.restore_reserve(run, d.get("weave_reserve", []))
 	run.refresh_killer_moves(false)
 	return true

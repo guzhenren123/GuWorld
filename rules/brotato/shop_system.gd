@@ -16,7 +16,14 @@ static func missing_killer_move_components(run) -> Dictionary:
 		unlocked[str(km["id"])] = true
 	var finish_one := {}
 	var progress := {}
-	for km in run.defs.killer_moves:
+	var moves: Array = run.defs.killer_moves.duplicate()
+	for i in run.custom_recipes.size():
+		if run.custom_recipes[i].is_empty() or unlocked.has("woven_%d" % i):
+			continue
+		var plan: Dictionary = run.WEAVE.build(run, i, run.custom_recipes[i])
+		if plan.error == "":
+			moves.push_front(plan)
+	for km in moves:
 		var kid := str(km["id"])
 		if unlocked.has(kid):
 			continue
@@ -455,6 +462,33 @@ static func shop_offer_status(run, off: Dictionary) -> Dictionary:
 	if int(run.gold) < net_price:
 		result["ok"] = false
 		result["reason"] = "元石不足（需 %d）" % net_price
+	return result
+
+
+static func shop_attack_warning(run, off: Dictionary, status: Dictionary = {}) -> Dictionary:
+	if off.is_empty() or str(off.get("kind", "")) != "weapon":
+		return {}
+	var resolved := status if not status.is_empty() else shop_offer_status(run, off)
+	if not bool(resolved.get("ok", false)):
+		return {}
+	var mode := str(resolved.get("mode", ""))
+	if mode not in ["combined", "replaced"]:
+		return {}
+	var predicted: Array = run.weapons.duplicate(true)
+	var target := int(resolved.get("weapon_slot", -1))
+	if target < 0 or target >= predicted.size():
+		return {}
+	var new_weapon: Dictionary = run._new_weapon_entry(str(off["id"]), int(off["tier"]))
+	if mode == "combined":
+		predicted[target]["tier"] = int(off["tier"]) + 1
+	else:
+		predicted[target] = new_weapon
+	var weapon_name := str(off.get("name", "此蛊")).split("（")[0].split("(")[0]
+	var operation := "合并后" if mode == "combined" else "替换后"
+	var result: Dictionary = run.attack_loss_warning(predicted, operation, "%s为%d转" % [weapon_name, int(predicted[target]["tier"]) + 1])
+	if not result.is_empty():
+		result["mode"] = mode
+		result["slot"] = target
 	return result
 
 

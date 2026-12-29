@@ -8,34 +8,49 @@ const DAO_TALENT = preload("res://rules/brotato/dao_talent_tree.gd")
 const PASSIVE_CRIT_PATHS: Array[String] = ["sword", "wind", "dark", "shadow", "blade"]
 
 
-static func compute_stats(run, trait_temp_stats: Dictionary = {}, added_weapon_path: String = "") -> Dictionary:
+static func compute_stats(run, trait_temp_stats: Dictionary = {}, added_weapon_path: String = "",
+		upgrade: Dictionary = {}, ledger = null, preview_soul: Dictionary = {}) -> Dictionary:
 	var out := {}
 	for s in run.STAT_ORDER:
 		out[s] = 0
 	out["stat_max_hp"] = 15
+	if ledger:
+		ledger.record("根基", out)
 
 	var cstats: Dictionary = (run.char_def as Dictionary).get("stats", {})
 	for k in cstats.keys():
 		out[str(k)] = int(out.get(str(k), 0)) + int(round(float(cstats[k])))
+	if ledger:
+		ledger.record("蛊师禀赋", out)
 
 	var items: Dictionary = run.items
 	for iid in items.keys():
 		if bool(run.is_utility_gu(str(iid))):
 			continue
 		var cnt: int = int(items[iid])
-		var istats: Dictionary = ((run.defs.items_by_id as Dictionary).get(iid, {}) as Dictionary).get("stats", {})
+		var item: Dictionary = run.defs.items_by_id.get(iid, {})
+		var istats: Dictionary = item.get("stats", {})
 		for k in istats.keys():
 			out[str(k)] = int(out.get(str(k), 0)) + int(round(float(istats[k]))) * cnt
+		if ledger and istats.has(ledger.key):
+			ledger.record(str(item.name) + (" ×%d" % cnt if cnt > 1 else ""), out)
 
 	var s_bonus: Dictionary = run.stats_bonus
 	for k in s_bonus.keys():
 		out[str(k)] = int(out.get(str(k), 0)) + int(s_bonus[k])
+	if not upgrade.is_empty():
+		var key := str(upgrade["stat"])
+		out[key] = int(out[key]) + int(upgrade["value"])
+	if ledger:
+		ledger.record("本局成长", out)
 
 	var talents: Dictionary = run.dao_talents
 	if not talents.is_empty():
 		var t_stats := DAO_TALENT.aggregate_stats(talents, run.defs.paths)
 		for tk in t_stats.keys():
 			out[str(tk)] = int(out.get(str(tk), 0)) + int(t_stats[tk])
+		if ledger:
+			ledger.record("流派天赋", out)
 
 	var path_counts := {}
 	for w in run.weapons:
@@ -52,6 +67,8 @@ static func compute_stats(run, trait_temp_stats: Dictionary = {}, added_weapon_p
 			for sk in sb.keys():
 				if sk != "color":
 					out[str(sk)] = int(out.get(str(sk), 0)) + int(sb[sk]) * mult
+			if ledger and sb.has(ledger.key):
+				ledger.record("%s同道 ×%d" % [run.path_name(p), mult * 2], out)
 
 	var cult: Dictionary = run.cult
 	# Permanent body cultivation gains survive Gu sale or fusion.
@@ -59,27 +76,42 @@ static func compute_stats(run, trait_temp_stats: Dictionary = {}, added_weapon_p
 	var body_bonuses := body_cultivation_bonuses(cult)
 	for bk in body_bonuses.keys():
 		out[str(bk)] = int(out.get(str(bk), 0)) + int(body_bonuses[bk])
+	if ledger:
+		ledger.record("常驻淬体", out)
 	if EXTREME.is_active_extreme(cult):
 		var prof := EXTREME.get_profile(EXTREME.get_physique_key(cult))
 		var sb: Dictionary = prof.get("stat_bonuses", {})
 		for sk in sb.keys():
 			out[str(sk)] = int(out.get(str(sk), 0)) + int(sb[sk])
 		var pmod := EXTREME.get_pressure_modifiers(cult)
+		if ledger:
+			ledger.record(run.aptitude_label(), out)
 		out["stat_percent_damage"] = int(out["stat_percent_damage"]) + int(pmod.get("damage_bonus", 0))
 		var hp_pen: float = float(pmod.get("hp_penalty_ratio", 0.0))
 		if hp_pen > 0.0:
 			out["stat_max_hp"] = maxi(1, int(round(float(out["stat_max_hp"]) * (1.0 - hp_pen))))
+		if ledger:
+			ledger.record("窍壁压力", out)
 
-	var s_tier := SOUL.get_tier(float((run.soul as Dictionary).get("value", 10.0)))
+	var stat_soul: Dictionary = run.soul if preview_soul.is_empty() else preview_soul
+	var s_tier := SOUL.get_tier(float(stat_soul.get("value", 10.0)))
 	out["stat_max_hp"] = int(out["stat_max_hp"]) + int(s_tier.get("max_hp", 0))
 	out["stat_percent_damage"] = int(out["stat_percent_damage"]) + int(s_tier.get("pct", 0))
-	if SOUL.is_injured(run.soul):
-		out["stat_percent_damage"] = int(out["stat_percent_damage"]) - 15
+	if ledger:
+		ledger.record(str(s_tier.name), out)
+	if SOUL.is_injured(stat_soul):
+		out["stat_percent_damage"] = int(out["stat_percent_damage"]) - SOUL.INJURY_DAMAGE_PENALTY
+		if ledger:
+			ledger.record("魂魄重伤", out)
 
 	for tk in trait_temp_stats.keys():
 		out[str(tk)] = int(out.get(str(tk), 0)) + int(trait_temp_stats[tk])
+	if ledger:
+		ledger.record("战中临时", out)
 
 	out["stat_luck"] = int(out["stat_luck"]) - int(run.cicada_uses) * int(run.cicada_luck_cost())
+	if ledger:
+		ledger.record("春秋蝉回溯", out)
 	var max_hp := maxi(5, int(out["stat_max_hp"]))
 	var move_spd := clampf(215.0 * (1.0 + float(out["stat_speed"]) / 100.0), 110.0, 440.0)
 	out["max_hp"] = max_hp

@@ -104,6 +104,15 @@ func _draw_top(ui: CanvasItem, paint, game, vp: Vector2, layout: int, rim: Color
 	if sim.can_unseal_dark_limit():
 		_button(ui, game, "hud_unseal_dark", Rect2(center - 74, notice_y, 148, 26), "解封暗渡 [R]", GOLD, true)
 		notice_y += 30
+	var traps := PackedStringArray()
+	for job in sim.weapon_runtime.get("woven_jobs", []):
+		if job.has("trigger") and not job.has("arm_at"):
+			traps.append("%s · %s %.1fs" % [job.name, job.trigger, maxf(0.0, job.due - sim.elapsed)])
+	if not traps.is_empty():
+		var strip := Rect2(center - 90 * traps.size() - 23, notice_y, 180 * traps.size() + 46, 24)
+		_plate(ui, strip, 8.0, Color(GOLD, 0.6))
+		th.txt_center(ui, "ui_bold", strip, "伏招  " + "   /   ".join(traps), 13, GOLD)
+		notice_y += 28
 	if bool(game.hud_controls_open):
 		_draw_more(ui, paint, game, center, notice_y, rim)
 
@@ -703,7 +712,8 @@ func _skill_state(game, km: Dictionary) -> Dictionary:
 	var enabled: bool = game.run.can_activate_killer_move(km)
 	var ready: bool = left <= 0.0 and enabled and bool(game.sim.can_spend_essence(cost))
 	var status := "%.1fs" % left if left > 0.0 else ("待催蛊" if not enabled else ("%d元" % ceili(cost) if ready else "缺元"))
-	return {"ready": ready, "text": status, "cooldown": left / maxf(0.01, float(km.get("cooldown", 1.0)))}
+	var duration := SKILLS.killer_move_cooldown(game.run.cult, km) + float(km.get("tail", 0.0))
+	return {"ready": ready, "text": status, "cooldown": clampf(left / duration, 0.0, 1.0)}
 
 
 func _control_ready(game) -> bool:

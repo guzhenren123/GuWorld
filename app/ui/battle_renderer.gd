@@ -1094,7 +1094,7 @@ static func _draw_battle_pause(game, ui: CanvasItem, vp: Vector2) -> void:
 	var show_fx: bool = bool(game.show_fx)
 	hits.clear()
 	ui.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.015, 0.025, 0.031, 0.64))
-	var panel := Rect2((vp - Vector2(376, 326)) * 0.5, Vector2(376, 326))
+	var panel := Rect2((vp - Vector2(376, 366)) * 0.5, Vector2(376, 366))
 	th.panel(ui, panel, "bg_card", "border_warm", 1.0)
 	th.txt(ui, "brush", panel.position + Vector2(22, 40), "战斗暂停", 25, th.c("ink_title"))
 	th.txt(ui, "ui", panel.position + Vector2(22, 65),
@@ -1109,5 +1109,9 @@ static func _draw_battle_pause(game, ui: CanvasItem, vp: Vector2) -> void:
 	th.quiet_btn(ui, hits, "open_help", Rect2(x, y + 126, 160, 35), "教程 [F1]")
 	th.quiet_btn(ui, hits, "hud_auto_stone", Rect2(x + 172, y + 126, 160, 35),
 		"自动补元 " + ("开" if bool(run.cult.get("auto_stone", true)) else "关"), bool(run.cult.get("auto_stone", true)))
-	ui.draw_rect(Rect2(x, y + 170, 332, 1), th.c("border_warm"))
-	th.quiet_btn(ui, hits, "bt_abort", Rect2(x, y + 181, 332, 31), "退回主界面")
+	var book_actions := ["shop_stats", "exp_inventory", "exp_cultivation", "exp_killer"]
+	var book_labels := ["属性 [P]", "背包 [I]", "修炼 [U]", "杀招 [K]"]
+	for i in book_actions.size():
+		th.tab_btn(ui, hits, book_actions[i], Rect2(x + i * 84, y + 166, 80, 36), book_labels[i], false, true, 13)
+	ui.draw_rect(Rect2(x, y + 212, 332, 1), th.c("border_warm"))
+	th.quiet_btn(ui, hits, "bt_abort", Rect2(x, y + 222, 332, 31), "退回主界面")

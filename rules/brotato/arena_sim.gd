@@ -37,6 +37,7 @@ const AUTO_STONE_RESTORE_SECONDS := 1.2
 const STONE_ABSORB_COOLDOWN := 6.0
 const ESSENCE_RECOVERY_DELAY := 0.85
 const ESSENCE_ACTIVE_REGEN_RATIO := 0.50
+const HP_REGEN_TICK := 1.8
 const ESSENCE_LOW_REGEN_RATIO := 0.75
 const ENEMY_DECAY_TIMERS := ENEMY_AI.ENEMY_DECAY_TIMERS
 const ENEMY_ATTACKS := ENEMY_AI.ENEMY_ATTACKS
@@ -343,6 +344,7 @@ func trigger_dash(dir_override: Vector2 = Vector2.ZERO) -> bool:
 	dash_ghost_acc = 0.0
 	invuln_timer = maxf(invuln_timer, 0.22)
 	facing_dir = d
+	WEAPON_KM.WOVEN.on_dash(self)
 	_trigger_equipped_utility("movement")
 	_spawn_ring(player_pos, 40.0, Color("7ce8dc"), 0.22)
 	add_screen_feel(0.0, 3.0)
@@ -495,11 +497,11 @@ func step(dt: float, move_vec: Vector2 = Vector2.ZERO, manual_aim: bool = false,
 	player_pos.y = clampf(player_pos.y, 28.0, arena_rect.size.y - 28.0)
 
 	# 3. HP Regeneration & Essence Regen / Depletion / Auto Stone
-	var hreg := float(cached_stats.get("hp_regeneration", 0))
-	if hreg > 0.0 and hp < mhp:
-		regen_acc += sdt * (1.0 + hreg * 0.25)
-		if regen_acc >= 1.8:
-			regen_acc -= 1.8
+	var regen_rate := hp_regen_rate(cached_stats)
+	if regen_rate > 0.0 and hp < mhp:
+		regen_acc += sdt * regen_rate
+		if regen_acc >= HP_REGEN_TICK:
+			regen_acc -= HP_REGEN_TICK
 			_heal_player(1)
 
 	_tick_essence(sdt)
@@ -764,7 +766,7 @@ func can_spend_essence(amount: float) -> bool:
 	return float(run.cult.get("depleted_timer", 0.0)) <= 0.0 and CULT_V2.get_equivalent_essence(run.cult) + 0.0001 >= amount + committed_essence()
 
 
-func _spend_essence(amount: float, path: String = "") -> bool:
+func _spend_essence(amount: float, path: String = "", path_weights := {}) -> bool:
 	if not can_spend_essence(amount):
 		return false
 	var cult: Dictionary = run.cult
@@ -776,8 +778,15 @@ func _spend_essence(amount: float, path: String = "") -> bool:
 	if CULT_V2.get_equivalent_essence(cult) < 1.0:
 		cult["depleted_timer"] = 0.6 if (cult.get("perks", []) as Array).has("juejing") else 1.2
 		_spawn_float(player_pos + Vector2(0, -38), "真元枯竭", Color("ff8080"))
-	if path != "" and not practice_mode:
-		CULT_V2.add_proficiency(cult, path, actual * 0.04, true)
+	if not practice_mode:
+		if not path_weights.is_empty():
+			var total := 0.0
+			for weight in path_weights.values():
+				total += weight
+			for id in path_weights:
+				CULT_V2.add_proficiency(cult, id, actual * 0.04 * path_weights[id] / total, true)
+		elif path != "":
+			CULT_V2.add_proficiency(cult, path, actual * 0.04, true)
 	# Combat cultivation tempering (with yizhan perk bonus)
 	var has_yizhan: bool = (cult.get("perks", []) as Array).has("yizhan")
 	var ratio := 0.19 if has_yizhan else 0.12
@@ -1067,6 +1076,26 @@ func _tick_zone_hazards(dt: float) -> void:
 	PROJECTILES.tick_zone_hazards(self, dt)
 
 
+# Shared with the character book and the wave-end upgrade preview.
+static func hp_regen_rate(stats: Dictionary) -> float:
+	var regen := float(stats.get("hp_regeneration", 0))
+	return 1.0 + regen * 0.25 if regen > 0.0 else 0.0
+
+
+static func pickup_radius(stats: Dictionary) -> float:
+	return 135.0 + float(stats.get("harvesting", 0)) * 2.2
+
+
+static func lifesteal_chance(stats: Dictionary, weapon: Dictionary) -> float:
+	var chance := float(int(stats.get("lifesteal", 0))) * 0.015 + float(weapon.get("lifesteal", 0.0))
+	return clampf(chance, 0.0, 0.65)
+
+
+static func armor_damage_multiplier(stats: Dictionary) -> float:
+	var armor := float(stats.get("armor", 0))
+	return 1.0 - armor / (armor + 18.0) if armor >= 0.0 else 1.0 + absf(armor) * 0.04
+
+
 func _tick_pickups(dt: float) -> void:
 	PICKUPS.tick_pickups(self, dt)
 
@@ -1096,6 +1125,11 @@ func _damage_enemy(e: Dictionary, raw_dmg: float, allow_crit: bool, trigger_trai
 		weapon_opts: Dictionary = {}, contact: Dictionary = {}) -> void:
 	if float(e["hp"]) <= 0.0:
 		return
+	# A composed attack resolves its on-hit effects against the exact victims
+	# of the normal ray / pulse, including kills. Never kept in a queued job.
+	if weapon_opts.has("weave_hits"):
+		weapon_opts.weave_hits.append(e)
+		kb_force = float(weapon_opts.weave_push)
 	var before_hp := float(e["hp"])
 	var dmg := raw_dmg
 	if e.has("gu_guard"):
@@ -1218,8 +1252,8 @@ func _damage_enemy(e: Dictionary, raw_dmg: float, allow_crit: bool, trigger_trai
 		divine_charge = minf(100.0, divine_charge + 3.5)
 
 	# Lifesteal (global stat + weapon independent lifesteal!)
-	var ls_prob := float(int(cached_stats.get("lifesteal", 0))) * 0.015 + float(weapon_opts.get("lifesteal", 0.0))
-	if ls_prob > 0.0 and run.rng.randf() < clampf(ls_prob, 0.0, 0.65):
+	var ls_prob := lifesteal_chance(cached_stats, weapon_opts)
+	if ls_prob > 0.0 and run.rng.randf() < ls_prob:
 		_heal_player(1)
 
 	if float(e["hp"]) <= 0.0:
@@ -1438,9 +1472,7 @@ func _hurt_player(raw_dmg: int, from_pos: Vector2, is_projectile: bool = false) 
 		_spawn_float(player_pos + Vector2(0, -28), "道果护盾挡伤!", run.path_color(ap))
 		return
 
-	var armor := float(cached_stats.get("armor", 0))
-	var red := 1.0 - armor / (armor + 18.0) if armor >= 0.0 else 1.0 + absf(armor) * 0.04
-	var actual_f := float(raw_dmg) * red
+	var actual_f := float(raw_dmg) * armor_damage_multiplier(cached_stats)
 
 	var rear_hit := (from_pos - player_pos).dot(facing_dir) < 0.0
 	if elapsed >= utility_guard_until or (utility_guard_rear_only and not rear_hit):

@@ -7,6 +7,7 @@ const DAO = preload("res://rules/brotato/dao_traits.gd")
 const GU_VFX = preload("res://rules/brotato/gu_vfx_atlas.gd")
 const TEN_PATHS = preload("res://rules/brotato/ten_path_combat.gd")
 const CUSTOM_KM = preload("res://rules/brotato/custom_km_builder.gd")
+const WOVEN = preload("res://rules/brotato/woven_combat.gd")
 const KILLER_HIT := {"killer_move": true}
 const WATER_DRAGON_SWEEP_OFFSET := 0.28
 const CENTERED_SLASH_WEAPONS := [
@@ -539,9 +540,16 @@ static func fire_weapon(sim: Object, slot: int, w_entry: Dictionary, ws: Diction
 static func killer_move_cost(cult: Dictionary, km: Dictionary) -> float:
 	var prof := CULT_V2.get_proficiency_info(cult, str(km.get("path", "moon")))
 	var raw_cost := float(km.get("essence_cost", 0.0)) if bool(km.get("is_custom", false)) and float(km.get("essence_cost", 0.0)) > 0.0 else clampf(40.0 + float(km.get("cooldown", 12.0)) * 2.5, 40.0, 120.0)
+	if km.get("woven", false):
+		raw_cost = float(km.essence_cost)
 	if (cult.get("perks", []) as Array).has("ningyuan"):
 		raw_cost *= 0.80
 	return maxf(10.0, raw_cost * (1.0 - float(prof.get("km_cost_save", 0.0))))
+
+
+static func killer_move_cooldown(cult: Dictionary, km: Dictionary) -> float:
+	var prof := CULT_V2.get_proficiency_info(cult, str(km.get("path", "moon")))
+	return maxf(2.5, float(km.get("cooldown", 12.0)) * (1.0 - float(prof.get("km_cd_save", 0.0))))
 
 
 static func _km_mark_stage(marks_val: int) -> int:
@@ -555,6 +563,8 @@ static func _km_mark_stage(marks_val: int) -> int:
 
 
 static func should_auto_cast_km(sim: Object, km: Dictionary) -> bool:
+	if km.get("woven", false):
+		return WOVEN.in_range(sim, km)
 	var rad := clampf(float(km.get("radius", 200.0)), 150.0, 420.0)
 	var rng := clampf(float(km.get("range", rad)), rad, 460.0)
 	return sim.has_enemy_in_range(sim.player_pos, maxf(rad * 1.15, rng))
@@ -562,8 +572,14 @@ static func should_auto_cast_km(sim: Object, km: Dictionary) -> bool:
 
 static func cast_killer_move(sim: Object, km: Dictionary, momentum_mult: float = 1.0, reserved_cost: float = -1.0) -> Dictionary:
 	var run: Object = sim.run
+	if km.get("woven", false):
+		# A restored channel must use the current formula, not cached save values.
+		var idx: int = run.killer_moves.find_custom(func(m): return m.id == km.id)
+		if idx < 0 or not run.can_activate_killer_move(run.killer_moves[idx]) or float(run.km_cooldowns.get(km.id, 0)) > 0:
+			return {"ok": false}
+		km = run.killer_moves[idx]
 	var custom := bool(km.get("is_custom", false))
-	if custom:
+	if custom and not km.get("woven", false):
 		# Release uses current pre-payment essence, buffs and usable Gu. The
 		# resulting core damage already includes percent, Dao and essence factors.
 		var live := CUSTOM_KM.validate_and_preview(run, km, sim.cached_stats, true)
@@ -572,22 +588,46 @@ static func cast_killer_move(sim: Object, km: Dictionary, momentum_mult: float =
 		km = live.km
 	var kid: String = str(km["id"])
 	var kpath: String = str(km.get("path", "moon"))
-	var st: Dictionary = sim.cached_stats
-	var ppos: Vector2 = sim.player_pos
-	var prof_info := CULT_V2.get_proficiency_info(run.cult, kpath)
-	var cd_save: float = float(prof_info.get("km_cd_save", 0.0))
+	var cooldown := killer_move_cooldown(run.cult, km)
 	var actual_cost := reserved_cost if reserved_cost > 0.0 else killer_move_cost(run.cult, km)
 	var essence_power := CULT_V2.combat_essence_power(run.cult)
-	if not sim._spend_essence(actual_cost, kpath):
+	var shots := []
+	if km.get("woven", false):
+		shots = WOVEN.prepare(sim, km, essence_power, momentum_mult)
+	if not sim._spend_essence(actual_cost, kpath, km.get("path_weights", {})):
 		return {"ok": false}
 	if (run.cult.get("perks", []) as Array).has("shazhao_yinyuan"):
 		run.cult["zhenyuan"] = minf(float(run.cult["zuida_zhenyuan"]), float(run.cult["zhenyuan"]) + actual_cost * 0.35)
 
-	var base_cd: float = float(km.get("cooldown", 12.0))
-	run.km_cooldowns[kid] = maxf(2.5, base_cd * (1.0 - cd_save))
+	run.km_cooldowns[kid] = cooldown + float(km.get("tail", 0.0))
+	if km.get("woven", false):
+		WOVEN.release(sim, km, shots)
+		if km.get("graph", false) and not sim.practice_mode:
+			run.weave_mastery[km.slot] += 1
+			km.mastery_casts = run.weave_mastery[km.slot]
+	else:
+		_cast_inherited(sim, km, essence_power, momentum_mult)
+
+	if momentum_mult >= 1.45:
+		sim.add_screen_feel(0.045, 10.5)
+		sim.banner_text = "蛊意成招 · %s！" % str(km["name"])
+	else:
+		sim.add_screen_feel(0.032, 9.0)
+		sim.banner_text = "施展杀招 · %s！" % str(km["name"])
+	sim.banner_timer = 1.6
+	return {"ok": true}
+
+
+static func _cast_inherited(sim: Object, km: Dictionary, essence_power: float, momentum_mult: float) -> void:
+	var run: Object = sim.run
+	var kid := str(km["id"])
+	var kpath := str(km.get("path", "moon"))
+	var st: Dictionary = sim.cached_stats
+	var ppos: Vector2 = sim.player_pos
 
 	# Scaling damage + Dao Mark Multiplier + 25/50/75 Mark Stage Escalation (II/III/IV)
 	var path_marks := int(run.marks.get(kpath, 0))
+	var custom := bool(km.get("is_custom", false))
 	var stage := 0 if custom else _km_mark_stage(path_marks)
 	var dmg: float = float(km.get("damage", 32))
 	var damage_scale := 1.0
@@ -630,15 +670,6 @@ static func cast_killer_move(sim: Object, km: Dictionary, momentum_mult: float =
 		TEN_PATHS.fire(sim, TEN_PATHS.FINISHERS[kid], target, dmg * (1.40 if stage >= 4 else 1.0), reach, true, KILLER_HIT)
 	else:
 		_cast_existing_killer_move(sim, kid, kpath, ppos, st, damage_scale, stage, dmg, rad, dur, col)
-
-	if momentum_mult >= 1.45:
-		sim.add_screen_feel(0.045, 10.5)
-		sim.banner_text = "蛊意成招 · %s！" % str(km["name"])
-	else:
-		sim.add_screen_feel(0.032, 9.0)
-		sim.banner_text = "施展杀招 · %s！" % str(km["name"])
-	sim.banner_timer = 1.6
-	return {"ok": true}
 
 
 static func _cast_custom_killer_move(sim: Object, km: Dictionary, kpath: String, ppos: Vector2,
@@ -850,6 +881,7 @@ static func _cast_existing_killer_move(sim: Object, kid: String, kpath: String, 
 
 
 static func tick_active_kms(sim: Object, dt: float) -> void:
+	WOVEN.tick(sim)
 	TEN_PATHS.tick(sim)
 	for i in range(sim.active_kms.size() - 1, -1, -1):
 		var ak: Dictionary = sim.active_kms[i]

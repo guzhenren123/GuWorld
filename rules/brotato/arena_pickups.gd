@@ -3,7 +3,7 @@ extends RefCounted
 
 static func tick_pickups(sim, dt: float) -> void:
 	var stats: Dictionary = sim.cached_stats
-	var pull_r := 135.0 + float(stats.get("harvesting", 0)) * 2.2
+	var pull_r: float = sim.pickup_radius(stats)
 	var pickups: Array = sim.pickups
 	var ppos: Vector2 = sim.player_pos
 	var run = sim.run

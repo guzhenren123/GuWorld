@@ -86,11 +86,51 @@ static func restore(run, raw: Variant) -> Arena:
 		if bool(enemy.get("is_boss", false)) and str(enemy.get("boss_arena_id", "")) == "":
 			enemy["boss_arena_id"] = str(run.arena_id)
 		enemy.erase("_gait")
-	if not _unpack_jobs(sim):
+	if not _unpack_jobs(sim) or not _valid_weave(run, sim.weapon_runtime.get("woven_jobs", [])):
 		return null
 	sim._visual_rng.state = raw["visual_rng_state"]
 	sim.cached_stats = run.compute_stats(sim.trait_temp_stats)
 	return sim
+
+
+static func _finite_amount(value: Variant) -> bool:
+	return (value is int or value is float) and is_finite(value) and value >= 0
+
+
+static func _valid_weave(run, jobs: Variant, held := false) -> bool:
+	if not jobs is Array or (held and (jobs.is_empty() or jobs.size() > run.WEAVE.MAX_LENGTH * 2)):
+		return false
+	for job in jobs:
+		if not job is Dictionary or not _finite_amount(job.get("due")):
+			return false
+		if job.has("trigger"):
+			if held or job.trigger not in run.WEAVE.TRIGGERS.values() or not job.get("name") is String \
+					or not job.get("kills") is int or job.kills < 0 or not job.get("dashed", false) is bool \
+					or not _finite_amount(job.get("arm_at", 0.0)) or job.get("arm_at", 0.0) > job.due \
+					or not _valid_weave(run, job.get("shots"), true):
+				return false
+			continue
+		if not _finite_amount(job.get("damage")) or not _finite_amount(job.get("radius")) \
+				or not job.get("path") is String or not run.WEAVE.PATH_NATURE.has(job.path):
+			return false
+		if job.has("pulse"):
+			if held or not job.pulse is Vector2 or not job.pulse.is_finite():
+				return false
+			continue
+		if not job.get("aim") is Vector2 or not job.aim.is_finite() or not _finite_amount(job.get("range")) \
+				or not job.get("finisher") is bool or not job.get("effects") is Dictionary \
+				or not job.get("rank") is int or job.rank < 1 or job.rank > 5 \
+				or not job.get("gu") is String or not run.WEAVE.eligible(run, job.gu) \
+				or run.WEAVE.role(run, job.gu) not in run.WEAVE.ACTIVE \
+				or run.WEAVE.definition(run, job.gu).path != job.path or job.get("shape") != run.WEAVE.form_for(run, job.gu):
+			return false
+		for key in job.effects:
+			var amount: Variant = job.effects[key]
+			if not _finite_amount(amount):
+				return false
+			if key in ["chain", "poison"] and (not amount is int or amount > 12):
+				return false
+	return true
 
 
 # Variant serialization copies dictionaries by value. Consecutive pulses can
