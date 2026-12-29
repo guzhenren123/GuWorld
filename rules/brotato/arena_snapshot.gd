@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Arena = preload("res://rules/brotato/arena_sim.gd")
+const SWORDS = preload("res://rules/brotato/sword_gu.gd")
 
 # The run, spatial index, input devices, audio and animation objects live outside
 # this record. Only these named fields may be restored onto an Arena.
@@ -29,6 +30,9 @@ const FIELDS := [
 
 
 static func capture(sim: Arena) -> Dictionary:
+	# An equipment change and a manual save can happen before the next step.
+	sim._sync_weapon_arrays()
+	SWORDS.sync_slots(sim)
 	var data := {"v": 1, "wave": sim.run.wave, "visual_rng_state": sim._visual_rng.state}
 	for key in FIELDS:
 		var value: Variant = sim.get(key)
@@ -86,8 +90,11 @@ static func restore(run, raw: Variant) -> Arena:
 		if bool(enemy.get("is_boss", false)) and str(enemy.get("boss_arena_id", "")) == "":
 			enemy["boss_arena_id"] = str(run.arena_id)
 		enemy.erase("_gait")
-	if not _unpack_jobs(sim) or not _valid_weave(run, sim.weapon_runtime.get("woven_jobs", [])):
+	if not _unpack_jobs(sim) or not _valid_weave(run, sim.weapon_runtime.get("woven_jobs", [])) or not _valid_swords(sim):
 		return null
+	for slot in run.weapons.size():
+		if run.weapons[slot].id in [SWORDS.SWORD, SWORDS.FLYING]:
+			sim.sword_owners[slot] = run.weapons[slot]
 	sim._visual_rng.state = raw["visual_rng_state"]
 	sim.cached_stats = run.compute_stats(sim.trait_temp_stats)
 	return sim
@@ -95,6 +102,51 @@ static func restore(run, raw: Variant) -> Arena:
 
 static func _finite_amount(value: Variant) -> bool:
 	return (value is int or value is float) and is_finite(value) and value >= 0
+
+
+static func _valid_swords(sim: Arena) -> bool:
+	var flights: Variant = sim.weapon_runtime.get("sword_flights", {})
+	var bait: Variant = sim.item_runtime.get("sword_bait", 0)
+	if not flights is Dictionary or not bait is int or bait < 0 or bait > SWORDS.MAX_BAIT:
+		return false
+	for slot in sim.run.weapons.size():
+		var id: String = sim.run.weapons[slot].id
+		if id not in [SWORDS.SWORD, SWORDS.FLYING]:
+			continue
+		var rt := sim.weapon_runtime
+		var charge: Variant = rt.get("sword_intent_%d" % slot, 0)
+		var wear: Variant = rt.get("sword_wear_%d" % slot, 0)
+		if not charge is int or charge < 0 or charge >= 3 or not wear is int or wear < 0 or wear >= 6:
+			return false
+		if not _finite_amount(rt.get("sword_rest_%d" % slot, 0.0)) \
+				or not _finite_amount(sim.weapon_cds[slot]) or not _finite_amount(sim.weapon_cd_max[slot]):
+			return false
+	for slot in flights:
+		if not slot is int or slot < 0 or slot >= sim.run.weapons.size():
+			return false
+		var job: Variant = flights[slot]
+		if not job is Dictionary or not job.get("opts") is Dictionary or not job.get("worn") is bool \
+				or not job.get("blades") is Array or job.blades.size() not in [1, 2]:
+			return false
+		var opts: Dictionary = job.opts
+		if opts.get("gu_id") not in [SWORDS.FLYING, SWORDS.SWORD] or opts.gu_id != sim.run.weapons[slot].id \
+				or not opts.get("rank") is int or opts.rank < 1 or opts.rank > 5 \
+				or opts.has("weave_hits") or opts.has("sword_intent"):
+			return false
+		for key in ["damage", "radius", "speed"]:
+			if not _finite_amount(job.get(key)) or job[key] <= 0.0:
+				return false
+		for key in ["crit_chance", "crit_damage", "flaw_bonus_mult", "lifesteal"]:
+			if not _finite_amount(opts.get(key)):
+				return false
+		for blade in job.blades:
+			if not blade is Dictionary or not blade.get("uid") is int or not blade.get("phase") is int \
+					or blade.phase not in SWORDS.Phase.values() or not _finite_amount(blade.get("until")):
+				return false
+			for key in ["point", "pos", "dir"]:
+				if not blade.get(key) is Vector2 or not blade[key].is_finite():
+					return false
+	return true
 
 
 static func _valid_weave(run, jobs: Variant, held := false) -> bool:

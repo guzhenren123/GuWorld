@@ -337,7 +337,7 @@ func _item_icon(ui: CanvasItem, paint, th, entry: Dictionary, center: Vector2, s
 	if entry.kind == "material":
 		if paint.draw_material(ui, entry.id, center, size):
 			return
-	elif paint.draw_file(ui, entry.icon, center, Vector2.ONE * size):
+	elif entry.icon.is_empty() or paint.draw_file(ui, entry.icon, center, Vector2.ONE * size):
 		return
 	th.txt_center(ui, "brush", Rect2(center - Vector2.ONE * size * 0.5, Vector2.ONE * size),
 		str(entry.name).left(1), roundi(size * 0.62), th.accent_ink())

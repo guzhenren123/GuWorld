@@ -17,6 +17,7 @@ const TRIGGERS := {
 	"item_ri_enslavement_focus_gu": "击杀", "item_ri_theft_support_gu": "击杀",
 }
 const OPERATORS := {
+	"item_ri_sword_haste_gu": "连催", "item_ri_sword_heart_gu": "并催",
 	"item_ri_time_support_gu": "连催", "item_ri_sound_support_gu": "连催",
 	"item_ri_wisdom_support_gu": "连催", "item_ri_rule_two_gu": "连催",
 	"item_ri_space_support_gu": "并催", "item_ri_formation_support_gu": "并催",
@@ -31,6 +32,7 @@ const FORMS := {
 	"阵": {"name": "叠阵", "range": 310.0, "radius": 150.0, "power": 0.72},
 }
 const GU_FORMS := {
+	"weapon_ri_blade_gu": "环", "weapon_ri_flying_sword": "爆",
 	"weapon_ri_bone_spear": "斩", "weapon_ri_dark_edge": "斩",
 	"weapon_ri_earth_dragon": "爆", "weapon_ri_formation_pin": "阵",
 	"weapon_ri_flying_leaf_gu": "斩", "weapon_ri_moon_radiance": "爆",
@@ -58,6 +60,8 @@ const PATH_NATURE := {
 
 # Individual Gu can have a different nature from others on the same path.
 const GU_NATURE := {
+	"item_ri_sword_reach_gu": "风", "item_ri_sword_might_gu": "力",
+	"item_ri_sword_intent_gu": "音", "item_ri_sword_nurture_gu": "元",
 	"item_ri_sword_scabbard": "壁", "item_ri_sword_sword_coat_gu": "壁",
 	"item_ri_arm_bone_wings_gu": "风", "item_ri_iron_skin_gu": "壁",
 	"item_ri_soul_armor_gu": "壁", "item_ri_lightning_wing_gu": "风",
@@ -169,7 +173,7 @@ static func badge(run, id: String) -> String:
 static func eligible(run, id: String) -> bool:
 	if run.defs.weapons_by_id.has(id):
 		return true
-	if not run.defs.items_by_id.has(id) or id == "item_ri_eternal_aperture_gu":
+	if not run.defs.items_by_id.has(id) or id == "item_ri_eternal_aperture_gu" or run.defs.items_by_id[id].get("cosmetic", false):
 		return false
 	# Brewing ingredients are not Gu. The five ranks of liquor worm are.
 	return not id.begins_with("item_ri_liquor_") or id.begins_with("item_ri_liquor_worm_")

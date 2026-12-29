@@ -4,6 +4,7 @@ const CULT_V2 = preload("res://rules/brotato/cultivation_v2.gd")
 const WEAPON_KM = preload("res://rules/brotato/weapon_and_km.gd")
 const DAO = preload("res://rules/brotato/dao_traits.gd")
 const WILD_GU = preload("res://rules/brotato/wild_gu.gd")
+const SWORDS = preload("res://rules/brotato/sword_gu.gd")
 
 
 static func tick_weapons_and_kms(sim, sdt: float, manual_aim: bool, aim_world: Vector2) -> bool:
@@ -57,13 +58,20 @@ static func tick_weapons_and_kms(sim, sdt: float, manual_aim: bool, aim_world: V
 		has_attack = true
 		var w_origin: Vector2 = sim.weapon_world_pos(i)
 		var melee := str(fam_def.get("kind", "ranged")) == "melee" or weapon_id in WEAPON_KM.CENTERED_SLASH_WEAPONS
-		var centered := melee or weapon_id in ["weapon_ri_ice_blade", "weapon_ri_sword_split_light"]
+		var centered := melee or weapon_id in ["weapon_ri_ice_blade", "weapon_ri_sword_split_light", SWORDS.FLYING]
 		var reach := float(ws["range"])
 		var target_reach: float = float(WEAPON_KM.melee_reach(sim, weapon_id, i, reach)) if melee else reach
 		var ref_origin := ppos if centered else w_origin
 		var tgt: Dictionary = {}
 		var aim_pt := Vector2.ZERO
-		if is_guigu:
+		if weapon_id == SWORDS.FLYING:
+			if float(w_cds[i]) > 0.0 or (is_guigu and not guigu_held) or SWORDS.busy(sim, i):
+				continue
+			tgt = SWORDS.target_for(sim, reach, aim_world if is_guigu or manual_aim else Vector2.ZERO)
+			if tgt.is_empty():
+				continue
+			aim_pt = tgt.pos
+		elif is_guigu:
 			var gdir := (aim_world - ref_origin).normalized() if (aim_world != Vector2.ZERO and ref_origin.distance_squared_to(aim_world) > 16.0) else facing
 			if gdir.is_zero_approx():
 				gdir = Vector2.RIGHT
@@ -82,7 +90,10 @@ static func tick_weapons_and_kms(sim, sdt: float, manual_aim: bool, aim_world: V
 		var manual_melee_miss := false
 		if not is_guigu and manual_aim and melee and float(w_cds[i]) <= 0.0:
 			var spread: float = float(WEAPON_KM.WATER_DRAGON_SWEEP_OFFSET) if weapon_id == "weapon_ri_three_claw_water_dragon" else 0.0
-			manual_melee_miss = not bool(sim._has_melee_target(ppos.direction_to(aim_pt), target_reach, spread))
+			if weapon_id == SWORDS.BLADE:
+				manual_melee_miss = sim._nearest_enemy(ppos, target_reach).is_empty() and sim._nearest_pillar_target(ppos, target_reach).is_empty()
+			else:
+				manual_melee_miss = not bool(sim._has_melee_target(ppos.direction_to(aim_pt), target_reach, spread))
 		var desired_ang: float = facing.angle()
 		if not tgt.is_empty():
 			desired_ang = (aim_pt - ref_origin).angle()
@@ -106,7 +117,7 @@ static func tick_weapons_and_kms(sim, sdt: float, manual_aim: bool, aim_world: V
 				w_aim_ang[i] = fire_ang
 				w_ang[i] = fire_ang
 				ws["spread"] = float(ws.get("spread", 0.15)) * (0.42 if is_guigu else (0.60 if manual_aim else 0.72))
-				WEAPON_KM.fire_weapon(sim, i, w, ws, {"pos": tgt["pos"], "aim_pos": aim_pt})
+				WEAPON_KM.fire_weapon(sim, i, w, ws, {"pos": tgt["pos"], "aim_pos": aim_pt, "uid": tgt.get("uid", -1)})
 				if bool(run.is_weapon_overcast(i)):
 					sim._apply_overcast_backlash(i)
 					if bool(sim.player_dead):

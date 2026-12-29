@@ -18,11 +18,13 @@ const INITIAL_ARENAS: Array[String] = ["qingmao", "stone_forest"]
 const INITIAL_DIFFICULTIES: Array[String] = ["easy", "standard"]
 const INITIAL_CHAR_WEAPONS := {
 	"character_ri_fang_yuan_proto": ["weapon_ri_moon_blade", "weapon_ri_white_boar_gu"],
-	"character_ri_bai_ning_bing": ["weapon_ri_ice_blade", "weapon_ri_spiral_water_arrow"],
-	"character_ri_hei_lou_lan": ["weapon_ri_white_boar_gu", "weapon_ri_giant_spirit_body_gu"],
+	"character_ri_bai_ning_bing": ["weapon_ri_ice_blade", "weapon_ri_spiral_water_arrow", "weapon_ri_sword_gu", "weapon_ri_flying_sword"],
+	"character_ri_hei_lou_lan": ["weapon_ri_white_boar_gu", "weapon_ri_giant_spirit_body_gu", "weapon_ri_blade_gu"],
 }
 const EXTRA_CHAR_WEAPONS := {
 	"character_ri_fang_yuan_proto": ["weapon_ri_fire_snake", "weapon_ri_sword_split_light"],
+	"character_ri_bai_ning_bing": ["weapon_ri_sword_gu", "weapon_ri_flying_sword"],
+	"character_ri_hei_lou_lan": ["weapon_ri_blade_gu"],
 }
 
 const ARENA_NAMES := {
@@ -43,6 +45,9 @@ const GU_DISPLAY_NAMES := {
 	"weapon_ri_thunder_shield": "雷盾蛊",
 	"weapon_ri_fire_snake": "火蛇蛊",
 	"weapon_ri_sword_split_light": "分光剑蛊",
+	"weapon_ri_sword_gu": "剑蛊",
+	"weapon_ri_flying_sword": "飞剑蛊",
+	"weapon_ri_blade_gu": "刃蛊",
 	"weapon_ri_spiral_water_arrow": "螺旋水箭蛊",
 	"weapon_ri_giant_spirit_body_gu": "巨力蛊",
 	"weapon_ri_earth_blade_gu": "地刃蛊",

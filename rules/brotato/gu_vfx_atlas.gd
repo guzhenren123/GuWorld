@@ -114,7 +114,10 @@ const WEAPON_VFX := {
 	"weapon_ri_soul_howl": {"tex": "sheet:howl", "size": 112.0},
 	"weapon_ri_space_rift": {"tex": "sheet:space", "size": 78.0},
 	"weapon_ri_spiral_water_arrow": {"tex": "res://art/mod/vfx/spiral_water_arrow_proj.png", "size": 86.0},
-	"weapon_ri_sword_gu": {"tex": "res://art/mod/vfx/flying_sword.png", "size": 94.0},
+	# Blade geometry is drawn by SwordArt. Only preload the accompanying arc.
+	"weapon_ri_sword_gu": {"tex": "sheet:sword_turn", "size": 94.0},
+	"weapon_ri_blade_gu": {"tex": "sheet:sword_turn", "size": 128.0},
+	"weapon_ri_flying_sword": {"tex": "sheet:sword_turn", "size": 128.0},
 	"weapon_ri_sword_split_light": {"tex": "res://art/mod/vfx/jade_sword_cut.png", "size": 94.0},
 	"weapon_ri_three_claw_water_dragon": {"tex": "res://art/mod/vfx/water_dragon_sweep.png", "size": 118.0},
 	"weapon_ri_thunder_burst": {"tex": "res://art/mod/vfx/vfx_thunder_orb_proj.png", "size": 70.0},

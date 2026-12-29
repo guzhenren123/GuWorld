@@ -324,10 +324,14 @@ static func restore(run, raw: Variant, in_wave := false) -> bool:
 	if d.get("shop_offers") is Array:
 		run.shop_offers = (d["shop_offers"] as Array).duplicate(true)
 		for offer in run.shop_offers:
-			if not offer is Dictionary or not offer.has("path"):
+			if not offer is Dictionary or offer.is_empty():
 				continue
 			var id := str(offer.get("id", ""))
 			var definition: Dictionary = run.defs.weapons_by_id.get(id, run.defs.items_by_id.get(id, {}))
+			if definition.get("icon") == "" and offer.has("icon"):
+				offer["icon"] = ""
+			if not offer.has("path"):
+				continue
 			offer["path"] = str(definition.get("path", offer["path"]))
 			if offer.get("kind") == "item" and bool(run.is_utility_gu(id)):
 				offer["kind"] = "weapon"

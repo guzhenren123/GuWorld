@@ -35,6 +35,7 @@ func _initialize() -> void:
 func _run() -> void:
 	desk = Main.instantiate()
 	root.add_child(desk)
+	desk.get_window().focus_exited.disconnect(desk._blur)
 	desk.set_physics_process(false)
 	desk.bgm_player.enabled = false
 	desk.combat_audio.enabled = false
@@ -46,6 +47,8 @@ func _run() -> void:
 	_test_starters()
 	if "--hunt" in OS.get_cmdline_user_args():
 		_test_live_hunts()
+	if "--sword-hunt" in OS.get_cmdline_user_args():
+		_test_sword_hunts()
 	await _test_scene()
 	desk.queue_free()
 	await process_frame
@@ -296,6 +299,47 @@ func _test_live_hunts() -> void:
 					sim.step(0.025, _hunt_move(sim, hunt))
 				check(sim.event_state.get("wild_gu", {}).has("caught"), "%s / %s / %s" % [map.id, hero.id, weapon])
 	print("First-wave hunt scenarios: ", attempts)
+
+
+# Give each starter the same three seeds per map and keep playing after capture.
+func _test_sword_hunts() -> void:
+	const HEI := "character_ri_hei_lou_lan"
+	for pair in [[BAI, Gu.SWORDS.SWORD], [BAI, Gu.SWORDS.FLYING], [HEI, Gu.SWORDS.BLADE],
+			[BAI, "weapon_ri_ice_blade"], [HEI, BOAR]]:
+		var attempts := 0
+		var caught := 0
+		var survived := 0
+		for map in game.defs.arenas:
+			var cleared := false
+			for i in 3:
+				var seed_id := 817 + attempts
+				var sim := Arena.new(Run.new(game.defs, pair[0], pair[1], map.id, seed_id))
+				sim.visual_fx_enabled = false
+				sim.km_channel_enabled = true
+				attempts += 1
+				for tick in 1200:
+					if sim.player_dead or sim.wave_over:
+						break
+					var hunt: Dictionary = sim.event_state.get("wild_gu", {})
+					if not hunt.has("caught"):
+						sim.step(0.025, _hunt_move(sim, hunt))
+						continue
+					var near := sim._nearest_enemy(sim.player_pos, 100.0)
+					if not near.is_empty():
+						if sim.base_guard_cd <= 0.0:
+							sim.trigger_defense_gu()
+						if sim.right_skill_cd <= 0.0:
+							sim.trigger_right_skill(near.pos)
+					sim.step(0.025, Vector2.from_angle(sim.elapsed * 1.45))
+				var captured: bool = sim.event_state.get("wild_gu", {}).has("caught")
+				var alive := sim.wave_over and not sim.player_dead
+				caught += int(captured)
+				survived += int(alive)
+				cleared = cleared or (captured and alive)
+				if not alive or not captured:
+					print("%s / %s / seed %d caught=%s survived=%s" % [pair[1], map.id, seed_id, captured, alive])
+			check(cleared, "caught and survived at least once: %s / %s" % [pair[1], map.id])
+		print("%s n=%d survived=%d caught=%d" % [pair[1], attempts, survived, caught])
 
 
 func _hunt_move(sim: Arena, hunt: Dictionary) -> Vector2:

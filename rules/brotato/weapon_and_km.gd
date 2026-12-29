@@ -8,6 +8,7 @@ const GU_VFX = preload("res://rules/brotato/gu_vfx_atlas.gd")
 const TEN_PATHS = preload("res://rules/brotato/ten_path_combat.gd")
 const CUSTOM_KM = preload("res://rules/brotato/custom_km_builder.gd")
 const WOVEN = preload("res://rules/brotato/woven_combat.gd")
+const SWORDS = preload("res://rules/brotato/sword_gu.gd")
 const KILLER_HIT := {"killer_move": true}
 const WATER_DRAGON_SWEEP_OFFSET := 0.28
 const CENTERED_SLASH_WEAPONS := [
@@ -40,6 +41,7 @@ static func _kb_px(ws: Dictionary, base_min: float = 95.0) -> float:
 
 
 static func tick_items_and_allies(sim: Object, dt: float) -> void:
+	SWORDS.tick(sim, dt)
 	var run: Object = sim.run
 	var ppos: Vector2 = sim.player_pos
 	var rt: Dictionary = sim.item_runtime
@@ -218,6 +220,12 @@ static func fire_weapon(sim: Object, slot: int, w_entry: Dictionary, ws: Diction
 	var wd: Dictionary = sim.run.defs.weapons_by_id.get(wid, {})
 	if bool(wd.get("utility", false)):
 		return
+	if wid in [SWORDS.SWORD, SWORDS.FLYING]:
+		if not is_same(sim.sword_owners.get(slot), w_entry):
+			SWORDS.sync_slots(sim)
+		if wid == SWORDS.FLYING and (target.is_empty() or SWORDS.busy(sim, slot)):
+			return
+		sim.sword_owners[slot] = w_entry
 	var path: String = str(w_entry.get("path", wd.get("path", "moon")))
 	var ppos: Vector2 = sim.player_pos
 	var w_orb: Vector2 = sim.weapon_world_pos(slot)
@@ -246,6 +254,14 @@ static func fire_weapon(sim: Object, slot: int, w_entry: Dictionary, ws: Diction
 	if wid == "weapon_ri_sword_split_light":
 		sim.on_weapon_fire(slot, melee_dir, false)
 		TEN_PATHS.fire(sim, "sword", raw_tpos, base_dmg, rng_px, false, wopts, slot)
+		return
+	if wid == SWORDS.BLADE:
+		sim.on_weapon_fire(slot, melee_dir, true)
+		SWORDS.sweep(sim, rng_px, base_dmg, wopts)
+		return
+	if wid == SWORDS.FLYING:
+		sim.on_weapon_fire(slot, melee_dir, false)
+		SWORDS.launch(sim, slot, target, ws, base_dmg, wopts)
 		return
 
 	# 1. 万我 (Myriad Self: spawns strength phantoms up to 12)
@@ -323,24 +339,28 @@ static func fire_weapon(sim: Object, slot: int, w_entry: Dictionary, ws: Diction
 			sim._fire_single_proj(w_orb, aim_dir.rotated(float(la)), float(ws["projectile_speed"]), base_dmg, rng_px, int(ws["piercing"]) + 2, Color("7fd47c"), path, 0.0, 0, 0.0, "res://art/mod/vfx/vfx_flying_leaf_proj.png", true, kb_px * 0.85, 74.0, "", extra)
 		return
 
-	# 9. 剑蛊 (Sword Gu: 1~4 tier-scaled returning swords + Scabbard speed + Sharpener 3rd-volley Sword Array!)
-	if wid == "weapon_ri_flying_sword" or wid == "weapon_ri_jade_sword" or wid == "weapon_ri_sword_gu":
-		sim.on_weapon_fire(slot, aim_dir, false, 120.0)
-		var sw_cnt := clampi(1 + wtier, 1, 4) if wid == "weapon_ri_sword_gu" else maxi(1, int(ws["nb_projectiles"]))
+	# 9. 剑蛊: both stances count toward the existing three-cast sword array.
+	if wid == SWORDS.SWORD or wid == "weapon_ri_jade_sword":
+		var close := wid == SWORDS.SWORD and bool(sim._has_melee_target(melee_dir, SWORDS.close_reach(sim.run, wopts.rank)))
+		sim.on_weapon_fire(slot, melee_dir if close else aim_dir, close, 120.0)
+		var sw_cnt := clampi(1 + wtier, 1, 4) if wid == SWORDS.SWORD else maxi(1, int(ws["nb_projectiles"]))
 		var has_scab := int(sim.run.items.get("item_ri_sword_scabbard", 0)) > 0
 		var sw_spd := float(ws["projectile_speed"]) * (1.20 if has_scab else 1.0)
-		var extra := wopts.duplicate()
-		extra["return_speed_mult"] = 1.25 if has_scab else 1.0
-		for si in range(sw_cnt):
-			var sw_off := (float(si) - float(sw_cnt - 1) * 0.5) * 0.14
-			sim._fire_single_proj(w_orb, aim_dir.rotated(sw_off), sw_spd, base_dmg, rng_px, int(ws["piercing"]) + 1, Color("d6ecff"), path, 0.0, int(ws["bounce"]), 0.0, "res://art/mod/vfx/flying_sword.png", true, kb_px, 94.0, "", extra)
+		if close:
+			SWORDS.close_cut(sim, slot, melee_dir, ws, wopts)
+		else:
+			var extra := wopts.duplicate()
+			extra["return_speed_mult"] = 1.25 if has_scab else 1.0
+			for si in range(sw_cnt):
+				var sw_off := (float(si) - float(sw_cnt - 1) * 0.5) * 0.14
+				sim._fire_single_proj(w_orb, aim_dir.rotated(sw_off), sw_spd, base_dmg, rng_px, int(ws["piercing"]) + 1, Color("d6ecff"), path, 0.0, int(ws["bounce"]), 0.0, rec_tex, true, kb_px, 94.0, "", extra)
 		if has_scab and int(sim.run.items.get("item_ri_sword_sharpener", 0)) > 0:
 			var sc_n := (int(rt.get("sw_arr_%d" % slot, 0)) + 1) % 3
 			rt["sw_arr_%d" % slot] = sc_n
 			if sc_n == 0:
 				for ai in range(6):
 					var adir := aim_dir.rotated((float(ai) - 2.5) * 0.24)
-					sim._fire_single_proj(ppos, adir, sw_spd * 1.1, base_dmg * 0.72, rng_px * 1.1, 2, Color("d6ecff"), "sword", 0.0, 0, 0.0, "res://art/mod/vfx/flying_sword.png", false, 110.0, 88.0, "", wopts)
+					sim._fire_single_proj(ppos, adir, sw_spd * 1.1, base_dmg * 0.72, rng_px * 1.1, 2, Color("d6ecff"), "sword", 0.0, 0, 0.0, rec_tex, false, 110.0, 88.0, "", wopts)
 				sim._spawn_float(ppos + Vector2(0, -34), "万剑归宗!", Color("d6ecff"))
 		return
 

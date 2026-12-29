@@ -110,8 +110,8 @@ func _test_catalog_and_assets() -> void:
 	var cat := ModCatalog.new()
 	check(cat.load_all(), "load mod catalog")
 	check(cat.characters.size() == 3, "3 mod characters")
-	check(cat.weapons.size() == 97, "97 attack and utility Gu families share the combat slots")
-	check(cat.items.size() == 94, "94 mod items include the lotus and aperture fortification")
+	check(cat.weapons.size() == 99, "99 attack and utility Gu families share the combat slots")
+	check(cat.items.size() == 104, "104 mod items include the sword supports and pattern disc")
 	check(cat.killer_moves.size() == 25, "25 killer moves")
 	check(cat.arenas.size() == 7, "7 arenas")
 	check((cat.paths.get("names", {}) as Dictionary).size() == 39, "39 dao paths")
@@ -125,7 +125,10 @@ func _test_catalog_and_assets() -> void:
 		check(ipath != "" and FileAccess.file_exists(ipath), "item icon exists: " + ipath)
 	for w in cat.weapons:
 		var wpath := str(w.get("icon", ""))
-		check(wpath != "" and FileAccess.file_exists(wpath), "weapon icon exists: " + wpath)
+		if w.id == "weapon_ri_flying_sword":
+			check(w.get("icon") == "", "flying sword has an intentionally empty icon")
+		else:
+			check(wpath != "" and FileAccess.file_exists(wpath), "weapon icon exists: " + wpath)
 	for km in cat.killer_moves:
 		var kpath := str(km.get("icon", ""))
 		check(kpath != "" and FileAccess.file_exists(kpath), "km icon exists: " + kpath)

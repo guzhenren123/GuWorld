@@ -498,7 +498,7 @@ func add_item(item_id: String, count: int = 1) -> bool:
 	if not item_order.has(item_id):
 		item_order.append(item_id)
 	var path: String = str(item.get("path", "general"))
-	if defs.paths.get("names", {}).has(path):
+	if not item.get("cosmetic", false) and defs.paths.get("names", {}).has(path):
 		CULT_V2.add_proficiency(cult, path, 6.0, false)
 	refresh_killer_moves()
 	return true
@@ -633,9 +633,10 @@ func diverse_path_count() -> int:
 	for w in weapons:
 		seen[str(w.get("path", ""))] = true
 	for iid in items.keys():
-		if is_utility_gu(str(iid)):
+		var item: Dictionary = defs.items_by_id.get(iid, {})
+		if is_utility_gu(str(iid)) or item.get("cosmetic", false):
 			continue
-		var p: String = str((defs.items_by_id.get(iid, {}) as Dictionary).get("path", ""))
+		var p := str(item.get("path", ""))
 		if defs.paths.get("names", {}).has(p):
 			seen[p] = true
 	for p in insight.keys():

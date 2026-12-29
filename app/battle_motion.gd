@@ -78,6 +78,10 @@ func before_step(sim: Sim, allow_projectile_trails := true) -> void:
 	for objects in [sim.enemies, sim.allies, sim.pickups, sim.enemy_shots, sim.fx_floats]:
 		for obj in objects:
 			obj["_draw_from"] = obj["pos"]
+	if sim.weapon_runtime.has("sword_flights"):
+		for flight in sim.weapon_runtime.sword_flights.values():
+			for blade in flight.blades:
+				blade["_draw_from"] = blade.pos
 	var keep_trail := allow_projectile_trails and sim.visual_fx_enabled and projectile_trail_opacity(sim.projectiles.size()) > 0.02
 	for projectile in sim.projectiles:
 		projectile["_draw_from"] = projectile["pos"]

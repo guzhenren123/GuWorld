@@ -164,6 +164,15 @@ static func _available_aux_count(run, gu_id: String, equipped: Dictionary) -> in
 	return int(run.items.get(gu_id, 0))
 
 
+static func _aux_error(run, id: String) -> String:
+	var definition := _gu_def(run, id)
+	if definition.is_empty():
+		return "包含未知辅蛊定义"
+	if definition.get("cosmetic", false):
+		return "「%s」仅改变外观，不能用作辅蛊" % _gu_name(run, id)
+	return ""
+
+
 static func validate_and_preview(run, draft: Dictionary, stats := {}, require_active := false, check_only := false) -> Dictionary:
 	var morph := str(draft.get("morphology", "cone"))
 	if not MORPHOLOGIES.has(morph):
@@ -209,8 +218,9 @@ static func validate_and_preview(run, draft: Dictionary, stats := {}, require_ac
 		var role := str(entry.get("role", "finisher")) if entry is Dictionary else "finisher"
 		if not AUX_ROLES.has(role):
 			return {"ok": false, "reason": "未知辅蛊用途"}
-		if gid.is_empty() or _gu_def(run, gid).is_empty():
-			return {"ok": false, "reason": "包含未知辅蛊定义"}
+		var error := _aux_error(run, gid)
+		if not error.is_empty():
+			return {"ok": false, "reason": error}
 		var avail := _available_aux_count(run, gid, equipped)
 		var next_need := int(used.get(gid, 0)) + 1
 		if next_need > avail:
@@ -307,7 +317,7 @@ static func matches_strict_components(run, km: Dictionary, require_activatable: 
 	for gid in need.keys():
 		var required_n := int(need[gid])
 		var avail := _available_aux_count(run, str(gid), equipped)
-		if avail < required_n:
+		if avail < required_n or not _aux_error(run, gid).is_empty():
 			missing.append(_gu_name(run, str(gid)))
 	return {"ok": missing.is_empty(), "missing": missing}
 
@@ -331,8 +341,12 @@ static func from_blueprint(run, bp: Dictionary) -> Dictionary:
 	if not bp.get("aux_list") is Array or bp.aux_list.size() < 1 or bp.aux_list.size() > 3:
 		return {"ok": false, "reason": "无效的辅蛊数量"}
 	for part in bp.aux_list:
-		if not part is Dictionary or not AUX_ROLES.has(part.get("role")) or _gu_def(run, str(part.get("gu_id", ""))).is_empty():
+		if not part is Dictionary or not AUX_ROLES.has(part.get("role")):
 			return {"ok": false, "reason": "未知的辅蛊或用途"}
+		# Invalid components must never enter the recoverable missing-Gu draft below.
+		var error := _aux_error(run, str(part.get("gu_id", "")))
+		if not error.is_empty():
+			return {"ok": false, "reason": error}
 	# Never accept inherited mastery, damage or an activation flag from a blueprint.
 	var res := validate_and_preview(run, to_blueprint(bp))
 	if bool(res["ok"]):

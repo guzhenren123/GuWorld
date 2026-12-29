@@ -110,6 +110,9 @@ static func draw_setup(game, ui: CanvasItem, paint, vp: Vector2) -> void:
 			"weapon_ri_moon_blade": fighting = "右键连斩"
 			"weapon_ri_white_boar_gu": fighting = "近战淬体"
 			"weapon_ri_ice_blade": fighting = "周身旋扫"
+			"weapon_ri_sword_gu": fighting = "近斩远御"
+			"weapon_ri_flying_sword": fighting = "定点弧斩"
+			"weapon_ri_blade_gu": fighting = "周身横扫"
 		var sub_txt := ("%s·%s" % [str(defs.paths.get("names", {}).get(wpath, "")), fighting]) if w_unlocked else "未解锁 · 点击查看"
 		var icon_sz := 44.0 if sw_compact else 56.0
 		var tx_off := 48.0 if sw_compact else 64.0

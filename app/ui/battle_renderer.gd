@@ -7,6 +7,7 @@ const BATTLE_ART = preload("res://app/battle_art.gd")
 const GU_ATTACK_ART = preload("res://app/gu_attack_art.gd")
 const GU_SIGNATURE_ART = preload("res://app/gu_signature_art.gd")
 const ICE_BLADE_ART = preload("res://app/ice_blade_art.gd")
+const SWORD_ART = preload("res://app/sword_art.gd")
 const EXTREME_ART = preload("res://app/extreme_art.gd")
 
 const HUD_AQUA := Color("94dcb9")
@@ -676,6 +677,9 @@ static func draw_wave(game, ui: CanvasItem, paint, vp: Vector2, floor_override :
 		var vel: Vector2 = p["vel"]
 		var color: Color = p["color"]
 		var dir := Vector2(vel.x, vel.y * float(depth_cam.slope)).normalized() if is_25d else vel.normalized()
+		if p.get("wopts", {}).get("gu_id") == SWORD_ART.SWORDS.SWORD:
+			SWORD_ART.draw_volley(ui, pp, dir, dsz, run, opacity, trail_opacity if show_fx else 0.0)
+			continue
 		if show_fx and paint.enabled and (p["path"] != "sword" or p.get("wopts", {}).has("gu_id")):
 			if GU_ATTACK_ART.draw_projectile(ui, paint, p, pp, pwp, depth_cam, proj_elev, dsz, opacity,
 					float(motion.time), trail_opacity * (1.0 - pressure * 0.66)):
@@ -707,6 +711,8 @@ static func draw_wave(game, ui: CanvasItem, paint, vp: Vector2, floor_override :
 	var gu_elev := 38.0 if is_25d else 0.0
 	for i in range(run.weapons.size()):
 		var wd: Dictionary = run.defs.weapons_by_id.get(str(run.weapons[i]["id"]), {})
+		if run.weapons[i].id == SWORD_ART.SWORDS.FLYING:
+			continue # This slot's swords are drawn at their actual orbit / flight positions.
 		var wpos: Vector2
 		var rot: float
 		var flip_y: bool
@@ -896,6 +902,9 @@ static func _draw_transient_fx(game, ui: CanvasItem, paint, view: Rect2, cam, pr
 			continue
 		var diameter := radius * 2.0 * lerpf(1.13, 0.54, life * life)
 		var color: Color = ring["color"]
+		if is_cam and ring.get("gu_id") == SWORD_ART.SWORDS.BLADE:
+			SWORD_ART.draw_cut(ui, cam, ring, life, true)
+			continue
 		if tex == GU_VFX.ICE_BLADE_SWEEP:
 			if show_fx:
 				ICE_BLADE_ART.draw_release(ui, paint, cam, ring, 1.0 - life)
@@ -945,6 +954,9 @@ static func _draw_transient_fx(game, ui: CanvasItem, paint, view: Rect2, cam, pr
 		var dir: Vector2 = slash["dir"]
 		var life := clampf((float(slash["left"]) + float(motion.fx_lag)) / maxf(0.01, float(slash["max_left"])), 0.0, 1.0)
 		var color: Color = slash["color"]
+		if is_cam and slash.get("gu_id") == SWORD_ART.SWORDS.SWORD:
+			SWORD_ART.draw_cut(ui, cam, slash, life, false)
+			continue
 		if show_fx and paint.enabled and slash.get("path") != "sword":
 			if GU_ATTACK_ART.draw_slash(ui, paint, cam, slash, 1.0 - life):
 				continue
@@ -960,6 +972,8 @@ static func _draw_transient_fx(game, ui: CanvasItem, paint, view: Rect2, cam, pr
 
 	if show_fx and paint.enabled:
 		_draw_gu_tethers(game, ui, paint, view, cam)
+	if is_cam:
+		SWORD_ART.draw_flights(game, ui, cam)
 
 
 static func _draw_gu_ally(game, ui: CanvasItem, paint, ally: Dictionary, screen: Vector2, scale_factor: float) -> void:

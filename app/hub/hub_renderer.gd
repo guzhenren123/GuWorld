@@ -7,6 +7,7 @@ const GU_VFX = preload("res://rules/brotato/gu_vfx_atlas.gd")
 const GU_ATTACK_ART = preload("res://app/gu_attack_art.gd")
 const BATTLE_ART = preload("res://app/battle_art.gd")
 const BATTLE_RENDERER = preload("res://app/ui/battle_renderer.gd")
+const SWORD_ART = preload("res://app/sword_art.gd")
 
 const HUB_LIGHTING := {
 	"tint": Vector3(0.95, 0.96, 0.94),
@@ -26,6 +27,15 @@ static func _cmp_item(a: Dictionary, b: Dictionary) -> bool:
 	return ay < by
 
 
+static func begin_frame(ctrl, vp: Vector2, depth_25d: bool) -> void:
+	var sim = ctrl.hub_sim.sim
+	var motion = ctrl.motion
+	motion.sync_if_needed(sim)
+	var shake: Vector2 = motion.shake if bool(ctrl.show_fx) and int(ctrl.detail) > 0 else Vector2.ZERO
+	ctrl.depth_cam.begin_frame(vp, sim.arena_rect, motion.player, shake, depth_25d)
+	ctrl.last_vp = vp
+
+
 static func prepare_layers(ctrl, paint, vp: Vector2, ground_node: Node2D, telegraph_node: Node2D,
 		shadow_node: Node2D, actors_node: Node2D, depth_25d: bool) -> Dictionary:
 	var hs = ctrl.hub_sim
@@ -38,10 +48,7 @@ static func prepare_layers(ctrl, paint, vp: Vector2, ground_node: Node2D, telegr
 		shadow_node.visible = false
 		actors_node.visible = false
 		return {}
-	motion.sync_if_needed(sim)
-	var shake: Vector2 = motion.shake if bool(ctrl.show_fx) and int(ctrl.detail) > 0 else Vector2.ZERO
-	depth_cam.begin_frame(vp, sim.arena_rect, motion.player, shake, true)
-	ctrl.last_vp = vp
+	begin_frame(ctrl, vp, true)
 
 	var tex: Texture2D = paint._texture(HUB_SIM.HUB_GROUND_TEX) if paint.enabled else null
 	var light_wp: Vector2 = motion.player
@@ -259,6 +266,9 @@ static func draw_overlay_fx(ctrl, ui: CanvasItem, paint, vp: Vector2, th) -> voi
 		var vel: Vector2 = p["vel"]
 		var color: Color = p["color"]
 		var dir := Vector2(vel.x, vel.y * float(depth_cam.slope)).normalized() if is_25d else vel.normalized()
+		if p.get("wopts", {}).get("gu_id") == SWORD_ART.SWORDS.SWORD:
+			SWORD_ART.draw_volley(ui, pp, dir, dsz, hs.hub_run, 1.0, 0.7 if show_fx else 0.0)
+			continue
 		if show_fx and paint.enabled and (str(p.get("path", "")) != "sword" or (p.get("wopts", {}) as Dictionary).has("gu_id")):
 			if GU_ATTACK_ART.draw_projectile(ui, paint, p, pp, pwp, depth_cam, proj_elev, dsz, 1.0, float(motion.time), 0.7):
 				continue
@@ -272,6 +282,8 @@ static func draw_overlay_fx(ctrl, ui: CanvasItem, paint, vp: Vector2, th) -> voi
 	# 主角身旁浮游蛊虫
 	var gu_elev := 38.0 if is_25d else 0.0
 	for i in range(hs.hub_run.weapons.size()):
+		if hs.hub_run.weapons[i].id == SWORD_ART.SWORDS.FLYING:
+			continue
 		var wd: Dictionary = hs.hub_run.defs.weapons_by_id.get(str(hs.hub_run.weapons[i]["id"]), {})
 		var wpos: Vector2 = depth_cam.project(sim.weapon_world_pos(i), gu_elev)
 		var rot: float = float(sim.weapon_aim_angles[i]) if i < sim.weapon_aim_angles.size() else 0.0

@@ -6,7 +6,7 @@ if not exist "%G%" set "G=godot"
 set "APPDATA=%CD%\.tools\testdata"
 if not exist "%APPDATA%" mkdir "%APPDATA%"
 set "LOG=%APPDATA%\test-%RANDOM%.log"
-for %%S in (brotato gu_combat save_resume heroes enemy_art depth_25d transitions hub_lobby dungeon_core dungeon_p0 dungeon_rules dungeon_journey refinement_transactions combat_regressions meta_transactions meta_progression android_mobile killer_weave killer_editor cultivation_ui expedition_ui) do (
+for %%S in (brotato gu_combat sword_gu save_resume heroes enemy_art depth_25d transitions hub_lobby dungeon_core dungeon_p0 dungeon_rules dungeon_journey refinement_transactions combat_regressions meta_transactions meta_progression android_mobile killer_weave killer_editor cultivation_ui expedition_ui) do (
   echo Testing %%S
   "%G%" --headless --path . --script res://tests/%%S.gd --quit-after 360 >"%LOG%" 2>&1
   if errorlevel 1 goto failed
@@ -19,7 +19,7 @@ if errorlevel 1 goto failed
 type "%LOG%"
 findstr /C:"ERROR:" "%LOG%" >nul && exit /b 1
 if /I "%~1"=="--capture" (
-  for %%S in (gu_combat save_resume depth_25d dungeon_journey transitions cultivation_ui expedition_ui killer_editor) do (
+  for %%S in (gu_combat sword_gu save_resume depth_25d dungeon_journey transitions cultivation_ui expedition_ui killer_editor) do (
     echo Testing rendered %%S captures
     if "%%S"=="transitions" (
       "%G%" --path . --script res://tests/%%S.gd -- --capture >"%LOG%" 2>&1

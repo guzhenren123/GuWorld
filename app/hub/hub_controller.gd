@@ -316,7 +316,9 @@ func draw_actors(ui: CanvasItem, paint, vp: Vector2, heroes, th) -> void:
 
 func render_ui(desk, brotato) -> void:
 	var vp: Vector2 = desk.get_viewport_rect().size
-	last_vp = vp
+	# Flat mode draws the entire courtyard here, without prepare_25d_layers.
+	if not brotato.depth_25d and hub_sim.sim != null:
+		HUB_RENDERER.begin_frame(self, vp, false)
 	hits.clear()
 	HUB_RENDERER.draw_overlay_fx(self, desk, desk.art, vp, brotato.th)
 	HUB_VIEW.draw_hud(self, desk, brotato, vp, bool(brotato.touch_ui_active))

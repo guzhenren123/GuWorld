@@ -4,6 +4,7 @@ const CULT_V2 = preload("res://rules/brotato/cultivation_v2.gd")
 const SOUL = preload("res://rules/brotato/soul_system.gd")
 const EXTREME = preload("res://rules/brotato/extreme_system.gd")
 const WEAPON_KM = preload("res://rules/brotato/weapon_and_km.gd")
+const SWORDS = preload("res://rules/brotato/sword_gu.gd")
 const GU_VFX = preload("res://rules/brotato/gu_vfx_atlas.gd")
 const WILD_GU = preload("res://rules/brotato/wild_gu.gd")
 const CUSTOM_KM = preload("res://rules/brotato/custom_km_builder.gd")
@@ -298,6 +299,16 @@ static func trigger_right_skill(sim, aim_world: Vector2 = Vector2.ZERO) -> bool:
 	var wdef: Dictionary = run.defs.weapons_by_id.get(wid, {})
 	var ws: Dictionary = run.effective_weapon_stats(atk_slot, sim.cached_stats)
 	var path := str(w.get("path", wdef.get("path", "moon")))
+	var sword_target := {}
+	if wid in [SWORDS.SWORD, SWORDS.FLYING]:
+		SWORDS.sync_slots(sim)
+		if SWORDS.busy(sim, atk_slot):
+			sim._spawn_fail_hint("歇剑中" if SWORDS.resting(sim, atk_slot) else "飞剑未归")
+			return false
+		sword_target = SWORDS.target_for(sim, ws.range, aim_world if aim_world != Vector2.ZERO else sim.aim_world_pos)
+		if sword_target.is_empty():
+			sim._spawn_fail_hint("剑程内无目标")
+			return false
 	var ess_cost: float = float(run.weapon_essence_cost(atk_slot, ws)) * 1.4
 	if not bool(sim._spend_essence(ess_cost, path)):
 		sim._spawn_fail_hint("真元不足")
@@ -306,6 +317,8 @@ static func trigger_right_skill(sim, aim_world: Vector2 = Vector2.ZERO) -> bool:
 	var facing: Vector2 = sim.facing_dir
 	var aim_pos: Vector2 = sim.aim_world_pos
 	var target_pt := aim_world if (aim_world != Vector2.ZERO and aim_world.distance_squared_to(ppos) > 16.0) else (aim_pos if aim_pos != Vector2.ZERO else (ppos + facing * 220.0))
+	if not sword_target.is_empty():
+		target_pt = sword_target.pos
 	var dir := ppos.direction_to(target_pt)
 	if dir.is_zero_approx():
 		dir = facing if not facing.is_zero_approx() else Vector2.RIGHT
@@ -320,7 +333,15 @@ static func trigger_right_skill(sim, aim_world: Vector2 = Vector2.ZERO) -> bool:
 	var col: Color = run.path_color(path)
 	var melee := str(wdef.get("kind", "ranged")) == "melee" or wid in WEAPON_KM.CENTERED_SLASH_WEAPONS
 	var vfx_spec: Dictionary = GU_VFX.resolve_weapon(wid, path, str(wdef.get("kind", "ranged")))
-	if wid in ["weapon_ri_moon_blade", "weapon_ri_moon_radiance"]:
+	if wid in [SWORDS.SWORD, SWORDS.FLYING, SWORDS.BLADE]:
+		var opts := WEAPON_KM._wopts(ws)
+		opts.gu_id = wid
+		opts.rank = run.get_weapon_gu_rank(w)
+		if wid == SWORDS.BLADE:
+			SWORDS.sweep(sim, float(ws.range) * 1.45, dmg * 1.55, opts, mom_ratio >= 0.60)
+		else:
+			SWORDS.launch(sim, atk_slot, sword_target, ws, dmg * 1.85, opts)
+	elif wid in ["weapon_ri_moon_blade", "weapon_ri_moon_radiance"]:
 		WEAPON_KM.moon_volley(sim, w, ws, dir, dmg, mom_ratio >= 0.60)
 	elif wid == "weapon_ri_ice_blade":
 		melee = true

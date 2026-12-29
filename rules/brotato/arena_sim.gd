@@ -100,6 +100,8 @@ var weapon_lunge: Array[Vector2] = []
 var weapon_swing_t: Array[float] = []
 var weapon_swing_dir: Array[float] = []
 var weapon_runtime: Dictionary = {}
+# Identity only: rebinding after load avoids saving a second copy of each weapon.
+var sword_owners := {}
 var item_runtime: Dictionary = {}
 var trait_state: Dictionary = {}
 var trait_temp_stats: Dictionary = {}
@@ -239,6 +241,10 @@ func rewind_with_cicada():
 
 
 func _sync_weapon_arrays() -> void:
+	if weapon_cds.size() > run.weapons.size():
+		for slots in [weapon_cds, weapon_cd_max, weapon_angles, weapon_aim_angles, weapon_recoil,
+				weapon_lunge, weapon_swing_t, weapon_swing_dir]:
+			slots.resize(run.weapons.size())
 	while weapon_cds.size() < run.weapons.size():
 		var idx := weapon_cds.size()
 		var start_delay := 0.0 if run.is_utility_gu(str(run.weapons[idx]["id"])) else 0.08 * float(idx)
@@ -1217,6 +1223,8 @@ func _damage_enemy(e: Dictionary, raw_dmg: float, allow_crit: bool, trigger_trai
 	_spawn_damage_label(e, dmg, Color("ff9e58") if flaw_hit else (Color("ffe875") if is_crit else Color.WHITE), is_crit)
 
 	if trigger_traits:
+		if path == "sword" and dmg > 0.0 and not is_dummy:
+			WEAPON_KM.SWORDS.hone(self)
 		DAO.on_player_hit_enemy(self, e, dmg, is_crit, before_hp, path)
 		# Extreme Physique Hit Triggers
 		if EXTREME.is_active_extreme(run.cult):
@@ -1622,6 +1630,9 @@ func _spawn_slash_arc(center: Vector2, dir: Vector2, radius: float, dmg: float, 
 		if float(e.hp) > 0.0 and _in_melee_arc(center, dir, radius, e["pos"]):
 			hits += 1
 			_damage_enemy(e, dmg, true, true, path, sl_s, 0.0, center, kb_px, weapon_opts)
+			if weapon_opts.has("sword_intent") and float(e.hp) > 0.0:
+				_damage_enemy(e, weapon_opts.sword_intent, false, false, path, 0.0, 0.0, center, 0.0,
+					{"gu_id": weapon_opts.gu_id, "rank": weapon_opts.rank})
 	for pil in event_state.get("pillars", []):
 		if bool(pil["alive"]) and _in_melee_arc(center, dir, radius, pil["pos"]):
 			damage_arena_prop(pil, dmg)

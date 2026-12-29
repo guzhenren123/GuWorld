@@ -5,6 +5,7 @@ const SOUL = preload("res://rules/brotato/soul_system.gd")
 const EXTREME = preload("res://rules/brotato/extreme_system.gd")
 const ARENA = preload("res://rules/brotato/arena_sim.gd")
 const SKILLS = preload("res://rules/brotato/weapon_and_km.gd")
+const SWORDS = preload("res://rules/brotato/sword_gu.gd")
 const WILD = preload("res://rules/brotato/wild_gu.gd")
 
 enum Layout { MINIMAL, DIAMONDS, READABLE }
@@ -343,7 +344,7 @@ func _draw_guigu_skills(ui: CanvasItem, paint, game, vp: Vector2, layout: int, r
 	if not atk_icon.is_empty():
 		paint.draw_file(ui, atk_icon, g1_sub - Vector2(0, 1), Vector2.ONE * 27.0,
 			Color.WHITE if atk_cd <= 0.05 else Color(0.72, 0.77, 0.76, 0.72))
-	else:
+	elif atk_slot < 0:
 		th.txt_center(ui, "ui_bold", Rect2(g1_sub - Vector2(18, 10), Vector2(36, 20)), "拳", 13, GOLD)
 	_trace_progress(ui, _diamond(g1_sub, sub_r - Vector2.ONE * 2.0), atk_fill, GOLD if mom_hot else atk_col, 1.8)
 	_role_tag(ui, th, g1_sub, sub_r, ("攻×%d" % atk_slots.size()) if atk_slots.size() >= 2 else "攻", atk_col)
@@ -357,6 +358,13 @@ func _draw_guigu_skills(ui: CanvasItem, paint, game, vp: Vector2, layout: int, r
 	var r_max := maxf(0.01, float(sim.right_skill_cd_max))
 	var fallback_ready: bool = atk_slot >= 0 and r_cd <= 0.0 and not WILD.refining(sim) and not sim.is_channeling_km() \
 		and run.can_activate_weapon(atk_slot) and sim.can_spend_essence(run.weapon_essence_cost(atk_slot, run.effective_weapon_stats(atk_slot, sim.cached_stats)) * 1.4)
+	var sword_block := ""
+	if fallback_ready and atk_id in [SWORDS.SWORD, SWORDS.FLYING]:
+		if SWORDS.busy(sim, atk_slot):
+			sword_block = "歇剑中" if SWORDS.resting(sim, atk_slot) else "未归鞘"
+		elif SWORDS.target_for(sim, run.effective_weapon_stats(atk_slot, sim.cached_stats).range, Vector2.ZERO).is_empty():
+			sword_block = "无目标"
+		fallback_ready = sword_block.is_empty()
 	var active_km: Dictionary = run.killer_moves[sel_km] if not run.killer_moves.is_empty() else {}
 	if not active_km.is_empty():
 		var km_st := _skill_state(game, active_km)
@@ -394,12 +402,24 @@ func _draw_guigu_skills(ui: CanvasItem, paint, game, vp: Vector2, layout: int, r
 				fposmod(float(sim.elapsed) * 1.4, 1.0), Color(GOLD, 0.72), 2.0)
 		_cooldown_mask(ui, g1, main_r - Vector2.ONE * 2.0, r_cd / r_max)
 		var r_txt := "%.1fs" % r_cd if r_cd > 0.05 else ("意%d%%" % roundi(momentum * 100.0) if momentum >= 0.1 else "散手")
+		if sword_block != "":
+			r_txt = sword_block
 		th.txt_center(ui, "ui_bold", Rect2(g1.x - 24, g1.y + 9, 48, 15), r_txt, 10, GOLD if (r_ready and mom_hot) else TEXT)
 		var label := "散手杀招" if atk_slot >= 0 else "左键搏杀"
 		if atk_id in ["weapon_ri_moon_blade", "weapon_ri_moon_radiance"]:
 			label = "三连月刃" if mom_hot else "双月连斩"
 		elif atk_id == "weapon_ri_ice_blade":
 			label = "冰刃旋扫"
+		elif atk_id == SWORDS.SWORD:
+			label = SWORDS.FORMS[run.get_weapon_gu_rank(run.weapons[atk_slot]) - 1]
+			if SWORDS.has_gu(run, "item_ri_sword_intent_gu"):
+				label += " · %d/3" % SWORDS.intent_charge(sim, atk_slot)
+		elif atk_id == SWORDS.FLYING:
+			label = "御剑弧斩"
+			if SWORDS.has_gu(run, "item_ri_sword_nurture_gu"):
+				label = "剑饵 %d/%d" % [int(sim.item_runtime.get("sword_bait", 2)), SWORDS.MAX_BAIT]
+		elif atk_id == SWORDS.BLADE:
+			label = "横扫清弹" if mom_hot else "横扫千军"
 		elif atk_id == "weapon_ri_white_boar_gu":
 			var power := int(run.cult.get("boar_strength", 0))
 			label = "一猪之力" if power >= 3 else "淬体 %d/3" % power
@@ -681,6 +701,8 @@ static func _slot_block_tag(game, slot: int, cd: float) -> String:
 		return "越阶"
 	if run.is_weapon_hungry(slot):
 		return "欠粮"
+	if run.weapons[slot].id == SWORDS.FLYING and SWORDS.busy(sim, slot):
+		return "歇剑" if SWORDS.resting(sim, slot) else "御剑"
 	var ws: Dictionary = run.effective_weapon_stats(slot, sim.cached_stats)
 	var cost: float = float(run.weapon_essence_cost(slot, ws))
 	if not bool(sim.can_spend_essence(cost)):

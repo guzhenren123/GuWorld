@@ -99,7 +99,7 @@ func _catalog() -> void:
 		elif role in ["常驻", "增幅"]:
 			passive[tag] = id
 		var km := Weave.build(run, 0, sample)
-		check(km.error == "" and km.icon != "" and km.name != "", "valid example " + id)
+		check(km.error == "" and km.icon == Weave.definition(run, km.steps[0].gu).icon and km.name != "", "valid example " + id)
 		check(Combat.resolve(run, km.steps[0], run.compute_stats(), 1.0).damage > 0, "scaling " + id)
 	for id in Weave.OPERATORS.keys() + Weave.SUMMONERS + Weave.GU_NATURE.keys() + Weave.GU_FORMS.keys() + Weave.TRIGGERS.keys():
 		check(ids.has(id), "existing Gu " + id)

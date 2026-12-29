@@ -62,8 +62,14 @@ func load_all() -> bool:
 	var p_raw: Variant = _load_json("paths")
 	var control_raw: Variant = _load_json("control_gu")
 	var utility_raw: Variant = _load_json("utility_gu")
+	var swords: Variant = _load_json("sword_gu")
 	if not (c_raw is Array and w_raw is Array and i_raw is Array and k_raw is Array and a_raw is Array and r_raw is Array and p_raw is Dictionary and control_raw is Array and utility_raw is Dictionary):
 		return false
+	# Keep locally authored Gu outside the catalogs rebuilt by import_local_starter.py.
+	if not swords is Dictionary or not swords.get("weapons") is Array or not swords.get("items") is Array:
+		return false
+	w_raw.append_array(swords.weapons)
+	i_raw.append_array(swords.items)
 	characters = c_raw
 	for c in characters:
 		characters_by_id[c.id] = c

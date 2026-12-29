@@ -1,5 +1,7 @@
 extends RefCounted
 
+const SWORDS = preload("res://rules/brotato/sword_gu.gd")
+
 
 static func tick_pickups(sim, dt: float) -> void:
 	var stats: Dictionary = sim.cached_stats
@@ -32,6 +34,7 @@ static func tick_pickups(sim, dt: float) -> void:
 				(run.rough_stones as Array).append(pk["stone"])
 				sim._spawn_float(ppos + Vector2(-22, -62), "顽石 +1", Color("d9b3ed"))
 			elif kind == "fruit":
+				SWORDS.feed(sim)
 				var mhp := float(stats["max_hp"])
 				var was_full := float(sim.hp) >= mhp - 0.1
 				sim._heal_player(maxi(2, val))

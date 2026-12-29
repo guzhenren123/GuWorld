@@ -3,6 +3,7 @@ extends RefCounted
 const CULT_V2 = preload("res://rules/brotato/cultivation_v2.gd")
 const EXTREME = preload("res://rules/brotato/extreme_system.gd")
 const SOUL = preload("res://rules/brotato/soul_system.gd")
+const SWORDS = preload("res://rules/brotato/sword_gu.gd")
 const REFINE = preload("res://rules/brotato/refinement_system.gd")
 const DAO_TALENT = preload("res://rules/brotato/dao_talent_tree.gd")
 const PASSIVE_CRIT_PATHS: Array[String] = ["sword", "wind", "dark", "shadow", "blade"]
@@ -198,6 +199,7 @@ static func effective_weapon_stats(run, slot: int, st: Dictionary) -> Dictionary
 	var fire_claw_bonus := 0.0
 	var fuel_oil_bonus := 0.0
 	var sword_sharpener_bonus := 0.0
+	var sword_damage_bonus := 0.0
 	if path == "flame":
 		fire_claw_bonus = 0.03 * float(clampi(int(run.items.get("item_ri_fire_claw_gu", 0)), 0, 4))
 		if int(run.items.get("item_ri_fuel_oil_gu", 0)) > 0:
@@ -205,9 +207,12 @@ static func effective_weapon_stats(run, slot: int, st: Dictionary) -> Dictionary
 	elif path == "sword":
 		if int(run.items.get("item_ri_sword_sharpener", 0)) > 0:
 			sword_sharpener_bonus = 0.08
+		if is_attack:
+			SWORDS.apply_haste(run, str(w.id), pmods)
+			sword_damage_bonus = SWORDS.damage_bonus(run)
 	var char_path_map: Dictionary = (run.char_def as Dictionary).get("path_damage_bonus", {})
 	var char_path_bonus := float(char_path_map.get(path, 0.0))
-	var path_passive_add := fire_claw_bonus + fuel_oil_bonus + sword_sharpener_bonus + char_path_bonus
+	var path_passive_add := fire_claw_bonus + fuel_oil_bonus + sword_sharpener_bonus + sword_damage_bonus + char_path_bonus
 	var passive_mult := moon_light_mult * (1.0 + path_passive_add)
 	var dmg: float = maxf(1.0, base_dmg * dao_mult * status_mult * passive_mult)
 	var eff_cd := effective_weapon_cooldown(cult, cd_frames, st, pmods, 24.0 if not is_attack else 3.2)
@@ -222,6 +227,7 @@ static func effective_weapon_stats(run, slot: int, st: Dictionary) -> Dictionary
 			"fire_claw_bonus": fire_claw_bonus,
 			"fuel_oil_bonus": fuel_oil_bonus,
 			"sword_sharpener_bonus": sword_sharpener_bonus,
+			"sword_damage_bonus": sword_damage_bonus,
 			"char_path_bonus": char_path_bonus,
 		},
 		"status_breakdown": {

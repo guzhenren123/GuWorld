@@ -4,6 +4,7 @@ const DIFFICULTY = preload("res://rules/brotato/difficulty.gd")
 const CULT_V2 = preload("res://rules/brotato/cultivation_v2.gd")
 const DAO_TALENT = preload("res://rules/brotato/dao_talent_tree.gd")
 const REFINE = preload("res://rules/brotato/refinement_system.gd")
+const SWORDS = preload("res://rules/brotato/sword_gu.gd")
 
 
 static func missing_killer_move_components(run) -> Dictionary:
@@ -514,6 +515,8 @@ static func shop_weapon_timing(run, off: Dictionary, status: Dictionary, stats: 
 	var rank: int = int(run.get_weapon_gu_rank(weapon))
 	var frames: float = float(run._weapon_cooldown_frames(rank, run.weapon_tier_data(weapon)))
 	var is_attack := not bool(run.is_utility_gu(str(weapon["id"])))
+	if is_attack and w_path == "sword":
+		SWORDS.apply_haste(run, str(weapon.id), mods)
 	var cd: float = float(run._effective_weapon_cooldown(frames, stats, mods, 24.0 if not is_attack else 3.2))
 	return {
 		"essence": float(run._weapon_essence_cost(weapon, frames, float(mods.get("essence_save_pct", 0.0)), cultivation, slot if mode == "combined" else -1)),
