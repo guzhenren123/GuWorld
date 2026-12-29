@@ -74,7 +74,7 @@ static func event_for_room(run, chapter: int, arena_id: String, room_idx: int) -
 				"title": "三叉山犬王试炼",
 				"desc": "山谷回荡犬吠，传承残印可暂借驭犬心得参试（结束后归还）。",
 				"choices": [
-					{"id": "borrow_trial", "label": "借心得参试", "cost_desc": "耗真元上限的 10%", "detail": "奴道+%d（受上限限制）· 灵材×2 · 元石+20" % _trial_gain(run)},
+					{"id": "borrow_trial", "label": "借心得参试", "cost_desc": "耗真元上限的 10%", "detail": "奴道+%d · 灵材×2 · 元石+20" % _trial_gain(run)},
 					{"id": "watch_soul", "label": "观战养魂", "cost_desc": "无消耗", "detail": "魂魄底蕴+15"},
 					{"id": "leave", "label": "离开", "cost_desc": "无消耗", "detail": "直接继续前路"},
 				],

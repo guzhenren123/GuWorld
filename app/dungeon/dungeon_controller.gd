@@ -24,6 +24,7 @@ var paused := false:
 			clear_input()
 var phase := "play" # "play" | "victory" | "defeat"
 var dsim := DUNGEON_SIM.new()
+var browsing := false
 var forge := DUNGEON_FORGE.new()
 var depth_cam := DEPTH_CAMERA.new()
 var motion := BATTLE_MOTION.new()
@@ -89,6 +90,7 @@ func start(brotato, start_arena_id: String, combat_audio) -> void:
 func _reset_motion() -> void:
 	map_open = false
 	floor_art = ART.floor_path(dsim.state)
+	browsing = false
 	forge.reset(dsim)
 	motion = BATTLE_MOTION.new()
 	battle_art.motion = motion
@@ -251,6 +253,9 @@ func step(desk, brotato) -> void:
 	var was_cleared: bool = dsim.state.room_cleared
 	motion.before_step(dsim.sim, detail > 0)
 	dsim.step(dt, mv, aim_on, world_aim, dash_held, right_world)
+	if browsing and not dsim.near_shrine():
+		browsing = false
+		hits.clear()
 	if previous_sim != dsim.sim:
 		# Rewind restored a different instance: never keep motion/audio bound
 		# to the dead arena.
@@ -281,6 +286,10 @@ func handle_key(desk, brotato, keycode: int) -> bool:
 			return handle_action(desk, brotato, "dg_map_close")
 		return true
 	if keycode == KEY_ESCAPE:
+		if browsing and not paused:
+			browsing = false
+			hits.clear()
+			return true
 		if phase == "play":
 			if paused:
 				return handle_action(desk, brotato, "dg_resume")
@@ -296,6 +305,8 @@ func handle_key(desk, brotato, keycode: int) -> bool:
 		KEY_TAB:
 			return handle_action(desk, brotato, "dg_map")
 		KEY_F:
+			if dsim.near_shrine():
+				return handle_action(desk, brotato, "dg_forge" if dsim.can_refine() else "dg_browse")
 			if not dsim.state.room_cleared and dsim.sim != null and dsim.WILD_GU.has_fleeing(dsim.sim):
 				return handle_action(desk, brotato, "dg_refine_wild")
 			return handle_action(desk, brotato, "dg_enter_portal") if dsim.near_portal_idx >= 0 else false
@@ -338,6 +349,14 @@ func handle_action(desk, brotato, action: String) -> bool:
 			if desk != null and "touch_controls" in desk and desk.touch_controls != null:
 				desk.touch_controls.reset()
 		return true
+	if action == "dg_browse":
+		if is_live(brotato) and dsim.near_shrine() and not dsim.can_refine():
+			browsing = not browsing
+			hits.clear()
+		return true
+	if action.begins_with("dg_material:") or action.begins_with("dg_event_choice_") or action == "dg_c1_supply":
+		if not browsing or not dsim.near_shrine() or not is_live(brotato):
+			return true
 	if action.begins_with("dg_material:"):
 		if is_live(brotato):
 			var res := dsim.buy_material(action.get_slice(":", 1))
@@ -352,7 +371,7 @@ func handle_action(desk, brotato, action: String) -> bool:
 		return true
 	match action:
 		"dg_forge":
-			if is_live(brotato) and dsim.can_refine():
+			if is_live(brotato) and dsim.can_refine() and dsim.near_shrine():
 				forge.open(dsim)
 				clear_input()
 				hits.clear()
@@ -391,6 +410,8 @@ func handle_action(desk, brotato, action: String) -> bool:
 				var idx := int(action.right(1))
 				var er := dsim.choose_event_option(idx)
 				if bool(er.get("ok", false)):
+					browsing = not dsim.shrine_action().is_empty()
+					hits.clear()
 					_autosave(desk)
 				elif desk != null and not str(er.get("reason", "")).is_empty():
 					desk.notice(str(er["reason"]))

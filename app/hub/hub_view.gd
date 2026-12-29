@@ -197,7 +197,7 @@ static func _draw_survival_portal(ctrl, ui: CanvasItem, brotato, vp: Vector2, th
 
 static func _draw_dungeon_portal(ctrl, ui: CanvasItem, brotato, vp: Vector2, th, hits: Array) -> void:
 	var box := _modal_box(ui, th, hits, vp, Vector2(900, 572), "南疆问道",
-		"四章四十房   ·   清房后前往北门，按 F 或点按踏入   ·   途中可随时展开舆图")
+		"四章四十房   ·   循蝶迹北行，靠近后按 F 或点按去向   ·   途中可随时展开舆图")
 	var meta = brotato.meta
 	var defs = brotato.defs
 
