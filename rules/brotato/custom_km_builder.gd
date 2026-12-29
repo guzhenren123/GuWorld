@@ -1,0 +1,329 @@
+extends RefCounted
+
+# 自创杀招推演规则（纯规则层，无 UI/渲染依赖）
+# 约束：魂魄阶 × 核心流派熟练度双约束；先开放已验收的 cone / ring 两形态，其余 6 形态置灰标明原因。
+
+const CULT_V2 = preload("res://rules/brotato/cultivation_v2.gd")
+const SOUL = preload("res://rules/brotato/soul_system.gd")
+
+const MAX_BLUEPRINTS := 12
+
+const MORPHOLOGIES := {
+	"cone": {"name": "扇斩", "enabled": true, "reason": ""},
+	"ring": {"name": "震环", "enabled": true, "reason": ""},
+	"corridor": {"name": "贯线", "enabled": false, "reason": "该形态待后续验收开放"},
+	"sweeping_rect": {"name": "横压", "enabled": false, "reason": "该形态待后续验收开放"},
+	"polyline_grid": {"name": "阵线", "enabled": false, "reason": "该形态待后续验收开放"},
+	"chain_polygon": {"name": "连锁", "enabled": false, "reason": "该形态待后续验收开放"},
+	"trail_ribbon": {"name": "拖尾", "enabled": false, "reason": "该形态待后续验收开放"},
+	"buff_transform": {"name": "化身", "enabled": false, "reason": "该形态待后续验收开放"},
+}
+
+const MORPH_ORDER: Array[String] = [
+	"cone", "ring", "corridor", "sweeping_rect",
+	"polyline_grid", "chain_polygon", "trail_ribbon", "buff_transform",
+]
+
+const AUX_ROLES := {
+	"guard": "起手护持",
+	"control": "前置控场",
+	"morph": "变阵扩展",
+	"finisher": "收势强化",
+}
+
+const AUX_ROLE_ORDER: Array[String] = ["finisher", "control", "morph", "guard"]
+
+
+static func soul_aux_cap(soul: Dictionary) -> int:
+	var idx := SOUL.get_tier_index(float(soul.get("value", 10.0)))
+	if idx >= 4: # 万人魂起
+		return 3
+	if idx >= 1: # 十人至千人魂
+		return 2
+	return 1 # 常人魂
+
+
+static func path_proficiency(cult: Dictionary, path: String) -> float:
+	if path.is_empty():
+		return 0.0
+	return float((cult.get("proficiency", {}) as Dictionary).get(path, 0.0))
+
+
+static func path_aux_cap(cult: Dictionary, path: String) -> int:
+	var prof := path_proficiency(cult, path)
+	if prof < 1.0:
+		return 0 # 未入门不可定型
+	if prof >= 1501.0: # 宗师起
+		return 3
+	if prof >= 101.0: # 准大师至准宗师
+		return 2
+	return 1 # 普通
+
+
+static func max_aux_count(run, core_path: String) -> int:
+	return mini(soul_aux_cap(run.soul), path_aux_cap(run.cult, core_path))
+
+
+static func can_cross_path(cult: Dictionary, core_path: String) -> bool:
+	return path_proficiency(cult, core_path) >= 101.0
+
+
+static func mastery_stage_name(casts: int) -> String:
+	if casts >= 15:
+		return "炉火纯青"
+	if casts >= 5:
+		return "熟稔"
+	return "初创"
+
+
+static func channel_time_mult(casts: int) -> float:
+	if casts >= 15:
+		return 0.80
+	if casts >= 5:
+		return 1.00
+	return 1.25
+
+
+static func _gu_def(run, gu_id: String) -> Dictionary:
+	if run.defs.weapons_by_id.has(gu_id):
+		return run.defs.weapons_by_id[gu_id]
+	return run.defs.items_by_id.get(gu_id, {})
+
+
+static func _gu_name(run, gu_id: String) -> String:
+	var d := _gu_def(run, gu_id)
+	return str(d.get("name", gu_id)).split("（")[0]
+
+
+static func _gu_path(run, gu_id: String) -> String:
+	return str(_gu_def(run, gu_id).get("path", "moon"))
+
+
+static func _equipped_counts(run, require_activatable: bool = false) -> Dictionary:
+	var out := {}
+	for slot in range(run.weapons.size()):
+		if require_activatable and not bool(run.can_activate_weapon(slot)):
+			continue
+		var wid := str(run.weapons[slot]["id"])
+		out[wid] = int(out.get(wid, 0)) + 1
+	return out
+
+
+static func _available_aux_count(run, gu_id: String, equipped: Dictionary) -> int:
+	if bool(run.is_utility_gu(gu_id)) or bool(run.defs.weapons_by_id.has(gu_id)):
+		# Equipped weapon/utility Gu must come from active slots, never borrowed from reserve bag.
+		return int(equipped.get(gu_id, 0))
+	return int(run.items.get(gu_id, 0))
+
+
+static func validate_and_preview(run, draft: Dictionary) -> Dictionary:
+	var morph := str(draft.get("morphology", "cone"))
+	if not MORPHOLOGIES.has(morph):
+		return {"ok": false, "reason": "未知杀招形态"}
+	var m_info: Dictionary = MORPHOLOGIES[morph]
+	if not bool(m_info["enabled"]):
+		return {"ok": false, "reason": str(m_info["reason"])}
+
+	var core_id := str(draft.get("core_gu_id", ""))
+	if core_id.is_empty() or not run.defs.weapons_by_id.has(core_id):
+		return {"ok": false, "reason": "请先选择一只已装备的核心攻击蛊"}
+	if bool(run.is_utility_gu(core_id)):
+		return {"ok": false, "reason": "核心须为可催动的攻击蛊"}
+	var equipped := _equipped_counts(run, false)
+	if int(equipped.get(core_id, 0)) <= 0:
+		return {"ok": false, "reason": "核心蛊未装备在蛊槽中"}
+
+	var core_path := _gu_path(run, core_id)
+	var aux_cap := max_aux_count(run, core_path)
+	if aux_cap <= 0:
+		return {"ok": false, "reason": "%s尚未入门（熟练度需≥1），不可定型杀招" % run.path_name(core_path)}
+
+	var raw_aux: Array = draft.get("aux_list", [])
+	if raw_aux.is_empty():
+		return {"ok": false, "reason": "至少选择 1 只辅蛊（1～%d）" % aux_cap}
+	if raw_aux.size() > aux_cap:
+		return {"ok": false, "reason": "当前魂魄与流派境界最多容纳 %d 只辅蛊" % aux_cap}
+
+	var used := {core_id: 1}
+	var cross_allow := can_cross_path(run.cult, core_path)
+	var cross_count := 0
+	var has_guard := false
+	var has_control := false
+	var has_morph := false
+	var has_finisher := false
+	var aux_clean: Array = []
+	var req_gu: Array = [{"gu_id": core_id, "count": 1, "type": "weapon", "role": "core"}]
+	var comp_paths: Array[String] = [core_path]
+
+	for entry in raw_aux:
+		var gid := str(entry.get("gu_id", "")) if entry is Dictionary else str(entry)
+		var role := str(entry.get("role", "finisher")) if entry is Dictionary else "finisher"
+		if not AUX_ROLES.has(role):
+			role = "finisher"
+		if gid.is_empty() or _gu_def(run, gid).is_empty():
+			return {"ok": false, "reason": "包含未知辅蛊定义"}
+		var avail := _available_aux_count(run, gid, equipped)
+		var next_need := int(used.get(gid, 0)) + 1
+		if next_need > avail:
+			if bool(run.is_utility_gu(gid)) and int(run.items.get(gid, 0)) > 0:
+				return {"ok": false, "reason": "功能蛊「%s」须先装备在槽中，不可从备用囊借用" % _gu_name(run, gid)}
+			return {"ok": false, "reason": "「%s」可用数量不足（需 %d / 实有 %d）" % [_gu_name(run, gid), next_need, avail]}
+		used[gid] = next_need
+
+		var apath := _gu_path(run, gid)
+		var is_moon_pair := (core_id == "weapon_ri_moon_blade" and gid == "item_ri_little_light_gu")
+		if apath != core_path and not is_moon_pair:
+			if not cross_allow:
+				return {"ok": false, "reason": "%s未达准大师（101），不可跨道搭配「%s」" % [run.path_name(core_path), _gu_name(run, gid)]}
+			if path_proficiency(run.cult, apath) < 1.0:
+				return {"ok": false, "reason": "辅道%s尚未入门（熟练度需≥1）" % run.path_name(apath)}
+			cross_count += 1
+		comp_paths.append(apath)
+		match role:
+			"guard": has_guard = true
+			"control": has_control = true
+			"morph": has_morph = true
+			"finisher": has_finisher = true
+		var is_w := bool(run.defs.weapons_by_id.has(gid))
+		aux_clean.append({"gu_id": gid, "role": role})
+		req_gu.append({"gu_id": gid, "count": 1, "type": "weapon" if is_w else "item", "role": role})
+
+	# Compute transparent base metrics from the core Gu's highest equipped tier.
+	var best_slot := -1
+	var best_rank := -1
+	for s in range(run.weapons.size()):
+		if str(run.weapons[s]["id"]) == core_id:
+			var r: int = int(run.get_weapon_gu_rank(run.weapons[s]))
+			if r > best_rank:
+				best_rank = r
+				best_slot = s
+	var core_dmg := 18.0
+	var core_range := 220.0
+	if best_slot >= 0:
+		var ws: Dictionary = run.effective_weapon_stats(best_slot, run.compute_stats())
+		core_dmg = float(ws.get("damage", 18.0))
+		core_range = float(ws.get("range", 220.0))
+
+	var aux_cnt := aux_clean.size()
+	var km_dmg := core_dmg * (1.25 + 0.18 * float(aux_cnt))
+	var km_rad := clampf((150.0 if morph == "ring" else 170.0) + 18.0 * float(aux_cnt), 130.0, 320.0)
+	if has_morph:
+		km_rad *= 1.22
+	var km_range := clampf(maxf(core_range, km_rad), 160.0, 360.0)
+	var km_cd := clampf(7.5 + 1.5 * float(aux_cnt), 7.5, 13.5)
+	var base_cost := (38.0 + 10.0 * float(aux_cnt)) * (1.0 + 0.12 * float(cross_count))
+	var casts := int(draft.get("mastery_casts", 0))
+	var k_name := str(draft.get("name", "")).strip_edges()
+	if k_name.is_empty():
+		k_name = "%s·%s式" % [_gu_name(run, core_id).left(3), str(m_info["name"])]
+
+	var km_id := str(draft.get("id", ""))
+	var core_def := _gu_def(run, core_id)
+	var km := {
+		"id": km_id,
+		"name": k_name,
+		"is_custom": true,
+		"active": true,
+		"missing": [],
+		"path": core_path,
+		"morphology": morph,
+		"core_gu_id": core_id,
+		"aux_list": aux_clean,
+		"component_paths": comp_paths,
+		"required_gu": req_gu,
+		"alternate_required_gu": [],
+		"damage": km_dmg,
+		"radius": km_rad,
+		"range": km_range,
+		"cooldown": km_cd,
+		"essence_cost": base_cost,
+		"cross_path_count": cross_count,
+		"has_guard": has_guard,
+		"has_control": has_control,
+		"has_morph": has_morph,
+		"has_finisher": has_finisher,
+		"mastery_casts": casts,
+		"scaling": {},
+		"icon": str(core_def.get("icon", "")),
+		"description": "自创%s · %d辅%s%s" % [
+			str(m_info["name"]), aux_cnt,
+			" · 跨%d道" % cross_count if cross_count > 0 else "",
+			" · 收势+20%" if has_finisher else "",
+		],
+	}
+	return {"ok": true, "km": km, "aux_cap": aux_cap, "cross_path_count": cross_count}
+
+
+static func matches_strict_components(run, km: Dictionary, require_activatable: bool = false) -> Dictionary:
+	var req_list: Array = km.get("required_gu", [])
+	if req_list.is_empty():
+		return {"ok": false, "missing": ["空招式"]}
+	var equipped := _equipped_counts(run, require_activatable)
+	var need := {}
+	for req in req_list:
+		var gid := str(req.get("gu_id", ""))
+		var cnt := maxi(1, int(req.get("count", 1)))
+		need[gid] = int(need.get(gid, 0)) + cnt
+	var missing: Array[String] = []
+	for gid in need.keys():
+		var required_n := int(need[gid])
+		var avail := _available_aux_count(run, str(gid), equipped)
+		if avail < required_n:
+			missing.append(_gu_name(run, str(gid)))
+	return {"ok": missing.is_empty(), "missing": missing}
+
+
+static func to_blueprint(km: Dictionary) -> Dictionary:
+	return {
+		"v": 1,
+		"id": str(km.get("id", "")),
+		"name": str(km.get("name", "自创杀招")),
+		"core_gu_id": str(km.get("core_gu_id", "")),
+		"aux_list": (km.get("aux_list", []) as Array).duplicate(true),
+		"morphology": str(km.get("morphology", "cone")),
+	}
+
+
+static func from_blueprint(run, bp: Dictionary) -> Dictionary:
+	if not bp is Dictionary or str(bp.get("core_gu_id", "")).is_empty():
+		return {"ok": false, "reason": "无效招谱"}
+	var res := validate_and_preview(run, bp)
+	if bool(res["ok"]):
+		return res
+	var morph := str(bp.get("morphology", "cone"))
+	if not MORPHOLOGIES.has(morph) or not bool(MORPHOLOGIES[morph]["enabled"]):
+		return res
+	var core_id := str(bp.get("core_gu_id", ""))
+	var req_gu: Array = [{"gu_id": core_id, "count": 1, "type": "weapon", "role": "core"}]
+	for entry in bp.get("aux_list", []):
+		if entry is Dictionary:
+			var gid := str(entry.get("gu_id", ""))
+			req_gu.append({"gu_id": gid, "count": 1, "type": "weapon" if run.defs.weapons_by_id.has(gid) else "item", "role": str(entry.get("role", "finisher"))})
+	var draft_km := {
+		"id": str(bp.get("id", "")),
+		"name": str(bp.get("name", "草稿杀招")),
+		"is_custom": true,
+		"active": false,
+		"missing": [str(res.get("reason", "缺件"))],
+		"path": _gu_path(run, core_id),
+		"morphology": morph,
+		"core_gu_id": core_id,
+		"aux_list": (bp.get("aux_list", []) as Array).duplicate(true),
+		"required_gu": req_gu,
+		"alternate_required_gu": [],
+		"damage": 0.0,
+		"radius": 150.0,
+		"range": 180.0,
+		"cooldown": 9.0,
+		"essence_cost": 48.0,
+		"cross_path_count": 0,
+		"has_guard": false,
+		"has_control": false,
+		"has_morph": false,
+		"has_finisher": false,
+		"mastery_casts": 0,
+		"scaling": {},
+		"icon": str(_gu_def(run, core_id).get("icon", "")),
+		"description": "招谱草稿（%s）" % str(res.get("reason", "缺件")),
+	}
+	return {"ok": true, "draft": true, "km": draft_km, "reason": str(res.get("reason", "缺件"))}

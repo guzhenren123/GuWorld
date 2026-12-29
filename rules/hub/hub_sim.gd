@@ -343,3 +343,9 @@ func station_by_id(station_id: String) -> Dictionary:
 		if str(st["id"]) == station_id:
 			return st
 	return {}
+
+
+func load_custom_km_for_practice(draft: Dictionary) -> Dictionary:
+	if hub_run == null:
+		return {"ok": false, "reason": "大厅演武尚未初始化"}
+	return hub_run.save_custom_km(draft)

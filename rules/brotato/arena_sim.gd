@@ -762,7 +762,7 @@ func _spend_essence(amount: float, path: String = "") -> bool:
 	if CULT_V2.get_equivalent_essence(cult) < 1.0:
 		cult["depleted_timer"] = 0.6 if (cult.get("perks", []) as Array).has("juejing") else 1.2
 		_spawn_float(player_pos + Vector2(0, -38), "真元枯竭", Color("ff8080"))
-	if path != "":
+	if path != "" and not practice_mode:
 		CULT_V2.add_proficiency(cult, path, actual * 0.04, true)
 	# Combat cultivation tempering (with yizhan perk bonus)
 	var has_yizhan: bool = (cult.get("perks", []) as Array).has("yizhan")

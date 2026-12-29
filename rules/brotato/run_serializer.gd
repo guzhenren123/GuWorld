@@ -63,6 +63,9 @@ static func snapshot(run) -> Dictionary:
 	}
 	if str(run.game_mode) == "dungeon":
 		out["game_mode"] = "dungeon"
+	if not (run.custom_killer_moves as Array).is_empty():
+		out["custom_killer_moves"] = (run.custom_killer_moves as Array).duplicate(true)
+		out["custom_km_seq"] = int(run._custom_km_seq)
 	return out
 
 
@@ -324,5 +327,11 @@ static func restore(run, raw: Variant, in_wave := false) -> bool:
 		run.roll_levelup_choices()
 	else:
 		run.levelup_choices.clear()
+	run.custom_killer_moves.clear()
+	if d.get("custom_killer_moves") is Array:
+		for ckm in d["custom_killer_moves"]:
+			if ckm is Dictionary and not str(ckm.get("id", "")).is_empty():
+				run.custom_killer_moves.append((ckm as Dictionary).duplicate(true))
+	run._custom_km_seq = maxi(run.custom_killer_moves.size(), int(d.get("custom_km_seq", 0)))
 	run.refresh_killer_moves(false)
 	return true

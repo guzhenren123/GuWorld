@@ -10,6 +10,7 @@ const STONE_TAB = preload("res://app/compendium/stone_tab.gd")
 const SHOP_TAB = preload("res://app/compendium/shop_tab.gd")
 const APERTURE_SOUL_TAB = preload("res://app/compendium/aperture_soul_tab.gd")
 const DAO_TAB = preload("res://app/compendium/dao_tab.gd")
+const KM_FORGE_VIEW = preload("res://app/compendium/km_forge_view.gd")
 
 const TAB_NAMES: Array[String] = ["商铺补给", "空窍突破", "魂魄修界", "道痕流派", "炼蛊合炼", "杀招图鉴", "顽石坊"]
 
@@ -20,6 +21,11 @@ var dao_group_idx := 0
 var dao_view_mode := "tree" # "tree" (天赋星图) or "milestones" (心印质变)
 var sel_talent_node := "root"
 var km_page := 0
+var km_forge_open := false
+var ckm_core_id := ""
+var ckm_aux: Array = []
+var ckm_morph := "cone"
+var ckm_name_idx := 0
 var sel_path := "moon"
 var aux_page := 0
 var shop_stats_open := false
@@ -62,6 +68,9 @@ func handle_action(act: String, run: Object, ref_ui, tut_ui) -> String:
 		if tab == 5:
 			_seen_km_count = (run.killer_moves as Array).size()
 		return "stay"
+	if act == "km_toggle_forge" or act.begins_with("ckm_"):
+		if KM_FORGE_VIEW.handle_action(self, act, run):
+			return "stay"
 	if act.begins_with("km_page:"):
 		var last_page := maxi(0, ceili(float(run.defs.killer_moves.size()) / 14.0) - 1)
 		km_page = clampi(int(act.get_slice(":", 1)), 0, last_page)
@@ -698,6 +707,9 @@ func _draw_material_stock(ui: CanvasItem, paint, th, refinement: Dictionary, row
 
 
 func _draw_km_tab(ui: CanvasItem, paint, th, run: Object, hits: Array, r: Rect2) -> void:
+	if km_forge_open:
+		KM_FORGE_VIEW.draw(self, ui, paint, th, run, hits, r)
+		return
 	var mcs: bool = th.is_mcs()
 	var km_r := r
 	var book_info: Dictionary = {}
@@ -711,6 +723,7 @@ func _draw_km_tab(ui: CanvasItem, paint, th, run: Object, hits: Array, r: Rect2)
 	var pages := maxi(1, ceili(float(list.size()) / 14.0))
 	km_page = clampi(km_page, 0, pages - 1)
 	th.txt(ui, "brush", km_r.position + Vector2(12 if mcs else 24, 28 if mcs else 38), "%d 式凡人杀招" % list.size(), 22, th.c("ink_title"))
+	th.btn(ui, hits, "km_toggle_forge", Rect2(km_r.end.x - 518, km_r.position.y + (4 if mcs else 16), 116, 30), "自创推演", false, true, true, 12)
 	if pages > 1:
 		var y := km_r.position.y + (4.0 if mcs else 16.0)
 		th.btn(ui, hits, "km_page:%d" % (km_page - 1), Rect2(km_r.end.x - 392, y, 54, 30), "上一页", false, km_page > 0, false, 10)

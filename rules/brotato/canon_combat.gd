@@ -6,6 +6,7 @@ const EXTREME = preload("res://rules/brotato/extreme_system.gd")
 const WEAPON_KM = preload("res://rules/brotato/weapon_and_km.gd")
 const GU_VFX = preload("res://rules/brotato/gu_vfx_atlas.gd")
 const WILD_GU = preload("res://rules/brotato/wild_gu.gd")
+const CUSTOM_KM = preload("res://rules/brotato/custom_km_builder.gd")
 const GUARD_STAMINA := 15.0
 const GUARD_COOLDOWN := 5.5
 
@@ -33,7 +34,11 @@ static func killer_move_channel_duration(run, km: Dictionary) -> float:
 	var prof_info: Dictionary = CULT_V2.get_proficiency_info(run.cult, str(km.get("path", "moon")))
 	var prof_stage := int(prof_info.get("stage_index", 0))
 	var prof_cut := minf(0.48, float(prof_stage) * 0.07)
-	return maxf(0.25, base * (1.0 - soul_cuts[soul_tier]) * (1.0 - prof_cut))
+	var dur := base * (1.0 - soul_cuts[soul_tier]) * (1.0 - prof_cut)
+	if bool(km.get("is_custom", false)):
+		dur *= CUSTOM_KM.channel_time_mult(int(km.get("mastery_casts", 0)))
+		dur *= (1.0 + 0.10 * float(int(km.get("cross_path_count", 0))))
+	return maxf(0.25, dur)
 
 
 static func trigger_killer_move(sim, slot_idx: int = -1, aim_world: Vector2 = Vector2.ZERO, show_fail_hint: bool = true) -> bool:
@@ -113,7 +118,7 @@ static func begin_or_cast_km(sim, slot_idx: int, km: Dictionary, mom_mult: float
 		"aim": aim_world if aim_world != Vector2.ZERO else (sim.aim_world_pos if sim.manual_aim_active else Vector2.ZERO),
 		"mom_mult": mom_mult,
 		"mom_was_high": mom_high,
-		"poise": 1 if mind_concurrency(run) >= 4 else 0
+		"poise": (1 if mind_concurrency(run) >= 4 else 0) + (1 if bool(km.get("has_guard", false)) else 0)
 	}
 	sim.selected_km_idx = slot_idx
 	sim._spawn_ring(ppos, 46.0, run.path_color(kpath), 0.35)

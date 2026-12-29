@@ -13,6 +13,7 @@ const ECON = preload("res://rules/brotato/economy_rules.gd")
 const SLOTS = preload("res://rules/brotato/slot_manager.gd")
 const STATS = preload("res://rules/brotato/stat_aggregator.gd")
 const FEEDING = preload("res://rules/brotato/feeding_system.gd")
+const CUSTOM_KM = preload("res://rules/brotato/custom_km_builder.gd")
 const MOD_EXT = preload("res://rules/brotato/mod_catalog_ext.gd")
 const MOD_CATALOG = preload("res://rules/brotato/mod_catalog.gd")
 
@@ -144,6 +145,8 @@ var insight_offers: Array[String] = []
 var ref_marks_wave := 0
 
 var killer_moves: Array = []
+var custom_killer_moves: Array = []
+var _custom_km_seq := 0
 var km_cooldowns: Dictionary = {}
 var auto_cast_km := true
 
@@ -653,11 +656,24 @@ func refresh_killer_moves(announce := true) -> void:
 			km_cooldowns[kid] = 0.0
 		if not old_ids.has(kid):
 			newly_unlocked.append(str(km["name"]))
+	for ckm in custom_killer_moves:
+		var chk := CUSTOM_KM.matches_strict_components(self, ckm, false)
+		ckm["active"] = bool(chk["ok"])
+		ckm["missing"] = chk["missing"]
+		if bool(chk["ok"]):
+			killer_moves.append(ckm)
+			var ckid := str(ckm["id"])
+			if not km_cooldowns.has(ckid):
+				km_cooldowns[ckid] = 0.0
+			if not old_ids.has(ckid):
+				newly_unlocked.append(str(ckm["name"]))
 	if announce and not newly_unlocked.is_empty():
 		add_log("领悟杀招：%s！" % "、".join(newly_unlocked))
 
 
 func can_activate_killer_move(km: Dictionary) -> bool:
+	if bool(km.get("is_custom", false)):
+		return bool(CUSTOM_KM.matches_strict_components(self, km, true)["ok"])
 	var usable := {}
 	var max_w_rank := {}
 	for slot in range(weapons.size()):
@@ -667,6 +683,82 @@ func can_activate_killer_move(km: Dictionary) -> bool:
 			max_w_rank[id] = maxi(int(max_w_rank.get(id, 0)), int(weapons[slot].get("tier", 0)) + 1)
 	return _matches_requirements(km.get("required_gu", []), usable, max_w_rank) \
 		or _matches_alt_requirements(km.get("alternate_required_gu", []), usable, max_w_rank)
+
+
+func preview_custom_km(draft: Dictionary) -> Dictionary:
+	return CUSTOM_KM.validate_and_preview(self, draft)
+
+
+func save_custom_km(draft: Dictionary) -> Dictionary:
+	var prev := CUSTOM_KM.validate_and_preview(self, draft)
+	if not bool(prev["ok"]):
+		return prev
+	var km: Dictionary = prev["km"]
+	var kid := str(km.get("id", ""))
+	if kid.is_empty():
+		_custom_km_seq += 1
+		kid = "custom_km_%d" % _custom_km_seq
+		km["id"] = kid
+	var replaced := false
+	for i in range(custom_killer_moves.size()):
+		if str(custom_killer_moves[i].get("id", "")) == kid:
+			km["mastery_casts"] = int(custom_killer_moves[i].get("mastery_casts", 0))
+			custom_killer_moves[i] = km
+			replaced = true
+			break
+	if not replaced:
+		custom_killer_moves.append(km)
+	if not km_cooldowns.has(kid):
+		km_cooldowns[kid] = 0.0
+	refresh_killer_moves(false)
+	add_log("%s自创杀招：%s" % ["更新" if replaced else "定型", str(km["name"])])
+	return {"ok": true, "km": km}
+
+
+func rename_custom_km(km_id: String, new_name: String) -> Dictionary:
+	var clean := new_name.strip_edges()
+	if clean.is_empty():
+		return {"ok": false, "reason": "招名不可为空"}
+	for ckm in custom_killer_moves:
+		if str(ckm.get("id", "")) == km_id:
+			ckm["name"] = clean
+			refresh_killer_moves(false)
+			return {"ok": true, "id": km_id, "name": clean}
+	return {"ok": false, "reason": "未找到该自创杀招"}
+
+
+func delete_custom_km(km_id: String) -> bool:
+	for i in range(custom_killer_moves.size()):
+		if str(custom_killer_moves[i].get("id", "")) == km_id:
+			custom_killer_moves.remove_at(i)
+			km_cooldowns.erase(km_id)
+			refresh_killer_moves(false)
+			return true
+	return false
+
+
+func import_custom_km_blueprint(bp: Dictionary) -> Dictionary:
+	var res := CUSTOM_KM.from_blueprint(self, bp)
+	if not bool(res["ok"]):
+		return res
+	var km: Dictionary = res["km"]
+	var kid := str(km.get("id", ""))
+	if kid.is_empty():
+		_custom_km_seq += 1
+		kid = "custom_km_%d" % _custom_km_seq
+		km["id"] = kid
+	custom_killer_moves.append(km)
+	refresh_killer_moves(false)
+	return res
+
+
+func record_custom_km_cast(km_id: String, is_practice: bool) -> void:
+	if is_practice:
+		return
+	for ckm in custom_killer_moves:
+		if str(ckm.get("id", "")) == km_id:
+			ckm["mastery_casts"] = int(ckm.get("mastery_casts", 0)) + 1
+			break
 
 
 func _matches_alt_requirements(alt_groups: Array, w_counts: Dictionary, max_w_rank: Dictionary = {}) -> bool:

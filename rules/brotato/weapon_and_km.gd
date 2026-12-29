@@ -531,7 +531,7 @@ static func fire_weapon(sim: Object, slot: int, w_entry: Dictionary, ws: Diction
 
 static func killer_move_cost(cult: Dictionary, km: Dictionary) -> float:
 	var prof := CULT_V2.get_proficiency_info(cult, str(km.get("path", "moon")))
-	var raw_cost := clampf(40.0 + float(km.get("cooldown", 12.0)) * 2.5, 40.0, 120.0)
+	var raw_cost := float(km.get("essence_cost", 0.0)) if bool(km.get("is_custom", false)) and float(km.get("essence_cost", 0.0)) > 0.0 else clampf(40.0 + float(km.get("cooldown", 12.0)) * 2.5, 40.0, 120.0)
 	if (cult.get("perks", []) as Array).has("ningyuan"):
 		raw_cost *= 0.80
 	return maxf(10.0, raw_cost * (1.0 - float(prof.get("km_cost_save", 0.0))))
@@ -594,7 +594,10 @@ static func cast_killer_move(sim: Object, km: Dictionary, momentum_mult: float =
 	var dur: float = clampf(float(km.get("duration", 2.4)) * (1.25 if stage >= 4 else 1.0), 1.2, 6.5)
 	var col: Color = run.path_color(kpath)
 
-	if kid == "ri_sword_three_talents_mortal_v1":
+	if bool(km.get("is_custom", false)):
+		_cast_custom_killer_move(sim, km, kpath, ppos, dmg, rad, col)
+		run.record_custom_km_cast(kid, bool(sim.practice_mode))
+	elif kid == "ri_sword_three_talents_mortal_v1":
 		var reach := float(km["range"]) * (1.25 if stage >= 3 else 1.0)
 		var enemy: Dictionary = sim._nearest_enemy(ppos, reach)
 		var target: Vector2 = enemy.get("pos", ppos + (sim.facing_dir as Vector2) * reach * 0.55)
@@ -619,6 +622,39 @@ static func cast_killer_move(sim: Object, km: Dictionary, momentum_mult: float =
 		sim.banner_text = "施展杀招 · %s！" % str(km["name"])
 	sim.banner_timer = 1.6
 	return {"ok": true}
+
+
+static func _cast_custom_killer_move(sim: Object, km: Dictionary, kpath: String, ppos: Vector2,
+		dmg: float, rad: float, col: Color) -> void:
+	var morph := str(km.get("morphology", "cone"))
+	var has_ctrl := bool(km.get("has_control", false))
+	var has_morph := bool(km.get("has_morph", false))
+	var has_fin := bool(km.get("has_finisher", false))
+	var aim_dir: Vector2 = (sim.facing_dir as Vector2)
+	if bool(sim.manual_aim_active) and sim.aim_world_pos != Vector2.ZERO:
+		var d: Vector2 = ((sim.aim_world_pos as Vector2) - ppos).normalized()
+		if not d.is_zero_approx():
+			aim_dir = d
+	if aim_dir.is_zero_approx():
+		aim_dir = Vector2.RIGHT
+
+	if has_ctrl:
+		sim._pulse_aoe(ppos, rad * 0.90, dmg * 0.25, col.lightened(0.2), kpath, 30.0, 0.45, 0.85, "", KILLER_HIT)
+
+	if morph == "cone":
+		var cnt := 5 if has_morph else 3
+		var reach := rad * (1.22 if has_morph else 1.0)
+		var spread := 0.22
+		for i in range(cnt):
+			var off := (float(i) - float(cnt - 1) * 0.5) * spread
+			sim._spawn_slash_arc(ppos, aim_dir.rotated(off), reach, dmg * (0.65 if i == cnt / 2 else 0.45), col, kpath, "", KILLER_HIT)
+		if has_fin:
+			sim._spawn_slash_arc(ppos, aim_dir, reach * 1.12, dmg * 0.52 * 1.20, col.lightened(0.22), kpath, "", KILLER_HIT)
+	else:
+		var eff_r := rad * (1.22 if has_morph else 1.0)
+		sim._pulse_aoe(ppos, eff_r, dmg * 1.05, col, kpath, 120.0, 0.0, 0.0, "", KILLER_HIT)
+		if has_fin:
+			sim._pulse_aoe(ppos, eff_r * 1.15, dmg * 0.60 * 1.20, col.lightened(0.25), kpath, 150.0, 0.0, 0.0, "", KILLER_HIT)
 
 
 static func _cast_existing_killer_move(sim: Object, kid: String, kpath: String, ppos: Vector2,

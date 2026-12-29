@@ -98,6 +98,7 @@ func _run() -> void:
 	_test_canon_phase2()
 	_test_canon_phase3()
 	_test_canon_phase4()
+	_test_canon_phase5()
 	await _test_ui_and_screenshots()
 	print("BROTATO checks=", checks, " failures=", failures)
 	quit(int(failures > 0))
@@ -4064,3 +4065,118 @@ func _test_canon_phase4() -> void:
 	var ar_restored = Snap.restore(fight.run, ar_snap)
 	check(ar_restored != null and is_equal_approx(float(ar_restored.enemies[0]["flaw_cd_until"]), float(en["flaw_cd_until"])),
 		"phase4 flaw cooldown persists in arena snapshot")
+
+
+func _test_canon_phase5() -> void:
+	var CustomKM := preload("res://rules/brotato/custom_km_builder.gd")
+	var CanonCombat := preload("res://rules/brotato/canon_combat.gd")
+	var Meta := preload("res://rules/brotato/meta_progress.gd")
+	var HubSim := preload("res://rules/hub/hub_sim.gd")
+	var cat := ModCatalog.new()
+	check(cat.load_all(), "phase5 load catalog")
+
+	var r := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 5001)
+	r.add_item("item_ri_little_light_gu", 1)
+	# Uninitiated path (prof=0) blocks forging
+	r.cult["proficiency"]["moon"] = 0.0
+	check(not bool(r.preview_custom_km({"core_gu_id": "weapon_ri_moon_blade", "aux_list": [{"gu_id": "item_ri_little_light_gu", "role": "finisher"}], "morphology": "cone"})["ok"]),
+		"phase5 uninitiated path cannot forge")
+
+	# Normal proficiency + mortal soul => max 1 aux, no cross-path
+	r.cult["proficiency"]["moon"] = 20.0
+	r.add_item("item_ri_fuel_oil_gu", 1)
+	check(CustomKM.max_aux_count(r, "moon") == 1, "phase5 mortal soul + normal prof caps aux at 1")
+	check(not bool(r.preview_custom_km({"core_gu_id": "weapon_ri_moon_blade", "aux_list": [{"gu_id": "item_ri_fuel_oil_gu", "role": "finisher"}], "morphology": "cone"})["ok"]),
+		"phase5 normal prof blocks cross-path aux")
+	# Unaccepted morphology blocked
+	check(not bool(r.preview_custom_km({"core_gu_id": "weapon_ri_moon_blade", "aux_list": [{"gu_id": "item_ri_little_light_gu", "role": "finisher"}], "morphology": "corridor"})["ok"]),
+		"phase5 unverified morphology blocked")
+	# Reserve utility Gu cannot be borrowed (place directly into reserve bag items, not equipped slot)
+	r.items["item_ri_jade_skin_gu"] = 1
+	r.cult["proficiency"]["moon"] = 200.0
+	r.cult["proficiency"]["earth"] = 10.0
+	r.soul["value"] = 200.0
+	check(not bool(r.preview_custom_km({"core_gu_id": "weapon_ri_moon_blade", "aux_list": [{"gu_id": "item_ri_jade_skin_gu", "role": "guard"}], "morphology": "cone"})["ok"]),
+		"phase5 reserve utility Gu cannot be borrowed")
+	# Duplicate single Gu cannot occupy two slots
+	check(not bool(r.preview_custom_km({"core_gu_id": "weapon_ri_moon_blade", "aux_list": [{"gu_id": "item_ri_little_light_gu", "role": "finisher"}, {"gu_id": "item_ri_little_light_gu", "role": "morph"}], "morphology": "cone"})["ok"]),
+		"phase5 single Gu cannot occupy two aux roles")
+
+	# Valid 1-aux cone killer move
+	r.cult["proficiency"]["moon"] = 20.0
+	r.soul["value"] = 10.0
+	var forged := r.save_custom_km({"name": "月刃截步", "core_gu_id": "weapon_ri_moon_blade", "aux_list": [{"gu_id": "item_ri_little_light_gu", "role": "finisher"}], "morphology": "cone"})
+	check(bool(forged["ok"]), "phase5 valid custom cone KM forged")
+	var km: Dictionary = forged["km"]
+	var kid := str(km["id"])
+	check(r.killer_moves.any(func(k): return str(k["id"]) == kid), "phase5 forged KM appears in active killer_moves")
+
+	# Cross-path allowed at quasi-master + hundred-man soul, raises cost & channel
+	r.cult["proficiency"]["moon"] = 200.0
+	r.cult["proficiency"]["flame"] = 20.0
+	r.soul["value"] = 350.0
+	check(CustomKM.max_aux_count(r, "moon") == 2, "phase5 quasi-master + hundred-man soul caps aux at 2")
+	var cross_prev := r.preview_custom_km({"name": "炎月震环", "core_gu_id": "weapon_ri_moon_blade", "aux_list": [{"gu_id": "item_ri_little_light_gu", "role": "control"}, {"gu_id": "item_ri_fuel_oil_gu", "role": "guard"}], "morphology": "ring"})
+	check(bool(cross_prev["ok"]) and int(cross_prev["cross_path_count"]) == 1, "phase5 cross-path ring KM valid")
+	var cross_km: Dictionary = r.save_custom_km({"name": "炎月震环", "core_gu_id": "weapon_ri_moon_blade", "aux_list": [{"gu_id": "item_ri_little_light_gu", "role": "control"}, {"gu_id": "item_ri_fuel_oil_gu", "role": "guard"}], "morphology": "ring"})["km"]
+	check(float(cross_km["essence_cost"]) > float(km["essence_cost"]), "phase5 cross-path increases essence cost")
+
+	# Combat cast (cone & ring), guard poise, mastery growth, rename preserves cooldown
+	var sim := ArenaSim.new(r)
+	sim.enemies.clear()
+	sim.enemies.append({
+		"uid": 1, "name": "木偶", "icon": "", "kind": "boar", "pos": sim.player_pos + Vector2(80, 0), "vel": Vector2.ZERO,
+		"hp": 1000.0, "max_hp": 1000.0, "speed": 0.0, "dmg": 1, "radius": 24.0,
+		"is_boss": false, "is_elite": false, "spawn_t": 0.0, "attack_cd": 99.0, "attacks": [], "attack_index": 0,
+		"boss_enraged": false, "phase": 1, "phase_transition_t": 0.0, "phase2_cd": 0.0,
+		"slow_t": 0.0, "slow_ratio": 0.0, "burn_t": 0.0, "burn_dps": 0.0, "bleed_stacks": [],
+		"poison_stacks": 0, "poison_t": 0.0, "poison_tick": 0.0, "poison_dmg": 0.0,
+		"law_mark_t": 0.0, "haunted_t": 0.0, "star_mark_t": 0.0, "dream_mark_t": 0.0, "wisdom_mark_t": 0.0, "flash_t": 0.0
+	})
+	sim.facing_dir = Vector2.RIGHT
+	sim.km_channel_enabled = true
+	check(CanonCombat.begin_or_cast_km(sim, 0, cross_km, 1.0, false, Vector2.ZERO) and int(sim.km_channel["poise"]) >= 1,
+		"phase5 guard aux adds +1 poise during channel")
+	sim.km_channel.clear()
+	var cast_r := ArenaSim.WEAPON_KM.cast_killer_move(sim, cross_km)
+	check(bool(cast_r["ok"]) and float(sim.enemies[0]["hp"]) < 1000.0 and float(sim.enemies[0]["slow_t"]) > 0.0,
+		"phase5 ring custom KM hits enemy and applies control slow")
+	var cast_c := ArenaSim.WEAPON_KM.cast_killer_move(sim, km)
+	check(bool(cast_c["ok"]) and int(r.custom_killer_moves[0]["mastery_casts"]) == 1,
+		"phase5 live cast increments custom KM mastery")
+	r.km_cooldowns[kid] = 7.5
+	check(bool(r.rename_custom_km(kid, "新月斩")["ok"]) and is_equal_approx(float(r.km_cooldowns[kid]), 7.5),
+		"phase5 rename preserves ID and remaining cooldown")
+
+	# Missing core deactivates custom KM without silent swap
+	r.replace_weapon_in_slot(0, "weapon_ri_moon_radiance", 1)
+	check(not bool(r.custom_killer_moves[0]["active"]) and not r.killer_moves.any(func(k): return str(k["id"]) == kid),
+		"phase5 missing core deactivates custom KM cleanly")
+
+	# Save/restore roundtrip preserves custom_killer_moves & cooldowns
+	var snap := r.snapshot()
+	var restored := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 1)
+	check(restored.restore(snap) and restored.custom_killer_moves.size() == 2 and is_equal_approx(float(restored.km_cooldowns[kid]), 7.5),
+		"phase5 snapshot roundtrip preserves custom KMs and cooldowns")
+
+	# Hub practice mode does not grant mastery or proficiency
+	var hub = HubSim.new()
+	hub.setup(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "standard", 5002)
+	hub.hub_run.cult["proficiency"]["moon"] = 20.0
+	hub.hub_run.add_item("item_ri_little_light_gu", 1)
+	var h_res := hub.load_custom_km_for_practice({"name": "演武月刃", "core_gu_id": "weapon_ri_moon_blade", "aux_list": [{"gu_id": "item_ri_little_light_gu", "role": "finisher"}], "morphology": "cone"})
+	check(bool(h_res["ok"]), "phase5 hub loads custom KM for practice")
+	var prof_before := float(hub.hub_run.cult["proficiency"]["moon"])
+	ArenaSim.WEAPON_KM.cast_killer_move(hub.sim, h_res["km"])
+	check(int(hub.hub_run.custom_killer_moves[0]["mastery_casts"]) == 0 and is_equal_approx(float(hub.hub_run.cult["proficiency"]["moon"]), prof_before),
+		"phase5 hub practice does not grant mastery or path proficiency")
+
+	# MetaProgress blueprint strips run state and keeps 25 classic codex separate
+	var meta = Meta.new("user://test_meta_phase5_tmp.v1")
+	check(meta.save_custom_km_blueprint(km) and meta.custom_km_blueprints.size() == 1, "phase5 meta saves stripped blueprint")
+	var bp: Dictionary = meta.custom_km_blueprints[0]
+	check(not bp.has("mastery_casts") and not bp.has("damage") and not bp.has("cooldown"), "phase5 blueprint strips runtime fields")
+	meta._record_discoveries_in_memory(r)
+	check(meta.km_codex_count() == 0, "phase5 custom KM excluded from classic 25 codex count")
+	check(CustomKM.channel_time_mult(0) > CustomKM.channel_time_mult(5) and CustomKM.channel_time_mult(5) > CustomKM.channel_time_mult(15),
+		"phase5 mastery stage speeds up channel time")

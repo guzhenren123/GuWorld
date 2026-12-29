@@ -12,6 +12,7 @@ const EXTREME = preload("res://rules/brotato/extreme_system.gd")
 const DEFAULT_PATH := "user://meta_progress.v1"
 const VERSION := 2
 const TX = preload("res://rules/brotato/meta_transaction.gd")
+const CUSTOM_KM = preload("res://rules/brotato/custom_km_builder.gd")
 
 const INITIAL_ARENAS: Array[String] = ["qingmao", "stone_forest"]
 const INITIAL_DIFFICULTIES: Array[String] = ["easy", "standard"]
@@ -106,6 +107,7 @@ var achievements: Dictionary = {}
 var unlocked: Dictionary = {}
 var dungeon_stats: Dictionary = {}
 var applied_transactions: Dictionary = {}
+var custom_km_blueprints: Array = []
 var _loaded_path := ""
 var _storage_ok := false
 
@@ -146,6 +148,7 @@ func _reset_in_memory() -> void:
 		"arenas": {},
 	}
 	achievements = {}
+	custom_km_blueprints = []
 	dungeon_stats = {
 		"runs_played": 0, "runs_won": 0, "total_rooms_cleared": 0, "best_room": 0,
 		"total_kills": 0, "best_kills_run": 0, "best_rank": 1, "bosses_slain": 0,
@@ -232,6 +235,8 @@ func load_data(force: bool = false) -> bool:
 	if d.v == VERSION:
 		dungeon_stats = d.dungeon_stats.duplicate(true)
 		applied_transactions = d.applied_transactions.duplicate(true)
+	if d.get("custom_km_blueprints") is Array:
+		custom_km_blueprints = (d["custom_km_blueprints"] as Array).duplicate(true)
 	if not equipped_title.is_empty() and not available_titles().has(equipped_title):
 		equipped_title = ""
 	_storage_ok = true
@@ -239,7 +244,7 @@ func load_data(force: bool = false) -> bool:
 
 
 func _payload() -> Dictionary:
-	return {
+	var out := {
 		"v": VERSION,
 		"unlock_all": unlock_all,
 		"equipped_title": equipped_title,
@@ -251,6 +256,9 @@ func _payload() -> Dictionary:
 		"dungeon_stats": dungeon_stats.duplicate(true),
 		"applied_transactions": applied_transactions.duplicate(true),
 	}
+	if not custom_km_blueprints.is_empty():
+		out["custom_km_blueprints"] = custom_km_blueprints.duplicate(true)
+	return out
 
 
 func _valid_payload(raw: Variant) -> bool:
@@ -276,6 +284,8 @@ func _valid_payload(raw: Variant) -> bool:
 		for value in raw.unlocked[key]:
 			if not value is String:
 				return false
+	if raw.has("custom_km_blueprints") and not (raw["custom_km_blueprints"] is Array):
+		return false
 	if not raw.unlocked.get("char_weapons") is Dictionary:
 		return false
 	for key in raw.unlocked.char_weapons:
@@ -574,6 +584,8 @@ func _record_discoveries_in_memory(run) -> void:
 		if int(run.items[iid]) > 0 and bool(run.is_utility_gu(str(iid))):
 			_record_codex_gu(str(iid), 1, 0, dummy_gu)
 	for km in run.killer_moves:
+		if bool(km.get("is_custom", false)):
+			continue
 		_record_codex_km(str(km.get("id", "")), 0, dummy_km)
 	if EXTREME.is_active_extreme(run.cult):
 		_record_codex_physique(EXTREME.get_physique_key(run.cult), 0, dummy_ph)
@@ -898,3 +910,29 @@ func _apply_dungeon(event: Dictionary) -> Dictionary:
 		_record_codex_km(str(id), 0, new_km)
 	_record_codex_physique(str(event.physique), 0, new_ph)
 	return {"won": event.won, "mode": "dungeon", "new_gu": new_gu, "new_km": new_km, "new_physiques": new_ph}
+
+
+func save_custom_km_blueprint(km: Dictionary) -> bool:
+	if not km is Dictionary or str(km.get("core_gu_id", "")).is_empty():
+		return false
+	var bp := CUSTOM_KM.to_blueprint(km)
+	var bpid := str(bp.get("id", ""))
+	if bpid.is_empty():
+		bpid = "bp_%d" % (custom_km_blueprints.size() + 1)
+		bp["id"] = bpid
+	for i in range(custom_km_blueprints.size()):
+		if str(custom_km_blueprints[i].get("id", "")) == bpid:
+			custom_km_blueprints[i] = bp
+			return true
+	if custom_km_blueprints.size() >= CUSTOM_KM.MAX_BLUEPRINTS:
+		return false
+	custom_km_blueprints.append(bp)
+	return true
+
+
+func delete_custom_km_blueprint(bp_id: String) -> bool:
+	for i in range(custom_km_blueprints.size()):
+		if str(custom_km_blueprints[i].get("id", "")) == bp_id:
+			custom_km_blueprints.remove_at(i)
+			return true
+	return false
