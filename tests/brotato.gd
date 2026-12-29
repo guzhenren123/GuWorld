@@ -100,6 +100,7 @@ func _run() -> void:
 	_test_canon_phase4()
 	_test_canon_phase5()
 	_test_canon_phase6()
+	_test_canon_attr_completion()
 	await _test_ui_and_screenshots()
 	print("BROTATO checks=", checks, " failures=", failures)
 	quit(int(failures > 0))
@@ -2964,7 +2965,7 @@ func _test_dao_talent_tree() -> void:
 	var new_st := run.compute_stats()
 	var new_ws := run.effective_weapon_stats(0, new_st)
 	var new_mult := float(run.dao_multiplier_for("moon")["multiplier"])
-	check(int(new_st["elemental_damage"]) > int(base_st["elemental_damage"]), "talent tree boosts permanent stats")
+	check(int(new_st["attack_speed"]) > int(base_st["attack_speed"]) and int(new_st["percent_damage"]) > int(base_st["percent_damage"]), "talent tree boosts permanent stats")
 	check(int(new_ws["nb_projectiles"]) == int(base_ws["nb_projectiles"]) + 1, "moon capstone A adds +1 projectile")
 	check(int(new_ws["piercing"]) > int(base_ws["piercing"]) and float(new_ws["crit_damage"]) > float(base_ws["crit_damage"]), "moon talents boost piercing and crit damage")
 	check(new_mult > base_mult, "moon m1 boosts Dao Mark damage multiplier")
@@ -4294,7 +4295,7 @@ func _test_canon_phase6() -> void:
 	check(str((amb_ds.sim.event_state.get("ambush", {}) as Dictionary).get("state", "")) == "active", "phase6 ambush spawns enemy")
 	var amb_uid := int(amb_ds.sim.event_state["ambush"]["uid"])
 	check(not ambush_script.try_schedule_dungeon(amb_ds, 0.01), "phase6 ambush max once per chapter")
-	amb_ds.sim.enemies = amb_ds.sim.enemies.filter(func(e): return int(e["uid"]) != amb_uid)
+	amb_ds.sim._kill_enemy(amb_ds.sim.enemies.find_custom(func(e): return int(e["uid"]) == amb_uid))
 	ambush_script.tick(amb_ds.sim, 0.05)
 	check(bool(amb_ds.sim.event_state["ambush"].get("rewarded", false)), "phase6 defeating ambush grants guaranteed reward")
 
@@ -4347,3 +4348,88 @@ func _test_canon_phase6() -> void:
 	check(bool(events_script.buy_chapter1_supply(sup_run, 1, "shop_room").get("ok", false)), "phase6 ch1 supply 1 succeeds")
 	check(bool(events_script.buy_chapter1_supply(sup_run, 1, "shop_room").get("ok", false)), "phase6 ch1 supply 2 succeeds")
 	check(events_script.chapter1_supply_offer(sup_run, 1, "shop_room").is_empty(), "phase6 ch1 supply stops after 2 grants")
+
+
+func _test_canon_attr_completion() -> void:
+	const Extreme := preload("res://rules/brotato/extreme_system.gd")
+	const Flaw := preload("res://rules/brotato/flaw_system.gd")
+	const DaoTalent := preload("res://rules/brotato/dao_talent_tree.gd")
+	var cat := ModCatalog.new()
+	check(cat.load_all(), "attr_completion load catalog")
+	var banned := ["stat_elemental_damage", "stat_ranged_damage", "stat_engineering", "stat_harvesting"]
+
+	# 1. Zero legacy stat residues across paths.json, weapons.json, dao_talent_tree.gd, extreme_system.gd
+	var path_leaks := 0
+	var syn: Dictionary = cat.paths.get("synergy", {})
+	for pk in syn.keys():
+		var sb: Dictionary = syn[pk]
+		for sk in sb.keys():
+			if str(sk) in banned:
+				path_leaks += 1
+	check(path_leaks == 0, "attr_completion paths.json synergy has 0 legacy stats (%d)" % path_leaks)
+	check(not (syn.get("luck", {}) as Dictionary).has("stat_crit_chance"), "attr_completion luck synergy has no crit")
+
+	var weapon_leaks := 0
+	for w in cat.weapons:
+		for td in w.get("tiers", []):
+			for pair in td.get("scaling", []):
+				if pair is Array and (pair as Array).size() >= 1 and str(pair[0]) in banned:
+					weapon_leaks += 1
+	check(weapon_leaks == 0, "attr_completion weapons.json scaling has 0 legacy stats (%d)" % weapon_leaks)
+	var bspear: Dictionary = cat.weapons_by_id.get("weapon_ri_bone_spear", {})
+	var bspear_melee := false
+	for td in bspear.get("tiers", []):
+		for pair in td.get("scaling", []):
+			if pair is Array and (pair as Array).size() >= 1 and str(pair[0]) == "stat_melee_damage":
+				bspear_melee = true
+	check(not bspear_melee, "attr_completion bone spear has no melee/strength scaling")
+
+	var talent_leaks := 0
+	var luck_crit_leaks := 0
+	for pk in (cat.paths.get("names", {}) as Dictionary).keys():
+		var tree := DaoTalent.get_tree(str(pk), cat.paths)
+		for nid in tree.keys():
+			var nstats: Dictionary = tree[nid].get("stats", {})
+			for sk in nstats.keys():
+				if str(sk) in banned:
+					talent_leaks += 1
+				if str(pk) == "luck" and str(sk) == "stat_crit_chance":
+					luck_crit_leaks += 1
+	check(talent_leaks == 0, "attr_completion dao_talent_tree has 0 legacy stats across all paths (%d)" % talent_leaks)
+	check(luck_crit_leaks == 0, "attr_completion luck talent tree has no crit")
+
+	var extreme_leaks := 0
+	for ek in Extreme.CANON_EXTREME_BODIES.keys():
+		var sb: Dictionary = Extreme.CANON_EXTREME_BODIES[ek].get("stat_bonuses", {})
+		for sk in sb.keys():
+			if str(sk) in banned:
+				extreme_leaks += 1
+	check(extreme_leaks == 0, "attr_completion extreme_system has 0 legacy stats (%d)" % extreme_leaks)
+
+	# 2. Ordinary Gu passive crit == 0 and global crit converts to flaw_bonus_mult (capped at x2.0)
+	var moon_run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_moon_blade", "qingmao", 7001)
+	moon_run.stats_bonus["stat_crit_chance"] = 25
+	var mws := moon_run.effective_weapon_stats(0, moon_run.compute_stats())
+	check(is_equal_approx(float(mws["crit_chance"]), 0.0) and float(mws.get("flaw_bonus_mult", 0.0)) >= 0.25,
+		"attr_completion ordinary Gu has 0 passive crit and converts crit to flaw bonus")
+	var en := {"pos": Vector2(500, 300), "is_boss": false, "flaw_source": "windup", "flaw_until": 2.0}
+	var fres := Flaw.try_consume_flaw(en, 0.5, Vector2(400, 300), {"crit_damage": 1.5, "flaw_bonus_mult": 0.25}, "moon", moon_run.char_id)
+	check(bool(fres["triggered"]) and is_equal_approx(float(fres["mult"]), 1.75),
+		"attr_completion flaw bonus adds to flaw multiplier")
+	var en2 := {"pos": Vector2(500, 300), "is_boss": false, "flaw_source": "windup", "flaw_until": 2.0}
+	var fres_cap := Flaw.try_consume_flaw(en2, 0.5, Vector2(400, 300), {"crit_damage": 1.5, "flaw_bonus_mult": 0.80}, "moon", moon_run.char_id)
+	check(is_equal_approx(float(fres_cap["mult"]), 2.0), "attr_completion flaw multiplier stays capped at 2.0")
+
+	var sword_run := RunState.new(cat, "character_ri_fang_yuan_proto", "weapon_ri_sword_gu", "qingmao", 7002)
+	sword_run.stats_bonus["stat_crit_chance"] = 10
+	var sws := sword_run.effective_weapon_stats(0, sword_run.compute_stats())
+	check(float(sws["crit_chance"]) > 0.0 and is_equal_approx(float(sws.get("flaw_bonus_mult", 0.0)), 0.0),
+		"attr_completion sword Gu keeps passive crit chance")
+
+	# 3. Four-pillar details show dao multiplier, conflict penalty, and luck scope
+	moon_run.marks["moon"] = 100
+	moon_run.marks["flame"] = 250
+	var pillars := moon_run.four_pillar_summary(moon_run.compute_stats())
+	var dao_details := str(pillars[3].get("details", ""))
+	check("本道×" in dao_details and "冲突-" in dao_details and "气运：" in dao_details,
+		"attr_completion dao_luck pillar shows multiplier, conflict, and luck scope")

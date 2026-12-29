@@ -131,12 +131,7 @@
         "spread": 0.0,
         "projectile_speed": 1500,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_blood_moon_proto_2",
@@ -154,12 +149,7 @@
         "spread": 0.0,
         "projectile_speed": 1500,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_blood_moon_proto_3",
@@ -177,12 +167,7 @@
         "spread": 0.0,
         "projectile_speed": 1500,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_blood_moon_proto_4",
@@ -200,12 +185,7 @@
         "spread": 0.0,
         "projectile_speed": 1500,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       }
     ]
   },
@@ -236,12 +216,7 @@
         "spread": 0.15,
         "projectile_speed": 1350,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_ranged_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_bone_spear_2",
@@ -259,12 +234,7 @@
         "spread": 0.15,
         "projectile_speed": 1550,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_ranged_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_bone_spear_t3",
@@ -282,12 +252,7 @@
         "spread": 0.15,
         "projectile_speed": 1550,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_ranged_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_bone_spear_t4",
@@ -305,12 +270,7 @@
         "spread": 0.15,
         "projectile_speed": 1550,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_ranged_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       }
     ]
   },
@@ -567,12 +527,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_dream_butterfly_2",
@@ -590,12 +545,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_dream_butterfly_3",
@@ -613,12 +563,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_dream_butterfly_4",
@@ -636,12 +581,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       }
     ]
   },
@@ -757,12 +697,7 @@
         "spread": 0.15,
         "projectile_speed": 650,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_earth_dragon_2",
@@ -780,12 +715,7 @@
         "spread": 0.15,
         "projectile_speed": 650,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_earth_dragon_3",
@@ -803,12 +733,7 @@
         "spread": 0.15,
         "projectile_speed": 650,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_earth_dragon_4",
@@ -826,12 +751,7 @@
         "spread": 0.15,
         "projectile_speed": 650,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       }
     ]
   },
@@ -862,12 +782,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_engineering",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_enslavement_wolf_2",
@@ -885,12 +800,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_engineering",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_enslavement_wolf_3",
@@ -908,12 +818,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_engineering",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_enslavement_wolf_4",
@@ -931,12 +836,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_engineering",
-            1.0
-          ]
-        ]
+        "scaling": []
       }
     ]
   },
@@ -967,12 +867,7 @@
         "spread": 0.0,
         "projectile_speed": 1500,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_fire_snake_proto_2",
@@ -990,12 +885,7 @@
         "spread": 0.0,
         "projectile_speed": 1500,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_fire_snake_proto_3",
@@ -1013,12 +903,7 @@
         "spread": 0.0,
         "projectile_speed": 1500,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_fire_snake_proto_4",
@@ -1036,12 +921,7 @@
         "spread": 0.0,
         "projectile_speed": 1500,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       }
     ]
   },
@@ -1157,12 +1037,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_engineering",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_formation_pin_2",
@@ -1180,12 +1055,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_engineering",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_formation_pin_3",
@@ -1203,12 +1073,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_engineering",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_formation_pin_4",
@@ -1226,12 +1091,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_engineering",
-            1.0
-          ]
-        ]
+        "scaling": []
       }
     ]
   },
@@ -1472,12 +1332,7 @@
         "spread": 0.0,
         "projectile_speed": 1500,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_ice_blade_proto_2",
@@ -1495,12 +1350,7 @@
         "spread": 0.0,
         "projectile_speed": 1500,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_ice_blade_proto_3",
@@ -1518,12 +1368,7 @@
         "spread": 0.0,
         "projectile_speed": 1500,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_ice_blade_proto_4",
@@ -1541,12 +1386,7 @@
         "spread": 0.0,
         "projectile_speed": 1500,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       }
     ]
   },
@@ -1577,12 +1417,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_light_prism_2",
@@ -1600,12 +1435,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_light_prism_3",
@@ -1623,12 +1453,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_light_prism_4",
@@ -1646,12 +1471,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       }
     ]
   },
@@ -1767,12 +1587,7 @@
         "spread": 0.0,
         "projectile_speed": 2000,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_moon_blade_proto_2",
@@ -1790,12 +1605,7 @@
         "spread": 0.0,
         "projectile_speed": 2000,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_moon_blade_proto_3",
@@ -1813,12 +1623,7 @@
         "spread": 0.0,
         "projectile_speed": 2000,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_moon_blade_proto_4",
@@ -1836,12 +1641,7 @@
         "spread": 0.0,
         "projectile_speed": 2000,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       }
     ]
   },
@@ -1872,12 +1672,7 @@
         "spread": 0.0,
         "projectile_speed": 2200,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_moon_radiance",
@@ -1895,12 +1690,7 @@
         "spread": 0.0,
         "projectile_speed": 2200,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_moon_radiance_t3",
@@ -1918,12 +1708,7 @@
         "spread": 0.0,
         "projectile_speed": 2200,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_moon_radiance_t4",
@@ -1941,12 +1726,7 @@
         "spread": 0.0,
         "projectile_speed": 2200,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       }
     ]
   },
@@ -2084,10 +1864,6 @@
         "lifesteal": 0.0,
         "scaling": [
           [
-            "stat_ranged_damage",
-            0.85
-          ],
-          [
             "stat_max_hp",
             0.14
           ]
@@ -2110,10 +1886,6 @@
         "projectile_speed": 1100,
         "lifesteal": 0.0,
         "scaling": [
-          [
-            "stat_ranged_damage",
-            0.85
-          ],
           [
             "stat_max_hp",
             0.14
@@ -2138,10 +1910,6 @@
         "lifesteal": 0.0,
         "scaling": [
           [
-            "stat_ranged_damage",
-            0.85
-          ],
-          [
             "stat_max_hp",
             0.14
           ]
@@ -2164,10 +1932,6 @@
         "projectile_speed": 1100,
         "lifesteal": 0.0,
         "scaling": [
-          [
-            "stat_ranged_damage",
-            0.85
-          ],
           [
             "stat_max_hp",
             0.14
@@ -2203,12 +1967,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_poison_2",
@@ -2226,12 +1985,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_poison_3",
@@ -2249,12 +2003,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_poison_4",
@@ -2272,12 +2021,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       }
     ]
   },
@@ -2308,12 +2052,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_refinement_furnace_2",
@@ -2331,12 +2070,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_refinement_furnace_3",
@@ -2354,12 +2088,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_refinement_furnace_4",
@@ -2377,12 +2106,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       }
     ]
   },
@@ -2413,12 +2137,7 @@
         "spread": 0.0,
         "projectile_speed": 900,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_rule_edict_2",
@@ -2436,12 +2155,7 @@
         "spread": 0.0,
         "projectile_speed": 900,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_rule_edict_3",
@@ -2459,12 +2173,7 @@
         "spread": 0.0,
         "projectile_speed": 900,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_rule_edict_4",
@@ -2482,12 +2191,7 @@
         "spread": 0.0,
         "projectile_speed": 900,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       }
     ]
   },
@@ -2518,12 +2222,7 @@
         "spread": 0.0,
         "projectile_speed": 1500,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_soul_howl_2",
@@ -2541,12 +2240,7 @@
         "spread": 0.0,
         "projectile_speed": 1500,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_soul_howl_3",
@@ -2564,12 +2258,7 @@
         "spread": 0.0,
         "projectile_speed": 1500,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_soul_howl_4",
@@ -2587,12 +2276,7 @@
         "spread": 0.0,
         "projectile_speed": 1500,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       }
     ]
   },
@@ -2623,12 +2307,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_sound_bell_2",
@@ -2646,12 +2325,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_sound_bell_3",
@@ -2669,12 +2343,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_sound_bell_4",
@@ -2692,12 +2361,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       }
     ]
   },
@@ -2728,12 +2392,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_ranged_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_space_rift_2",
@@ -2751,12 +2410,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_ranged_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_space_rift_3",
@@ -2774,12 +2428,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_ranged_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_space_rift_4",
@@ -2797,12 +2446,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_ranged_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       }
     ]
   },
@@ -2833,12 +2477,7 @@
         "spread": 0.15,
         "projectile_speed": 1050,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_spiral_water_arrow_2",
@@ -2856,12 +2495,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_spiral_water_arrow_3",
@@ -2879,12 +2513,7 @@
         "spread": 0.15,
         "projectile_speed": 1150,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_spiral_water_arrow_4",
@@ -2902,12 +2531,7 @@
         "spread": 0.15,
         "projectile_speed": 1200,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       }
     ]
   },
@@ -2938,12 +2562,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_star_light_2",
@@ -2961,12 +2580,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_star_light_3",
@@ -2984,12 +2598,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_star_light_4",
@@ -3007,12 +2616,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       }
     ]
   },
@@ -3043,12 +2647,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_ranged_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_sword_gu_2",
@@ -3066,12 +2665,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_ranged_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_sword_gu_3",
@@ -3089,12 +2683,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_ranged_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_sword_gu_4",
@@ -3112,12 +2701,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_ranged_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       }
     ]
   },
@@ -3148,16 +2732,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_ranged_damage",
-            0.7
-          ],
-          [
-            "stat_harvesting",
-            0.25
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_theft_hook_2",
@@ -3175,16 +2750,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_ranged_damage",
-            0.7
-          ],
-          [
-            "stat_harvesting",
-            0.25
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_theft_hook_3",
@@ -3202,16 +2768,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_ranged_damage",
-            0.7
-          ],
-          [
-            "stat_harvesting",
-            0.25
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_theft_hook_4",
@@ -3229,16 +2786,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_ranged_damage",
-            0.7
-          ],
-          [
-            "stat_harvesting",
-            0.25
-          ]
-        ]
+        "scaling": []
       }
     ]
   },
@@ -3269,12 +2817,7 @@
         "spread": 0.15,
         "projectile_speed": 650,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_three_claw_water_dragon_2",
@@ -3292,12 +2835,7 @@
         "spread": 0.15,
         "projectile_speed": 650,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_three_claw_water_dragon_3",
@@ -3315,12 +2853,7 @@
         "spread": 0.15,
         "projectile_speed": 650,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_three_claw_water_dragon_4",
@@ -3338,12 +2871,7 @@
         "spread": 0.15,
         "projectile_speed": 650,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       }
     ]
   },
@@ -3374,12 +2902,7 @@
         "spread": 0.0,
         "projectile_speed": 1300,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_thunder_burst_proto_2",
@@ -3397,12 +2920,7 @@
         "spread": 0.0,
         "projectile_speed": 1300,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_thunder_burst_proto_3",
@@ -3420,12 +2938,7 @@
         "spread": 0.0,
         "projectile_speed": 1300,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_thunder_burst_proto_4",
@@ -3443,12 +2956,7 @@
         "spread": 0.0,
         "projectile_speed": 1300,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       }
     ]
   },
@@ -3479,12 +2987,7 @@
         "spread": 0.0,
         "projectile_speed": 1500,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_thunder_shield_proto_2",
@@ -3502,12 +3005,7 @@
         "spread": 0.0,
         "projectile_speed": 1500,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_thunder_shield_proto_3",
@@ -3525,12 +3023,7 @@
         "spread": 0.0,
         "projectile_speed": 1500,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_thunder_shield_proto_4",
@@ -3548,12 +3041,7 @@
         "spread": 0.0,
         "projectile_speed": 1500,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       }
     ]
   },
@@ -3794,12 +3282,7 @@
         "spread": 0.15,
         "projectile_speed": 850,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_water_surge_2",
@@ -3817,12 +3300,7 @@
         "spread": 0.15,
         "projectile_speed": 850,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_water_surge_3",
@@ -3840,12 +3318,7 @@
         "spread": 0.15,
         "projectile_speed": 850,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_water_surge_4",
@@ -3863,12 +3336,7 @@
         "spread": 0.15,
         "projectile_speed": 850,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       }
     ]
   },
@@ -4006,10 +3474,6 @@
         "lifesteal": 0.0,
         "scaling": [
           [
-            "stat_ranged_damage",
-            0.7
-          ],
-          [
             "stat_speed",
             0.35
           ]
@@ -4032,10 +3496,6 @@
         "projectile_speed": 1100,
         "lifesteal": 0.0,
         "scaling": [
-          [
-            "stat_ranged_damage",
-            0.7
-          ],
           [
             "stat_speed",
             0.35
@@ -4060,10 +3520,6 @@
         "lifesteal": 0.0,
         "scaling": [
           [
-            "stat_ranged_damage",
-            0.7
-          ],
-          [
             "stat_speed",
             0.35
           ]
@@ -4086,10 +3542,6 @@
         "projectile_speed": 1100,
         "lifesteal": 0.0,
         "scaling": [
-          [
-            "stat_ranged_damage",
-            0.7
-          ],
           [
             "stat_speed",
             0.35
@@ -4125,12 +3577,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_wisdom_thought_2",
@@ -4148,12 +3595,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_wisdom_thought_3",
@@ -4171,12 +3613,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_wisdom_thought_4",
@@ -4194,12 +3631,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_elemental_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       }
     ]
   },
@@ -4230,12 +3662,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_ranged_damage",
-            0.8
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_sword_split_light_2",
@@ -4253,12 +3680,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_ranged_damage",
-            0.9
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_sword_split_light_3",
@@ -4276,12 +3698,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_ranged_damage",
-            1.0
-          ]
-        ]
+        "scaling": []
       },
       {
         "id": "weapon_ri_sword_split_light_4",
@@ -4299,12 +3716,7 @@
         "spread": 0.15,
         "projectile_speed": 1100,
         "lifesteal": 0.0,
-        "scaling": [
-          [
-            "stat_ranged_damage",
-            1.1
-          ]
-        ]
+        "scaling": []
       }
     ]
   }

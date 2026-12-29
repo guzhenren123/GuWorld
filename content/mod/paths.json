@@ -97,9 +97,9 @@
   },
   "synergy": {
     "moon": {
-      "stat_elemental_damage": 2,
       "stat_attack_speed": 6,
-      "color": "#7af9e0"
+      "color": "#7af9e0",
+      "stat_percent_damage": 4
     },
     "strength": {
       "stat_melee_damage": 2,
@@ -112,14 +112,14 @@
       "color": "#d6ecff"
     },
     "flame": {
-      "stat_elemental_damage": 3,
-      "stat_percent_damage": 5,
-      "color": "#ff6a45"
+      "stat_percent_damage": 8,
+      "color": "#ff6a45",
+      "stat_range": 15
     },
     "ice": {
-      "stat_elemental_damage": 2,
       "stat_armor": 1,
-      "color": "#79d8ff"
+      "color": "#79d8ff",
+      "stat_percent_damage": 4
     },
     "lightning": {
       "stat_attack_speed": 9,
@@ -127,9 +127,9 @@
       "color": "#ffe169"
     },
     "poison": {
-      "stat_elemental_damage": 2,
       "stat_hp_regeneration": 1,
-      "color": "#7ae582"
+      "color": "#7ae582",
+      "stat_percent_damage": 4
     },
     "soul": {
       "stat_max_hp": 4,
@@ -152,9 +152,9 @@
       "color": "#e84a5f"
     },
     "formation": {
-      "stat_engineering": 3,
       "stat_armor": 1,
-      "color": "#9be8d8"
+      "color": "#9be8d8",
+      "stat_percent_damage": 5
     },
     "time": {
       "stat_attack_speed": 10,
@@ -168,8 +168,8 @@
     },
     "luck": {
       "stat_luck": 12,
-      "stat_crit_chance": 4,
-      "color": "#ffe680"
+      "color": "#ffe680",
+      "stat_speed": 4
     },
     "rule": {
       "stat_percent_damage": 6,
@@ -178,23 +178,23 @@
     },
     "human": {
       "stat_max_hp": 5,
-      "stat_harvesting": 6,
-      "color": "#ffd29d"
+      "color": "#ffd29d",
+      "stat_percent_damage": 4
     },
     "enslavement": {
-      "stat_engineering": 3,
       "stat_max_hp": 3,
-      "color": "#b99eff"
+      "color": "#b99eff",
+      "stat_percent_damage": 5
     },
     "refinement": {
-      "stat_harvesting": 8,
       "stat_luck": 8,
-      "color": "#f4b961"
+      "color": "#f4b961",
+      "stat_percent_damage": 4
     },
     "wisdom": {
-      "stat_elemental_damage": 3,
       "stat_range": 15,
-      "color": "#9bd4ff"
+      "color": "#9bd4ff",
+      "stat_percent_damage": 5
     },
     "transformation": {
       "stat_melee_damage": 2,
@@ -213,8 +213,8 @@
     },
     "metal": {
       "stat_armor": 2,
-      "stat_ranged_damage": 2,
-      "color": "#d4dce6"
+      "color": "#d4dce6",
+      "stat_percent_damage": 4
     },
     "shadow": {
       "stat_dodge": 5,
@@ -237,9 +237,9 @@
       "color": "#7df7d4"
     },
     "light": {
-      "stat_elemental_damage": 2,
       "stat_speed": 4,
-      "color": "#fff5aa"
+      "color": "#fff5aa",
+      "stat_percent_damage": 4
     },
     "dark": {
       "stat_crit_chance": 5,
@@ -252,9 +252,9 @@
       "color": "#89e391"
     },
     "star": {
-      "stat_elemental_damage": 3,
       "stat_range": 20,
-      "color": "#8cbfff"
+      "color": "#8cbfff",
+      "stat_percent_damage": 5
     },
     "cloud": {
       "stat_dodge": 4,
@@ -262,9 +262,9 @@
       "color": "#beeae5"
     },
     "dream": {
-      "stat_elemental_damage": 2,
       "stat_dodge": 5,
-      "color": "#c98bf7"
+      "color": "#c98bf7",
+      "stat_percent_damage": 4
     },
     "blade": {
       "stat_melee_damage": 3,
@@ -277,9 +277,9 @@
       "color": "#9bc2ff"
     },
     "theft": {
-      "stat_harvesting": 10,
       "stat_speed": 4,
-      "color": "#7de087"
+      "color": "#7de087",
+      "stat_luck": 10
     },
     "information": {
       "stat_range": 12,
@@ -378,9 +378,9 @@
       "100": "25%概率空间折跃连锁打击邻近敌人"
     },
     "luck": {
-      "25": "每15幸运+2%暴击(最高+12%)",
+      "25": "运道技法使要害率提高 2 个百分点",
       "50": "击杀有12%额外掉元石(上限20+波次)",
-      "75": "暴击25%概率触发额外幸运真伤",
+      "75": "命中要害时有 25% 概率追加 15 点运道基础伤害",
       "100": "定期获幸运护盾，破盾获12元石"
     },
     "rule": {

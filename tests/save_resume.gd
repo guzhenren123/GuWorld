@@ -41,6 +41,7 @@ func _run() -> void:
 	_test_slots()
 	_test_phases()
 	_test_refinement()
+	_test_early_explosion()
 	_test_embryo_target()
 	_test_furnace_roll()
 	_test_wave()
@@ -208,6 +209,38 @@ func _test_refinement() -> void:
 	var completed: Dictionary = game.run.snapshot()
 	game.run.finish_orbit_refinement(game.ref_ui.session)
 	check(game.run.snapshot() == completed, "the completed session cannot apply a second result")
+
+
+func _test_early_explosion() -> void:
+	_start(1)
+	_finish_wave()
+	game.run.gold = 900
+	game.run.refinement.materials = {"mortal": 30, "spirit": 30, "rare": 30}
+	game.run.weapons[0].tier = 1
+	desk._act("sel_w:0")
+	desk._act("craft_orbit:weapon_upgrade_2")
+	for i in 3:
+		var slot: Dictionary = game.ref_ui.session.slots[i]
+		slot.angle = slot.impurity_angle if i != 1 else PI * 0.5
+		_key(KEY_SPACE)
+		var save: Dictionary = Save.read_data(desk.save_path)
+		check(not game._parse_save(save).is_empty(), "reload drop %d including early explosion" % (i + 1))
+	_key(KEY_F5)
+	var result: Dictionary = Save.read_data(desk.save_path)
+	var paid: Dictionary = game.run.snapshot()
+	check(result.orbit.active_index == 3 and result.orbit.agitation == 100.0 and result.orbit.outcome.status == "exploded", "real explosion before fourth ring")
+	check(game.load_run(desk.save_path) and game.ref_ui.is_open() and game.run.snapshot() == paid, "F5 on early failure keeps one fee and one backlash")
+	for invalid in ["success", "guaranteed", "missing_ring", "counts"]:
+		var bad := result.duplicate(true)
+		match invalid:
+			"success": bad.orbit.outcome.status = "success"
+			"guaranteed": bad.orbit.pity_guaranteed = true
+			"missing_ring": bad.orbit.slots[0].status = "pending"
+			"counts": bad.orbit.miss_count = 0
+		check(game._parse_save(bad).is_empty(), "reject invalid explosion " + invalid)
+	desk._act("orb_done")
+	_key(KEY_F9)
+	check(not game.ref_ui.is_open() and game.run.gold == 850 and game.run.refinement.fail_count == 1, "closing the result does not repeat the transaction")
 
 
 func _test_furnace_roll() -> void:

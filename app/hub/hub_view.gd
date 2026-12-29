@@ -2,6 +2,7 @@ extends RefCounted
 
 # 青茅备战大厅 HUD 与 5 个设施模态浮层
 
+const DUNGEON_ART = preload("res://app/dungeon/dungeon_art.gd")
 const HUB_SIM = preload("res://rules/hub/hub_sim.gd")
 const DIFFICULTY = preload("res://rules/brotato/difficulty.gd")
 
@@ -195,8 +196,8 @@ static func _draw_survival_portal(ctrl, ui: CanvasItem, brotato, vp: Vector2, th
 
 
 static func _draw_dungeon_portal(ctrl, ui: CanvasItem, brotato, vp: Vector2, th, hits: Array) -> void:
-	var box := _modal_box(ui, th, hits, vp, Vector2(760, 440), "问道闯关门 · 南疆问道",
-		"4 章 × 每章 10 房远征 · 清剿过房 · 北门按 F 择路（防误触）")
+	var box := _modal_box(ui, th, hits, vp, Vector2(900, 572), "南疆问道",
+		"四章四十房   ·   清房后前往北门，按 F 或点按踏入   ·   途中可随时展开舆图")
 	var meta = brotato.meta
 	var defs = brotato.defs
 
@@ -207,13 +208,20 @@ static func _draw_dungeon_portal(ctrl, ui: CanvasItem, brotato, vp: Vector2, th,
 		var aid: String = starts[i]
 		var ar: Dictionary = defs.arenas_by_id.get(aid, {})
 		var sel: bool = (str(ctrl.setup_dungeon_arena) == aid)
-		var r := Rect2(box.position.x + 26.0 + float(i) * (sw + 16.0), box.position.y + 112.0, sw, 82.0)
-		th.panel(ui, r, "bg_card_alt" if sel else "bg_sidebar", "accent" if sel else "border_warm", 2.0 if sel else 1.1)
-		th.txt(ui, "bold", r.position + Vector2(14, 28), str(ar.get("name", aid)), 16, th.c("ink_title"))
-		th.txt(ui, "body", r.position + Vector2(14, 52), "章末首领：%s" % str(ar.get("boss", "大妖")), 12, th.c("accent") if sel else th.c("ink_muted"))
+		var r := Rect2(box.position.x + 26.0 + float(i) * (sw + 16.0), box.position.y + 112.0, sw, 204.0)
+		DUNGEON_ART.panel(ui, r.grow(3), th.c("accent") if sel else th.c("border_warm"), INK, 4)
+		var tint := Color.WHITE if sel else Color("bec6cc")
+		ui.art.scene(ui, DUNGEON_ART.ROOT + aid + ".png", r, tint)
+		ui.art.fade(ui, Rect2(r.end - Vector2(sw, 122), Vector2(sw, 122)), Color.TRANSPARENT, Color("071717f7"))
+		th.txt(ui, "brush", r.position + Vector2(20, 152), DUNGEON_ART.AREAS[aid], 28, TEXT)
+		th.txt(ui, "ui_bold", r.position + Vector2(21, 182), "章末首领   " + str(ar.get("boss", "大妖")), 15, GOLD)
+		if sel:
+			var mark := Rect2(r.end.x - 92, r.position.y + 13, 79, 32)
+			DUNGEON_ART.panel(ui, mark, GOLD, Color("883526"))
+			th.txt_center(ui, "ui_bold", mark, "起程地", 15, TEXT)
 		hits.append({"id": "hub_dg_arena:%s" % aid, "rect": r, "enabled": true})
 
-	var dy := box.position.y + 216.0
+	var dy := box.position.y + 346.0
 	th.txt(ui, "bold", Vector2(box.position.x + 26, dy), "选择挑战难度", 14, th.c("ink_title"))
 	var dw := (box.size.x - 52.0 - 30.0) / 4.0
 	for i in range(DIFFICULTY.ORDER.size()):
@@ -229,9 +237,9 @@ static func _draw_dungeon_portal(ctrl, ui: CanvasItem, brotato, vp: Vector2, th,
 			str(prof.get("label", "")) if unlocked_d else "需通关前一难度", 10, th.c("ink_muted"))
 		hits.append({"id": "hub_diff:%s" % did, "rect": dr, "enabled": true})
 
-	th.draw_wrapped(ui, "body", Vector2(box.position.x + 26, box.position.y + 310), box.size.x - 52,
-		"远征路线：青茅/石林 → 黄龙/白骨 → 商家城/三叉山 → 狐仙福地。每章第 10 房为章末首领，清房后可自选下一章原著秘境！",
-		12, th.c("ink_muted"), 18.0, 2)
+	th.txt_center(ui, "ui_bold", Rect2(box.position + Vector2(26, 440), Vector2(box.size.x - 52, 38)),
+		"青茅山 / 石林        →        黄龙江 / 白骨山        →        商家城 / 三叉山        →        狐仙福地",
+		15, th.c("ink_muted"))
 
 	th.seal_btn(ui, hits, "hub_launch_dungeon", Rect2(box.end.x - 280, box.end.y - 68, 254, 48), "踏入问道闯关 · 出发", true, 16)
 	th.tab_btn(ui, hits, "load_dungeon", Rect2(box.position.x + 26, box.end.y - 68, 254, 48),

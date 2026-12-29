@@ -81,7 +81,8 @@ static func try_consume_flaw(enemy: Dictionary, elapsed: float, origin: Vector2,
 	var src := has_active_flaw(enemy, elapsed, origin)
 	if src.is_empty():
 		return {"triggered": false, "source": "", "mult": 1.0}
-	var mult := clampf(maxf(FLAW_BASE_MULT, float(weapon_opts.get("crit_damage", FLAW_BASE_MULT))), FLAW_BASE_MULT, FLAW_MAX_MULT)
+	var flaw_bonus := maxf(0.0, float(weapon_opts.get("flaw_bonus_mult", 0.0)))
+	var mult := clampf(maxf(FLAW_BASE_MULT, float(weapon_opts.get("crit_damage", FLAW_BASE_MULT))) + flaw_bonus, FLAW_BASE_MULT, FLAW_MAX_MULT)
 	if char_id == "character_ri_bai_ning_bing" and path == "ice" and src == "control":
 		mult = minf(FLAW_MAX_MULT, mult + 0.25)
 	clear_flaw(enemy)

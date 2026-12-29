@@ -124,6 +124,8 @@ var rooms_cleared := 0
 var room_cleared := false
 var victory := false
 var next_portals: Array[Dictionary] = []
+# Sparse history for the atlas. Older saves have no room names for the past.
+var trail: Dictionary = {}
 
 
 func init_expedition(start_arena_id: String, _rng: RandomNumberGenerator) -> void:
@@ -132,6 +134,7 @@ func init_expedition(start_arena_id: String, _rng: RandomNumberGenerator) -> voi
 	var first_arenas: Array = CHAPTERS[0]["arenas"]
 	arena_id = start_arena_id if first_arenas.has(start_arena_id) else str(first_arenas[0])
 	room_type = "gu_room"
+	trail.clear()
 	self.start_arena_id = arena_id
 	expedition_id = Crypto.new().generate_random_bytes(16).hex_encode()
 	battle_serial = 0
@@ -274,7 +277,11 @@ func roll_next_portals(defs, rng: RandomNumberGenerator) -> Array[Dictionary]:
 
 	# 在第 4、7 房保底给出 1 扇安全休整门；第 5、8 房保底给出 1 扇精英门
 	if next_r == 4 or next_r == 7:
-		picked.append(SAFE_POOL[rng.randi_range(0, SAFE_POOL.size() - 1)])
+		# Keep the old draw count and let a player bypass either service.
+		var safe: String = SAFE_POOL[rng.randi_range(0, SAFE_POOL.size() - 1)]
+		if chapter == 1:
+			safe = "shop_room" if next_r == 4 else "forge_room"
+		picked.append(safe)
 	elif next_r == 5 or next_r == 8:
 		picked.append("elite_room")
 
@@ -324,6 +331,7 @@ static func _portal_xs(count: int) -> Array[float]:
 
 
 func advance_by_portal(portal: Dictionary) -> void:
+	trail[str(room_index())] = room_type
 	chapter = clampi(int(portal.get("target_chapter", chapter)), 1, MAX_CHAPTERS)
 	room = clampi(int(portal.get("target_room", room + 1)), 1, ROOMS_PER_CHAPTER)
 	arena_id = str(portal.get("target_arena_id", arena_id))
@@ -338,7 +346,7 @@ func snapshot() -> Dictionary:
 		"start_arena_id": start_arena_id, "start_weapon_id": start_weapon_id,
 		"arena_id": arena_id, "room_type": room_type, "battle_serial": battle_serial,
 		"rooms_cleared": rooms_cleared, "room_cleared": room_cleared, "victory": victory,
-		"next_portals": next_portals.duplicate(true),
+		"next_portals": next_portals.duplicate(true), "trail": trail.duplicate(),
 	}
 
 
@@ -435,6 +443,15 @@ func restore(raw: Variant, defs) -> bool:
 		return false
 	if raw.room in [4, 7] and raw.room_cleared and not destinations.has("elite_room"):
 		return false
+	var history: Variant = raw.get("trail", {})
+	if not history is Dictionary or history.size() >= idx:
+		return false
+	for key in history:
+		if not key is String or not key.is_valid_int() or key != str(int(key)):
+			return false
+		if int(key) < 1 or int(key) >= idx or not history[key] is String or not ROOM_TYPES.has(history[key]):
+			return false
+	trail = history.duplicate()
 	expedition_id = raw.expedition_id
 	start_arena_id = raw.start_arena_id
 	start_weapon_id = raw.start_weapon_id

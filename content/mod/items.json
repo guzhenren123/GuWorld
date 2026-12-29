@@ -283,7 +283,7 @@
     "stats": {
       "stat_range": 42.0
     },
-    "description": "攻击范围属性 +42。与冰刃蛊、旋踵蛊同持，可解锁杀招「冰刃风暴」。",
+    "description": "控距 +42。与冰刃蛊、旋踵蛊同持，可解锁杀招「冰刃风暴」。",
     "icon": "res://art/mod/icons/i_item_ri_fierce_wind_gu.png",
     "can_loot": true,
     "shop_tag": "",
@@ -414,7 +414,7 @@
     "stats": {
       "stat_melee_damage": 5.0
     },
-    "description": "近战伤害 +5。与巨灵身蛊、巨灵意蛊同持，可解锁杀招「巨灵变」。",
+    "description": "力量 +5。与巨灵身蛊、巨灵意蛊同持，可解锁杀招「巨灵变」。",
     "icon": "res://art/mod/icons/i_item_ri_giant_spirit_heart_gu.png",
     "can_loot": true,
     "shop_tag": "",
@@ -430,7 +430,7 @@
     "stats": {
       "stat_attack_speed": 12.0
     },
-    "description": "辅助蛊（不占武器槽）。与巨灵体蛊、巨灵心蛊同持自动解锁杀招「巨灵变」。",
+    "description": "辅助蛊（不占武器槽）。出手流速 +12%，与巨灵体蛊、巨灵心蛊同持自动解锁杀招「巨灵变」。",
     "icon": "res://art/mod/icons/i_item_ri_giant_spirit_will_gu.png",
     "can_loot": true,
     "shop_tag": "",
@@ -849,7 +849,7 @@
     "stats": {
       "stat_attack_speed": 13.0
     },
-    "description": "攻击速度 +13%。与冰刃蛊、狂风蛊同持，可解锁杀招「冰刃风暴」。",
+    "description": "出手流速 +13%。与冰刃蛊、狂风蛊同持，可解锁杀招「冰刃风暴」。",
     "icon": "res://art/mod/icons/i_item_ri_revolving_heel_gu.png",
     "can_loot": true,
     "shop_tag": "",
@@ -1320,7 +1320,7 @@
       "stat_range": 30.0,
       "stat_attack_speed": 5.0
     },
-    "description": "提高武器射程和攻速。与分光剑蛊、剑衣蛊合用可施展「三才截锋阵」。",
+    "description": "控距 +30、出手流速 +5%。与分光剑蛊、剑衣蛊合用可施展「三才截锋阵」。",
     "icon": "res://art/mod/icons/i_item_ri_sword_edge_guide_gu.png",
     "can_loot": true,
     "shop_tag": "",
@@ -1337,7 +1337,7 @@
       "stat_armor": 4.0,
       "stat_speed": -3.0
     },
-    "description": "穿上剑衣抵御伤害。与分光剑蛊、引锋蛊合用可施展「三才截锋阵」。",
+    "description": "体魄 +4、身法 -3%，抵御受击伤害。与分光剑蛊、引锋蛊合用可施展「三才截锋阵」。",
     "icon": "res://art/mod/icons/i_item_ri_sword_sword_coat_gu.png",
     "can_loot": true,
     "shop_tag": "",

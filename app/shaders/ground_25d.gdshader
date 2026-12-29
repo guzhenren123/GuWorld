@@ -19,6 +19,7 @@ uniform float water_shimmer = 0.0;
 uniform float vignette_strength = 0.56;
 uniform bool lit = true;
 uniform bool mobile_fast = false;
+uniform bool extend_ground = false;
 
 void fragment() {
 	vec2 screen_pos = UV * viewport_size;
@@ -30,7 +31,11 @@ void fragment() {
 		float rel_y = q.y / denom;
 		vec2 world = focus + vec2(q.x * (1.0 - rel_y * projection.z), rel_y);
 
-		if (world.x >= 0.0 && world.y >= 0.0 && world.x <= arena_size.x && world.y <= arena_size.y) {
+		// Extend only the painted margin. The gold boundary and game coordinates stay fixed.
+		vec2 nearest = clamp(world, vec2(0.0), arena_size);
+		float overflow = length(world - nearest);
+		if (extend_ground || overflow == 0.0) {
+			world = nearest + (nearest - world) * 0.60;
 			// Centered-cover mapping preserves aspect ratio without stretching.
 			// For 1360x960 on 2220x1410, trims ~48 source pixels top and bottom.
 			vec2 uv = world / max(vec2(1.0), arena_size);
@@ -117,6 +122,9 @@ void fragment() {
 				c = mix(c, vec3(0.47, 0.52, 0.46), b * 0.72);
 			}
 
+			if (overflow > 0.0) {
+				c = mix(c * vec3(0.55, 0.65, 0.69), vec3(0.025, 0.073, 0.082), smoothstep(0.0, 265.0, overflow));
+			}
 			out_col = vec4(c, 1.0);
 		}
 	}

@@ -118,8 +118,8 @@ static func sell_rough_stone(run) -> Dictionary:
 
 static func gu_upkeep_cost(run) -> int:
 	var cost := 0
-	for weapon in run.weapons:
-		cost += ceili(float(run.get_weapon_gu_rank(weapon)) / 2.0)
+	for i in run.weapons.size():
+		cost += int(run.weapon_diet_profile(i).proxy_gold)
 	return cost
 
 

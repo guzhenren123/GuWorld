@@ -49,6 +49,7 @@ static func prepare_layers(ctrl, paint, vp: Vector2, ground_node: Node2D, telegr
 
 	var g_mat := ground_node.material as ShaderMaterial
 	if g_mat != null and tex != null:
+		g_mat.set_shader_parameter("extend_ground", false)
 		g_mat.set_shader_parameter("viewport_size", vp)
 		g_mat.set_shader_parameter("origin", depth_cam.origin)
 		g_mat.set_shader_parameter("focus", depth_cam.focus)

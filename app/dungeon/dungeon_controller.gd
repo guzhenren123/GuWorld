@@ -2,6 +2,8 @@ extends RefCounted
 
 # 南疆问道 · 闯关模式独立控制器（与秘境守擂、青茅大厅完全解耦）
 
+const ART = preload("res://app/dungeon/dungeon_art.gd")
+const DUNGEON_FORGE = preload("res://app/dungeon/dungeon_forge.gd")
 const DUNGEON_SIM = preload("res://rules/dungeon/dungeon_sim.gd")
 const DUNGEON_RENDERER = preload("res://app/dungeon/dungeon_renderer.gd")
 const DUNGEON_VIEW = preload("res://app/dungeon/dungeon_view.gd")
@@ -11,14 +13,18 @@ const BATTLE_ART = preload("res://app/battle_art.gd")
 const DISPLAY_SETTINGS = preload("res://app/display_settings.gd")
 
 var active := false
+var map_open := false
+var floor_art := ""
 var save_blocked := false
 var paused := false:
 	set(value):
 		paused = value or save_blocked
 		if paused:
+			map_open = false
 			clear_input()
 var phase := "play" # "play" | "victory" | "defeat"
 var dsim := DUNGEON_SIM.new()
+var forge := DUNGEON_FORGE.new()
 var depth_cam := DEPTH_CAMERA.new()
 var motion := BATTLE_MOTION.new()
 var battle_art := BATTLE_ART.new()
@@ -81,6 +87,9 @@ func start(brotato, start_arena_id: String, combat_audio) -> void:
 
 
 func _reset_motion() -> void:
+	map_open = false
+	floor_art = ART.floor_path(dsim.state)
+	forge.reset(dsim)
 	motion = BATTLE_MOTION.new()
 	battle_art.motion = motion
 	motion.sync_if_needed(dsim.sim)
@@ -162,6 +171,9 @@ func _autosave(desk) -> bool:
 
 func exit() -> void:
 	active = false
+	map_open = false
+	floor_art = ""
+	forge.reset(null)
 	save_blocked = false
 	paused = false
 	phase = "play"
@@ -177,7 +189,7 @@ func clear_input() -> void:
 
 
 func is_live(brotato) -> bool:
-	if not active or paused or save_blocked or phase != "play":
+	if not active or paused or map_open or forge.opened or save_blocked or phase != "play":
 		return false
 	if brotato.heroes.opened:
 		return false
@@ -259,6 +271,15 @@ func step(desk, brotato) -> void:
 func handle_key(desk, brotato, keycode: int) -> bool:
 	if not active:
 		return false
+	if forge.opened and not paused:
+		var action := forge.key_action(keycode, dsim)
+		if not action.is_empty():
+			return handle_action(desk, brotato, action)
+		return true
+	if map_open:
+		if keycode in [KEY_ESCAPE, KEY_TAB]:
+			return handle_action(desk, brotato, "dg_map_close")
+		return true
 	if keycode == KEY_ESCAPE:
 		if phase == "play":
 			if paused:
@@ -268,19 +289,32 @@ func handle_key(desk, brotato, keycode: int) -> bool:
 	if paused or phase != "play":
 		return true
 	match keycode:
+		KEY_G:
+			if dsim.can_refine():
+				return handle_action(desk, brotato, "dg_forge")
+			return false
+		KEY_TAB:
+			return handle_action(desk, brotato, "dg_map")
 		KEY_F:
 			if not dsim.state.room_cleared and dsim.sim != null and dsim.WILD_GU.has_fleeing(dsim.sim):
 				return handle_action(desk, brotato, "dg_refine_wild")
 			return handle_action(desk, brotato, "dg_enter_portal") if dsim.near_portal_idx >= 0 else false
 		KEY_E:
 			if not dsim.state.room_cleared and not dsim.awaiting_wild_gu() and dsim.sim != null:
-				dsim.sim.trigger_control_gu()
-				return true
+				return handle_action(desk, brotato, "dg_control")
 			return handle_action(desk, brotato, "dg_enter_portal") if dsim.near_portal_idx >= 0 else false
 		KEY_R:
 			if not dsim.state.room_cleared and dsim.sim != null and dsim.sim.can_unseal_dark_limit():
 				return handle_action(desk, brotato, "dg_unseal_dark")
 			return false
+		KEY_X:
+			return handle_action(desk, brotato, "dg_overcast")
+		KEY_Q:
+			return handle_action(desk, brotato, "dg_guard")
+		KEY_T:
+			return handle_action(desk, brotato, "dg_stone")
+		KEY_1, KEY_2, KEY_3, KEY_4:
+			return handle_action(desk, brotato, "dg_km:%d" % (keycode - KEY_1))
 		KEY_M:
 			return handle_action(desk, brotato, "dg_toggle_aim")
 		KEY_SPACE, KEY_SHIFT:
@@ -290,7 +324,41 @@ func handle_key(desk, brotato, keycode: int) -> bool:
 
 
 func handle_action(desk, brotato, action: String) -> bool:
+	if not active:
+		return false
+	if forge.opened and not paused:
+		if forge.act(dsim, brotato, action):
+			_autosave(desk)
+		return true
+	if map_open or action in ["dg_map", "dg_map_close"]:
+		if action == "dg_map_close" or (action == "dg_map" and is_live(brotato)):
+			map_open = action == "dg_map"
+			clear_input()
+			hits.clear()
+			if desk != null and "touch_controls" in desk and desk.touch_controls != null:
+				desk.touch_controls.reset()
+		return true
+	if action.begins_with("dg_material:"):
+		if is_live(brotato):
+			var res := dsim.buy_material(action.get_slice(":", 1))
+			if res.ok:
+				_autosave(desk)
+			elif desk != null:
+				desk.notice(res.get("reason", "无法购买"))
+		return true
+	if action.begins_with("dg_km:"):
+		if is_live(brotato) and not dsim.state.room_cleared:
+			dsim.sim.trigger_killer_move(int(action.get_slice(":", 1)))
+		return true
 	match action:
+		"dg_forge":
+			if is_live(brotato) and dsim.can_refine():
+				forge.open(dsim)
+				clear_input()
+				hits.clear()
+				if desk != null and "touch_controls" in desk and desk.touch_controls != null:
+					desk.touch_controls.reset()
+			return true
 		"dg_enter_portal":
 			if not paused and phase == "play" and dsim.interact_near_portal(desk.combat_audio if desk != null else null):
 				dsim.sim.combat_mode = "guigu" if bool(brotato.guigu_mode) else "auto"
@@ -342,6 +410,20 @@ func handle_action(desk, brotato, action: String) -> bool:
 		"dg_right_skill":
 			if not paused and phase == "play" and not dsim.state.room_cleared and dsim.sim != null:
 				dsim.sim.trigger_right_skill(dsim.sim.player_pos + dsim.sim.facing_dir * 260.0)
+			return true
+		"dg_overcast":
+			if is_live(brotato):
+				var enabled := not bool(dsim.run.cult.get("overcast_enabled", false))
+				dsim.run.cult.overcast_enabled = enabled
+				dsim.room_banner = "开启越阶强催 · 耗元 ×2.2，慎防反噬" if enabled else "已关闭越阶强催"
+				dsim.room_banner_timer = 2.5
+			return true
+		"dg_guard", "dg_stone", "dg_control":
+			if is_live(brotato) and not dsim.state.room_cleared:
+				match action:
+					"dg_guard": dsim.sim.trigger_defense_gu()
+					"dg_stone": dsim.sim.try_stone_absorb(true)
+					"dg_control": dsim.sim.trigger_control_gu()
 			return true
 		"dg_toggle_aim":
 			brotato.guigu_mode = not bool(brotato.guigu_mode)
@@ -400,8 +482,13 @@ func render_ui(desk, brotato) -> void:
 	hits.clear()
 	if phase == "play":
 		DUNGEON_RENDERER.draw_overlay(self, brotato, desk, desk.art, vp)
-		DUNGEON_VIEW.draw_hud(self, desk, brotato, vp, bool(brotato.touch_ui_active))
-		if bool(brotato.touch_ui_active) and "touch_controls" in desk and desk.touch_controls != null and not paused:
+		if forge.opened:
+			forge.draw(self, desk, brotato, vp)
+		elif map_open:
+			DUNGEON_VIEW.draw_map(self, desk, brotato, vp)
+		else:
+			DUNGEON_VIEW.draw_hud(self, desk, brotato, vp, bool(brotato.touch_ui_active))
+		if bool(brotato.touch_ui_active) and "touch_controls" in desk and desk.touch_controls != null and not paused and not map_open and not forge.opened:
 			var rim: Color = brotato.th.c("accent").lerp(Color("f3d7a1"), 0.46)
 			desk.touch_controls.draw(desk, brotato.th, vp, Color(rim, 0.80), bool(brotato.guigu_mode))
 		if paused:

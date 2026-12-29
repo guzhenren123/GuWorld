@@ -53,14 +53,14 @@ const CANON_EXTREME_BODIES := {
 	"xiaoyao_zhixin": {
 		"key": "xiaoyao_zhixin", "path": "wisdom", "secondary_path": "",
 		"name": "逍遥智心体", "starting_marks": {"wisdom": 60}, "starting_proficiency": {"wisdom": 60.0},
-		"stat_bonuses": {"stat_crit_chance": 6}, "pressure_rate_mult": 1.0, "artificial": false,
-		"desc": "智道绝体：+6%暴击，冷却流速+15%，商店免费刷新+1且参悟7折；压力≥50标记3名高血敌增伤回元。"
+		"stat_bonuses": {"stat_percent_damage": 6}, "pressure_rate_mult": 1.0, "artificial": false,
+		"desc": "智道绝体：全伤+6%，冷却流速+15%，商店免费刷新+1且参悟7折；压力≥50标记3名高血敌增伤回元。"
 	},
 	"wanjin_miaohua": {
 		"key": "wanjin_miaohua", "path": "water", "secondary_path": "metal",
 		"name": "万金妙华体", "starting_marks": {"water": 40, "metal": 20}, "starting_proficiency": {"water": 50.0, "metal": 30.0},
-		"stat_bonuses": {"stat_harvesting": 10}, "pressure_rate_mult": 1.0, "artificial": false,
-		"desc": "水金共修（游戏改编）：化解20%跨道冲突，15击/8杀得元石；压力≥50全伤+18%。"
+		"stat_bonuses": {"stat_luck": 10}, "pressure_rate_mult": 1.0, "artificial": false,
+		"desc": "水金共修（游戏改编）：气运+10，化解20%跨道冲突，15击/8杀得元石；压力≥50全伤+18%。"
 	},
 	"tairi_yangmang": {
 		"key": "tairi_yangmang", "path": "light", "secondary_path": "space",
@@ -72,7 +72,7 @@ const CANON_EXTREME_BODIES := {
 		"key": "guyue_yinhuang", "path": "dark", "secondary_path": "time",
 		"name": "古月阴荒体", "starting_marks": {"dark": 45, "time": 25}, "starting_proficiency": {"dark": 60.0, "time": 35.0},
 		"stat_bonuses": {"stat_crit_chance": 8}, "pressure_rate_mult": 1.0, "artificial": false,
-		"desc": "暗宙双道（游戏改编）：+8%暴击，追击残敌附暗伤并回元；压力≥50对残敌双倍真伤。"
+		"desc": "暗宙双道（游戏改编）：+8%要害，追击残敌附暗伤并回元；压力≥50对残敌双倍真伤。"
 	},
 	"chunmeng_qiuzhen": {
 		"key": "chunmeng_qiuzhen", "path": "dream", "secondary_path": "",

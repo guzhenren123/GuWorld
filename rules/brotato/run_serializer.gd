@@ -4,6 +4,32 @@ const DIFFICULTY = preload("res://rules/brotato/difficulty.gd")
 const DAO = preload("res://rules/brotato/dao_traits.gd")
 
 
+static func _migrate_liquor_clue(ref: Dictionary) -> void:
+	const OLD := "item_ri_liquor_worm"
+	const ITEM := "item_ri_liquor_worm_1"
+	var partials: Variant = ref.get("partial_recipes")
+	var clue: Variant = partials.get("qingmao_liquor_clue") if partials is Dictionary else null
+	if clue is Dictionary:
+		if clue.get("answer_id") == OLD:
+			clue.answer_id = ITEM
+		if clue.get("unlock_recipe_id") == "liquor_four_flavor":
+			clue.unlock_recipe_id = "liquor_2"
+		for key in ["candidates", "excluded"]:
+			if not clue.get(key) is Array:
+				continue
+			var fixed := []
+			for id in clue[key]:
+				var changed: Variant = ITEM if id == OLD else id
+				if not fixed.has(changed) and not (key == "excluded" and changed == clue.get("answer_id")):
+					fixed.append(changed)
+			clue[key] = fixed
+	var unlocked: Variant = ref.get("unlocked_recipes")
+	if unlocked is Array and unlocked.has("liquor_four_flavor"):
+		unlocked.erase("liquor_four_flavor")
+		if not unlocked.has("liquor_2"):
+			unlocked.append("liquor_2")
+
+
 static func snapshot(run) -> Dictionary:
 	var out := {
 		"v": 2,
@@ -186,6 +212,7 @@ static func restore(run, raw: Variant, in_wave := false) -> bool:
 			run.item_order.append(str(k))
 	if d.get("refinement") is Dictionary:
 		run.refinement = (d["refinement"] as Dictionary).duplicate(true)
+		_migrate_liquor_clue(run.refinement)
 	if d.get("cult") is Dictionary:
 		run.cult = (d["cult"] as Dictionary).duplicate(true)
 	_restore_weapons(run, d["weapons"])
@@ -328,10 +355,18 @@ static func restore(run, raw: Variant, in_wave := false) -> bool:
 	else:
 		run.levelup_choices.clear()
 	run.custom_killer_moves.clear()
+	run._custom_km_seq = maxi(0, int(d.get("custom_km_seq", 0)))
+	var seen_km := {}
 	if d.get("custom_killer_moves") is Array:
 		for ckm in d["custom_killer_moves"]:
 			if ckm is Dictionary and not str(ckm.get("id", "")).is_empty():
-				run.custom_killer_moves.append((ckm as Dictionary).duplicate(true))
-	run._custom_km_seq = maxi(run.custom_killer_moves.size(), int(d.get("custom_km_seq", 0)))
+				var instance: Dictionary = ckm.duplicate(true)
+				if seen_km.has(instance.id):
+					var cd := float(run.km_cooldowns.get(instance.id, 0.0))
+					instance.id = run._new_custom_id()
+					run.km_cooldowns[instance.id] = cd
+				seen_km[instance.id] = true
+				run.custom_killer_moves.append(instance)
+	run._custom_km_seq = maxi(run.custom_killer_moves.size(), run._custom_km_seq)
 	run.refresh_killer_moves(false)
 	return true

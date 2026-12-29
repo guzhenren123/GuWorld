@@ -382,7 +382,7 @@ static func trigger_divine_skill(sim, slot_idx: int = -1) -> bool:
 	var ppos: Vector2 = sim.player_pos
 	var main_p := str(run.cult.get("main_path", "moon"))
 	var col: Color = run.path_color(main_p)
-	var base := 38.0 + float(run.wave) * 6.0 + float(sim.cached_stats.get("elemental_damage", 0)) * 1.4
+	var base := (38.0 + float(run.wave) * 6.0) * float(run.dao_multiplier_for(main_p).get("multiplier", 1.0)) + float(sim.cached_stats.get("elemental_damage", 0)) * 1.4
 	base *= maxf(0.5, 1.0 + float(sim.cached_stats.get("percent_damage", 0)) / 100.0)
 	sim._pulse_aoe(ppos, 320.0, base, col, main_p, 240.0, 0.0, 0.0, GU_VFX.resolve_path_ring(main_p))
 	sim._clear_enemy_bullets(ppos, 300.0)

@@ -147,7 +147,7 @@ func handle_action(act: String, run: Object, tut_ui) -> bool:
 	return false
 
 
-func draw(ui: CanvasItem, paint, th, hits: Array, vp: Vector2) -> void:
+func draw(ui: CanvasItem, paint, th, hits: Array, vp: Vector2, in_dungeon := false) -> void:
 	if session.is_empty():
 		return
 	th.backdrop(ui, vp)
@@ -338,7 +338,7 @@ func draw(ui: CanvasItem, paint, th, hits: Array, vp: Vector2) -> void:
 			th.txt(ui, "brush", res_box.position + Vector2(12, 30), "躁动爆炉！" if bool(outcome.get("exploded_by_agitation", false)) else "炸炉反噬！", 19, Color("b83a2c"))
 			var fail_tip := "魂伤 +%.0f%%；硬核无双败保底，炸炉不自动留残胚。" if str(session.get("dao_mode", "casual")) == "hardcore" else "魂伤 +%.0f%%；已计入该方连败保底，炸炉不留残胚。"
 			th.draw_wrapped(ui, "body", res_box.position + Vector2(12, 52), res_box.size.x - 24, fail_tip % float(outcome.get("soul_injury", 12.0)), 11, th.c("ink_primary"), 16.0, 3)
-		th.seal_btn(ui, hits, "orb_done", Rect2(sx, sy + 112, sw_in, 42), "收炉返回宝鉴", true, 15)
+		th.seal_btn(ui, hits, "orb_done", Rect2(sx, sy + 112, sw_in, 42), "收炉返回石室" if in_dungeon else "收炉返回宝鉴", true, 15)
 		sy += 164.0
 
 	# Bottom Dao Mode & Furnace Legend Card

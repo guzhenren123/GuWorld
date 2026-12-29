@@ -401,10 +401,10 @@ static func draw(comp, ui: CanvasItem, paint, th, run: Object, hits: Array, r: R
 		for key in shown:
 			var val := int(st.get(key, 0))
 			var ink: Color = th.c("cinnabar") if val < 0 else (th.c("accent") if val > 0 else th.c("ink_muted"))
-			th.txt(ui, "ui", Vector2(sx, sy + 13), str(run.STAT_NAMES[key]), 12, th.c("ink_primary"))
-			th.txt_center(ui, "ui_bold", Rect2(stats_panel.end.x - 74, sy, 60, 17), run.format_stat_value(key, val, true), 13, ink)
-			sy += 19.0
-		sy += 6.0
+			th.txt(ui, "ui", Vector2(sx, sy + 12.5), str(run.STAT_NAMES[key]), 12, th.c("ink_primary"))
+			th.txt_center(ui, "ui_bold", Rect2(stats_panel.end.x - 74, sy, 60, 16), run.format_stat_value(key, val, true), 13, ink)
+			sy += 17.5
+		sy += 4.0
 		var bc_entries: Array = run.body_cultivation_entries()
 		var bc_line := "淬体：" + ("无" if bc_entries.is_empty() else "")
 		if not bc_entries.is_empty():
@@ -412,20 +412,31 @@ static func draw(comp, ui: CanvasItem, paint, th, run: Object, hits: Array, r: R
 			for e in bc_entries:
 				bparts.append("%s %s" % [str(e["label"]), str(e["bonus"])])
 			bc_line += " · ".join(bparts)
-		th.txt(ui, "body", Vector2(sx, sy + 11), bc_line, 10, th.c("accent") if not bc_entries.is_empty() else th.c("ink_muted"))
-		sy += 18.0
+		th.txt(ui, "body", Vector2(sx, sy + 10), bc_line, 10, th.c("accent") if not bc_entries.is_empty() else th.c("ink_muted"))
+		sy += 15.0
 		var legacy_parts := PackedStringArray()
 		for lk in run.LEGACY_STAT_KEYS:
 			var lv := int(st.get(lk, 0))
 			if lv != 0:
 				legacy_parts.append("%s %+d" % [str(run.STAT_NAMES.get(lk, lk)), lv])
 		if not legacy_parts.is_empty():
-			th.txt(ui, "body", Vector2(sx, sy + 11), "旧档遗留：" + " · ".join(legacy_parts), 9, th.c("ink_muted"))
-			sy += 16.0
+			th.txt(ui, "body", Vector2(sx, sy + 10), "旧档遗留：" + " · ".join(legacy_parts), 9, th.c("ink_muted"))
+			sy += 14.0
+		var dao_main_p := str(run.cult.get("main_path", ""))
+		var main_line := "主修：尚未立道"
+		if not dao_main_p.is_empty():
+			var dm: Dictionary = run.dao_multiplier_for(dao_main_p)
+			var conf_pct := int(round(float(dm.get("conflict_penalty", 0.0)) * 100.0))
+			var conf_txt := ("冲突-%d%%" % conf_pct) if conf_pct > 0 else "无冲突"
+			main_line = "主修：%s ×%.2f（%s）" % [run.path_name(dao_main_p), float(dm.get("multiplier", 1.0)), conf_txt]
+		th.txt(ui, "body", Vector2(sx, sy + 10), main_line, 10, th.c("ink_primary"))
+		sy += 15.0
 		var dao_mode_lbl := "硬核" if str(run.dao_mode) == "hardcore" else "休闲"
 		var luck_v := int(st.get("luck", 0))
-		th.txt(ui, "body", Vector2(sx, sy + 11), "气运档：%s(%+d) · %s道途" % [run.luck_tier_label(luck_v), luck_v, dao_mode_lbl], 10, th.c("ink_primary"))
-		sy += 20.0
+		th.txt(ui, "body", Vector2(sx, sy + 10), "气运档：%s(%+d) · %s道途" % [run.luck_tier_label(luck_v), luck_v, dao_mode_lbl], 10, th.c("ink_primary"))
+		sy += 15.0
+		th.txt(ui, "body", Vector2(sx, sy + 10), "气运作用于顽石/商铺/毛民/截杀（不加伤/暴击）", 9, th.c("ink_muted"))
+		sy += 16.0
 	ui.draw_rect(Rect2(sx, sy, sw, 1.0), th.c("border_warm"))
 	th.txt(ui, "bold", Vector2(sx, sy + 20), "炼蛊精材", 12, th.c("ink_title"))
 	comp._draw_material_stock(ui, paint, th, run.refinement, Rect2(sx, sy + 26, sw, 22))

@@ -183,7 +183,7 @@ var _difficulty: Dictionary
 enum Start { NEW_WAVE, PREPARED, RESUME }
 
 
-func _init(p_run, start: int = Start.NEW_WAVE) -> void:
+func _init(p_run, start: int = Start.NEW_WAVE, replay: Dictionary = {}) -> void:
 	run = p_run
 	_difficulty = run.DIFFICULTY.profile(run.difficulty_id)
 	_visual_rng.seed = run.rng.seed + run.wave
@@ -201,6 +201,15 @@ func _init(p_run, start: int = Start.NEW_WAVE) -> void:
 	time_left = wave_duration
 	_sync_weapon_arrays()
 	EVENTS.setup_arena(self)
+	if replay.has("ambush_plan"):
+		if not replay.ambush_plan.is_empty():
+			event_state.ambush = replay.ambush_plan.duplicate(true)
+		run.rng.state = replay.opening_rng
+	else:
+		LUCK_AMBUSH.try_schedule_survival(self)
+	if not _cicada_checkpoint.is_empty() and run.game_mode != "dungeon":
+		_cicada_checkpoint.ambush_plan = event_state.get("ambush", {}).duplicate(true)
+		_cicada_checkpoint.opening_rng = run.rng.state
 
 
 func rewind_with_cicada():
@@ -216,7 +225,7 @@ func rewind_with_cicada():
 		run.cult["heaven_gaze"] = mini(2, int(run.cult.get("heaven_gaze", 0)) + 1)
 	run.cult["zhenyuan"] = maxf(0.0, float(run.cult["zhenyuan"]) - float(run.cult["zuida_zhenyuan"]) * 0.20)
 	run.cult["purified_essence"] = CULT_V2.get_purified_essence(run.cult)
-	var rewound = get_script().new(run, Start.PREPARED)
+	var rewound = get_script().new(run, Start.PREPARED, _cicada_checkpoint)
 	rewound.visual_fx_enabled = visual_fx_enabled
 	rewound.hold_gu_fire = hold_gu_fire
 	rewound.km_channel_enabled = km_channel_enabled
@@ -847,14 +856,15 @@ func _tick_extreme_combat(dt: float) -> void:
 		extreme_state["p_tick"] = 0.0
 		var z := float(cult.get("zhuanshu", 1))
 		var elem := float(cached_stats.get("elemental_damage", 0))
+		var pct_m := maxf(0.5, 1.0 + float(cached_stats.get("percent_damage", 0)) / 100.0)
 		match key:
 			"beiming_bingpo":
 				if float(cult.get("zhenyuan", 0.0)) >= float(cult.get("zuida_zhenyuan", 1.0)) * 0.60:
-					_pulse_aoe(player_pos, 210.0, 14.0 + z * 6.0 + elem * 0.7, Color("7ce8ff"), "ice", 40.0, 0.45, 2.0, "physique:" + key + ":pulse")
+					_pulse_aoe(player_pos, 210.0, (14.0 + z * 6.0) * pct_m + elem * 0.7, Color("7ce8ff"), "ice", 40.0, 0.45, 2.0, "physique:" + key + ":pulse")
 			"yanhuang_leize":
 				var tgt := _nearest_enemy(player_pos, 420.0)
 				if not tgt.is_empty():
-					_pulse_aoe(tgt["pos"], 125.0, 16.0 + z * 5.5 + elem * 0.85, Color("ff8040"), "flame", 0.0, 0.0, 0.0, "physique:" + key + ":pulse")
+					_pulse_aoe(tgt["pos"], 125.0, (16.0 + z * 5.5) * pct_m + elem * 0.85, Color("ff8040"), "flame", 0.0, 0.0, 0.0, "physique:" + key + ":pulse")
 			"tairi_yangmang":
 				_clear_tairi_shots(210.0)
 				_pulse_aoe(player_pos, 210.0, 12.0 + z * 5.0, Color("ffd459"), "light", 0.0, 0.45, 1.2, "physique:" + key + ":pulse")
@@ -1109,9 +1119,10 @@ func _damage_enemy(e: Dictionary, raw_dmg: float, allow_crit: bool, trigger_trai
 		# Check & consume existing flaw BEFORE applying this hit's slow/control so a hit never consumes its own flaw.
 		var flaw_res := FLAW.try_consume_flaw(e, elapsed, origin, weapon_opts, path, str(run.char_id))
 		var passive_crit := false
-		var crit_ch := float(weapon_opts.get("crit_chance", float(cached_stats.get("crit_chance", 0)) / 100.0))
+		var is_crit_path := path in ["sword", "wind", "dark", "shadow", "blade"]
+		var crit_ch := float(weapon_opts.get("crit_chance", (float(cached_stats.get("crit_chance", 0)) / 100.0) if is_crit_path else 0.0))
 		var passive_mult := maxf(1.25, float(weapon_opts.get("crit_damage", 1.5)))
-		if run.rng.randf() < clampf(crit_ch, 0.0, 0.95):
+		if crit_ch > 0.0 and run.rng.randf() < clampf(crit_ch, 0.0, 0.95):
 			passive_crit = true
 		if bool(flaw_res["triggered"]) or passive_crit:
 			flaw_hit = bool(flaw_res["triggered"])
@@ -1127,7 +1138,8 @@ func _damage_enemy(e: Dictionary, raw_dmg: float, allow_crit: bool, trigger_trai
 		FLAW.on_enemy_control_applied(e, elapsed, false, float(e["slow_ratio"]))
 	if burn_s > 0.0:
 		var custom_bdps := float(weapon_opts.get("burn_dps", 0.0))
-		var bdps := custom_bdps if custom_bdps > 0.0 else (6.0 + float(cached_stats.get("elemental_damage", 0)) * 0.4)
+		var burn_scale := float(run.dao_multiplier_for("flame" if path != "refinement" else "refinement").get("multiplier", 1.0)) * maxf(0.5, 1.0 + float(cached_stats.get("percent_damage", 0)) / 100.0)
+		var bdps := custom_bdps if custom_bdps > 0.0 else (6.0 * burn_scale + float(cached_stats.get("elemental_damage", 0)) * 0.4)
 		apply_burn(e, burn_s, bdps, path)
 
 	var boss := bool(e.get("is_boss", false))
@@ -1320,6 +1332,7 @@ func _kill_enemy(idx: int) -> void:
 	if e.has("gu_guard"):
 		WILD_GU.release_if_hurt(self, e)
 	enemies.remove_at(idx)
+	LUCK_AMBUSH.on_enemy_killed(self, e)
 	run.wave_kills += 1
 	run.kills_total += 1
 	if bool(e.get("is_boss", false)):
@@ -1356,7 +1369,7 @@ func _kill_enemy(idx: int) -> void:
 		item_runtime["guts_stacks"] = mini(20, int(item_runtime.get("guts_stacks", 0)) + 1)
 		if float(item_runtime.get("guts_burst_cd", 0.0)) <= 0.0:
 			item_runtime["guts_burst_cd"] = 0.40
-			_pulse_aoe(e["pos"], 95.0, 12.0 + float(cached_stats.get("elemental_damage", 0)) * 0.6, Color("c792ea"), "soul", 40.0, 0.0, 0.0, "res://art/mod/vfx/vfx_soul_howl_wave.png")
+			_pulse_aoe(e["pos"], 95.0, 12.0 * float(run.dao_multiplier_for("soul").get("multiplier", 1.0)) + float(cached_stats.get("elemental_damage", 0)) * 0.6, Color("c792ea"), "soul", 40.0, 0.0, 0.0, "res://art/mod/vfx/vfx_soul_howl_wave.png")
 		if float(item_runtime.get("guts_heal_cd", 0.0)) <= 0.0:
 			item_runtime["guts_heal_cd"] = 0.80
 			_heal_player(1)
@@ -1706,7 +1719,8 @@ func apply_poison(e: Dictionary, base_dmg: float, from_spread: bool = false) -> 
 	var nxt := mini(3, cur + 1) if not from_spread else maxi(1, cur)
 	e["poison_stacks"] = nxt
 	e["poison_t"] = 8.0
-	var pdmg := maxf(2.0, base_dmg * 0.30 + float(cached_stats.get("elemental_damage", 0)) * 0.22)
+	var p_scale := float(run.dao_multiplier_for("poison").get("multiplier", 1.0)) * maxf(0.5, 1.0 + float(cached_stats.get("percent_damage", 0)) / 100.0)
+	var pdmg := maxf(2.0, base_dmg * 0.30 * p_scale + float(cached_stats.get("elemental_damage", 0)) * 0.22)
 	e["poison_dmg"] = maxf(float(e.get("poison_dmg", 0.0)), pdmg)
 
 

@@ -56,7 +56,37 @@ static func is_hungry(cult: Dictionary, slot: int) -> bool:
 		return false
 	if missed_count(cult, slot) >= 1:
 		return true
-	return int(cult.get("gu_feed_due", 0)) > 0
+	var fs: Dictionary = cult.get("feeding", {})
+	if fs.has("due"):
+		return int(fs.due.get("slot_%d" % slot, 0)) > 0
+	# Very old saves have a single amount and no affected-slot data yet.
+	return fs.get("missed", {}).is_empty() and fs.get("dormant", {}).is_empty() and int(cult.get("gu_feed_due", 0)) > 0
+
+
+static func _total(cult: Dictionary, fs: Dictionary) -> void:
+	var total := 0
+	for amount in fs.due.values():
+		total += int(amount)
+	cult.gu_feed_due = total
+
+
+# Keep the amount due when the missed meal occurred. Upgrading tomorrow
+# cannot increase yesterday's bill. Split aggregate-only legacy saves lazily.
+static func slot_cost(run, slot: int) -> int:
+	var fs := ensure_state(run.cult)
+	if not fs.has("due"):
+		var remaining := int(run.cult.get("gu_feed_due", 0))
+		var pending := {}
+		for i in run.weapons.size():
+			if not is_hungry(run.cult, i) and not is_dormant(run.cult, i):
+				continue
+			var amount := mini(remaining, int(run.weapon_diet_profile(i).proxy_gold))
+			if amount > 0:
+				pending["slot_%d" % i] = amount
+				remaining -= amount
+		fs.due = pending
+		_total(run.cult, fs)
+	return int(fs.due.get("slot_%d" % slot, 0))
 
 
 static func clear_all_hunger(cult: Dictionary) -> void:
@@ -65,6 +95,8 @@ static func clear_all_hunger(cult: Dictionary) -> void:
 	var fs: Dictionary = cult["feeding"]
 	fs["missed"] = {}
 	fs["dormant"] = {}
+	fs.erase("due")
+	cult.gu_feed_due = 0
 
 
 static func clear_slot_hunger(cult: Dictionary, slot: int) -> void:
@@ -72,13 +104,18 @@ static func clear_slot_hunger(cult: Dictionary, slot: int) -> void:
 	var key := "slot_%d" % slot
 	(fs["missed"] as Dictionary).erase(key)
 	(fs["dormant"] as Dictionary).erase(key)
+	if fs.has("due"):
+		fs.due.erase(key)
+		_total(cult, fs)
 
 
 static func shift_after_remove(cult: Dictionary, removed_slot: int, new_weapon_count: int) -> void:
 	if not cult.has("feeding") or not (cult["feeding"] is Dictionary):
 		return
 	var fs: Dictionary = cult["feeding"]
-	for map_key in ["missed", "dormant"]:
+	for map_key in ["missed", "dormant", "due"]:
+		if not fs.has(map_key):
+			continue
 		var states: Dictionary = fs.get(map_key, {})
 		for slot in range(removed_slot, new_weapon_count):
 			var cur_key := "slot_%d" % slot
@@ -89,6 +126,8 @@ static func shift_after_remove(cult: Dictionary, removed_slot: int, new_weapon_c
 				states.erase(cur_key)
 		states.erase("slot_%d" % new_weapon_count)
 		fs[map_key] = states
+	if fs.has("due"):
+		_total(cult, fs)
 
 
 static func bump_battle_serial(cult: Dictionary) -> int:
@@ -105,6 +144,7 @@ static func on_upkeep_unpaid(run) -> Array[String]:
 	var dormant: Dictionary = fs["dormant"]
 	var losses: Array[String] = []
 	var is_hc: bool = bool(run.is_hardcore())
+	fs.due = {}
 
 	for slot in range(run.weapons.size() - 1, -1, -1):
 		var key := "slot_%d" % slot
@@ -113,6 +153,7 @@ static func on_upkeep_unpaid(run) -> Array[String]:
 		var prof := diet_profile(wid, str(w.get("path", "")), int(run.get_weapon_gu_rank(w)))
 		if bool(prof["exempt"]):
 			continue
+		fs.due[key] = int(prof.proxy_gold)
 		if not is_hc:
 			missed[key] = 1
 			dormant.erase(key)
@@ -128,6 +169,7 @@ static func on_upkeep_unpaid(run) -> Array[String]:
 				run.weapons.remove_at(slot)
 				run._shift_slot_maps_after_remove(slot)
 				run.add_log("欠粮断供：%s 逃逸/饿毙！" % wname)
+	_total(cult, fs)
 	if not losses.is_empty():
 		run.refresh_killer_moves()
 	return losses

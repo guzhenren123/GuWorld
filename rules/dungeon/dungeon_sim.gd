@@ -33,6 +33,8 @@ var room_banner_timer := 0.0
 var campaign_won := false
 var player_dead := false
 var meta_outbox: Dictionary = {}
+# The paid session belongs to the expedition, never to the transient menu.
+var orbit: Dictionary = {}
 # One immutable, post-spawn combat opener. Never contains the enclosing save.
 var _room_opener: Dictionary = {}
 var _entered_room_index := 0
@@ -52,6 +54,7 @@ func start_expedition(defs, char_id: String, weapon_id: String, start_arena_id: 
 	campaign_won = false
 	player_dead = false
 	meta_outbox = {}
+	orbit = {}
 	sim = null
 	_room_opener.clear()
 	_entered_room_index = 0
@@ -61,7 +64,7 @@ func start_expedition(defs, char_id: String, weapon_id: String, start_arena_id: 
 
 func enter_current_room(combat_audio = null) -> void:
 	# Re-entering a UI or repeating a transition must never reroll a room.
-	if _entered_room_index == state.room_index() or campaign_won or player_dead:
+	if _entered_room_index == state.room_index() or campaign_won or player_dead or not orbit.is_empty():
 		return
 	_entered_room_index = state.room_index()
 	_room_opener.clear()
@@ -73,6 +76,8 @@ func enter_current_room(combat_audio = null) -> void:
 	run.cult["dark_limit_unsealed"] = false
 
 	if state.is_safe_room():
+		if state.room_type == "shop_room":
+			run.refinement.caravan_buys_wave = 0
 		# No wave prep, soul/feeding/injury clock, or random battle events in a rest room.
 		sim = ARENA_SIM.new(run, ARENA_SIM.Start.RESUME)
 		sim.cached_stats = run.compute_stats()
@@ -132,20 +137,21 @@ func enter_current_room(combat_audio = null) -> void:
 		if state.chapter == 4 and state.room == 1:
 			room_banner += " · 跨中洲天梯山传承"
 		room_banner_timer = 2.6
+		LUCK_AMBUSH.try_schedule_dungeon(self)
 		if _can_rewind():
 			_room_opener = _capture_frame()
-		LUCK_AMBUSH.try_schedule_dungeon(self)
 
 
 func remaining_enemies() -> int:
 	if sim == null:
 		return 0
-	return sim.enemies.size() + spawn_left + (1 if boss_pending else 0)
+	var incoming: bool = sim.event_state.get("ambush", {}).get("state") == "scheduled"
+	return sim.enemies.size() + spawn_left + int(boss_pending) + int(incoming)
 
 
 func step(dt: float, move_vec: Vector2, aim_on: bool, world_aim: Vector2,
 		dash_pressed: bool = false, right_world: Vector2 = Vector2.INF) -> void:
-	if sim == null or campaign_won or player_dead:
+	if sim == null or campaign_won or player_dead or not orbit.is_empty():
 		return
 	var sdt := minf(0.05, maxf(0.0, dt))
 	if room_banner_timer > 0.0:
@@ -154,6 +160,10 @@ func step(dt: float, move_vec: Vector2, aim_on: bool, world_aim: Vector2,
 	# Cleared rooms are transit/rest spaces. Combat events and pickups must not
 	# run after settlement (or spawn rewards in rest rooms).
 	if state.room_cleared:
+		sim.elapsed += sdt
+		sim.manual_aim_active = false
+		sim.aim_world_pos = Vector2.ZERO
+		sim.dash_timer = 0.0
 		var movement := move_vec.limit_length(1.0)
 		sim.player_vel = movement * float(sim.cached_stats.get("move_speed", 200.0))
 		if not movement.is_zero_approx():
@@ -165,6 +175,10 @@ func step(dt: float, move_vec: Vector2, aim_on: bool, world_aim: Vector2,
 	if right_world.is_finite():
 		sim.trigger_right_skill(right_world)
 	if awaiting_wild_gu():
+		sim.elapsed += sdt
+		sim.manual_aim_active = false
+		sim.aim_world_pos = Vector2.ZERO
+		sim.dash_timer = maxf(0.0, sim.dash_timer - sdt)
 		var wmv := move_vec.limit_length(1.0)
 		sim.player_vel = wmv * float(sim.cached_stats.get("move_speed", 200.0))
 		if not wmv.is_zero_approx():
@@ -189,7 +203,7 @@ func step(dt: float, move_vec: Vector2, aim_on: bool, world_aim: Vector2,
 		return
 
 	_tick_spawner(sdt)
-	if spawn_left <= 0 and not boss_pending and sim.enemies.is_empty():
+	if remaining_enemies() == 0:
 		if WILD_GU.has_fleeing(sim):
 			room_banner = "敌妖已清 · 仍有逃散野蛊：按 [F] 炼化，或点「放弃并结算」"
 			room_banner_timer = 0.5
@@ -271,22 +285,55 @@ func choose_event_option(choice_idx: int) -> Dictionary:
 		return {"ok": false, "reason": "当前无奇遇"}
 	var res := DUNGEON_EVENTS.resolve_event_choice(run, sim, state.room_index(), ev, choice_idx)
 	if bool(res.get("ok", false)):
+		sync_rest_inventory()
 		room_banner = str(res.get("message", ""))
 		room_banner_timer = 3.2
 	return res
 
 
+func sync_rest_inventory() -> void:
+	if not state.is_safe_room() or sim == null:
+		return
+	sim.cached_stats = run.compute_stats()
+	sim.hp = minf(sim.hp, float(sim.cached_stats.get("max_hp", 15)))
+	sim._sync_weapon_arrays()
+
+
+func can_refine() -> bool:
+	return state.room_type == "forge_room" and state.room_cleared and not player_dead and not campaign_won
+
+
+func open_furnace(recipe: Dictionary, options: Dictionary) -> Dictionary:
+	if not can_refine() or not orbit.is_empty():
+		return {"ok": false, "reason": "当前不能开炉"}
+	var started: Dictionary = run.begin_orbit_refinement(recipe, options)
+	if started.get("ok", false):
+		orbit = started
+	return started
+
+
+func buy_material(key: String) -> Dictionary:
+	if not state.room_cleared or state.room_type != "shop_room" or not orbit.is_empty():
+		return {"ok": false, "reason": "仅限坊市购材"}
+	var result: Dictionary = run.buy_caravan_material(key)
+	if result.ok:
+		room_banner = "购入%s一份" % str(run.ext.recipes_full.caravan[key].name)
+		room_banner_timer = 2.0
+	return result
+
+
 func chapter1_supply() -> Dictionary:
-	if not state.room_cleared or not state.is_safe_room():
+	if not state.room_cleared or not state.is_safe_room() or not orbit.is_empty():
 		return {}
 	return DUNGEON_EVENTS.chapter1_supply_offer(run, state.chapter, state.room_type)
 
 
 func buy_chapter1_supply() -> Dictionary:
-	if not state.room_cleared or not state.is_safe_room():
+	if not state.room_cleared or not state.is_safe_room() or not orbit.is_empty():
 		return {"ok": false, "reason": "仅限安全房补货"}
 	var res := DUNGEON_EVENTS.buy_chapter1_supply(run, state.chapter, state.room_type)
 	if bool(res.get("ok", false)):
+		sync_rest_inventory()
 		room_banner = str(res.get("message", ""))
 		room_banner_timer = 2.8
 	return res
@@ -315,6 +362,16 @@ func _settle_room(safe: bool, banner_msg: String) -> void:
 	sim.enemy_shots.clear()
 	sim.enemy_shockwaves.clear()
 	sim.projectiles.clear()
+	sim.manual_aim_active = false
+	sim.aim_world_pos = Vector2.ZERO
+	sim.guigu_fire_held = false
+	sim.dash_timer = 0.0
+	sim.dash_ghosts.clear()
+	sim.hitstop_timer = 0.0
+	sim.shake_amp = 0.0
+	sim.shake_offset = Vector2.ZERO
+	sim.km_channel.clear()
+	sim.active_kms.clear()
 	# No wild-host/event reward can still be collected after settlement.
 	sim.event_state = {"arena_id": run.arena_id}
 	state.room_cleared = true
@@ -368,7 +425,7 @@ func near_portal() -> Dictionary:
 
 
 func interact_near_portal(combat_audio = null) -> bool:
-	if campaign_won or player_dead or not state.room_cleared or near_portal_idx < 0 or near_portal_idx >= state.next_portals.size():
+	if campaign_won or player_dead or not orbit.is_empty() or not state.room_cleared or near_portal_idx < 0 or near_portal_idx >= state.next_portals.size():
 		return false
 	var chosen: Dictionary = state.next_portals[near_portal_idx]
 	state.advance_by_portal(chosen)
@@ -448,9 +505,13 @@ func _restore_frame(defs, frame: Variant, opener := false) -> Dictionary:
 				return {}
 	# The real step publishes clear or defeat in the same tick as the last
 	# kill: an alive, unsettled empty encounter is not a persistable state
-	# unless fleeing wild Gu are waiting for capture/abandon.
+	# unless a fleeing wild Gu or an announced attacker is still pending.
+	var amb: Variant = battle.event_state.get("ambush", {})
+	if not amb is Dictionary or (not amb.is_empty() and not LUCK_AMBUSH.valid_plan(amb, state, battle.enemies, opener)):
+		return {}
+	var pending: bool = amb.get("state") == "scheduled"
 	var fleeing_wild: Array = (battle.event_state.get("wild_gu", {}) as Dictionary).get("fleeing", []) if battle.event_state.get("wild_gu") is Dictionary else []
-	if not state.room_cleared and not battle.player_dead and battle.enemies.is_empty() and spawner.spawn_left == 0 and not spawner.boss_pending and fleeing_wild.is_empty():
+	if not state.room_cleared and not battle.player_dead and battle.enemies.is_empty() and spawner.spawn_left == 0 and not spawner.boss_pending and fleeing_wild.is_empty() and not pending:
 		return {}
 	var boss_count := 0
 	var uids := {}
@@ -475,7 +536,14 @@ func _restore_frame(defs, frame: Variant, opener := false) -> Dictionary:
 		if spawner.spawn_left != quota.total - initial_count or spawner.elites_left != maxi(0, quota.elites - initial_count) or spawner.boss_pending or boss_count != (1 if quota.has_boss else 0) or battle.enemies.size() != initial_count + boss_count:
 			return {}
 	var candidate_run = RUN_STATE.new(defs, raw.char_id, "", state.arena_id, raw.rng_seed, raw.difficulty_id)
-	if not _compatible_record(candidate_run.snapshot(), raw, true) or not candidate_run.restore(raw, true):
+	# Only the pre-Dao marker is optional. Leave it absent for the serializer's
+	# one-time insight migration, including when this is the rewind checkpoint.
+	var schema: Dictionary = candidate_run.snapshot()
+	if not raw.has("dao_mode"):
+		schema.erase("dao_mode")
+	elif raw.dao_mode not in ["casual", "hardcore"]:
+		return {}
+	if not _compatible_record(schema, raw, true) or not candidate_run.restore(raw, true):
 		return {}
 	candidate_run.game_mode = "dungeon"
 	# No extra random choices are rolled on restore.
@@ -522,6 +590,8 @@ func _rewind_room() -> bool:
 	sim._spawn_ring(sim.player_pos, 150.0, Color("8bf7e6"), 0.8, "res://art/mod/vfx/vfx_cicada_rebirth_dial.png")
 	_room_opener.clear()
 	room_banner = "春秋蝉逆流 · 重返本房开场"
+	if sim.event_state.has("ambush"):
+		room_banner += " · 留意%s截杀" % sim.event_state.ambush.dir_label
 	room_banner_timer = 2.4
 	return true
 
@@ -547,6 +617,7 @@ func snapshot() -> Dictionary:
 	return {
 		"mode": "dungeon", "v": 2, "state": state.snapshot(), "current": _capture_frame(),
 		"opener": _room_opener.duplicate(true), "rewound_battle_serial": _rewound_battle_serial,
+		"orbit": orbit.duplicate(true),
 		"player_dead": player_dead, "room_banner": room_banner, "room_banner_timer": room_banner_timer,
 		"meta_outbox": meta_outbox.duplicate(true),
 	}
@@ -659,9 +730,26 @@ static func from_snapshot(defs, raw: Variant):
 		var opener: Dictionary = candidate._restore_frame(defs, raw.opener, true)
 		if opener.is_empty() or opener.run.cicada_uses != candidate.run.cicada_uses or opener.run.char_id != candidate.run.char_id or opener.run.rng.seed != candidate.run.rng.seed:
 			return null
+		if opener.run.dao_mode != candidate.run.dao_mode:
+			return null
 		candidate._room_opener = raw.opener.duplicate(true)
+		if not raw.opener.run.has("dao_mode"):
+			candidate._room_opener.run = opener.run.snapshot()
 	elif not raw.opener.is_empty():
 		return null
+	var saved_orbit: Variant = raw.get("orbit", {})
+	if not saved_orbit is Dictionary:
+		return null
+	if not saved_orbit.is_empty():
+		if not candidate.can_refine() or not RUN_STATE.REFINE.valid_saved_orbit(saved_orbit, candidate.run):
+			return null
+		if saved_orbit.get("dao_mode") != candidate.run.dao_mode or not _finite_numbers(saved_orbit):
+			return null
+		if saved_orbit.phase == "orbiting" and saved_orbit.recipe.category == "canon_fusion":
+			var plan: Dictionary = candidate.run.fusion_plan(saved_orbit.recipe, int(saved_orbit.get("weapon_slot", -1)))
+			if not plan.ok or plan.slot != saved_orbit.get("weapon_slot"):
+				return null
+		candidate.orbit = saved_orbit.duplicate(true)
 	candidate.room_banner = raw.room_banner
 	candidate.room_banner_timer = raw.room_banner_timer
 	if candidate.state.room_cleared:

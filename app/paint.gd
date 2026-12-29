@@ -83,6 +83,14 @@ func trim_arena_textures(keep_paths: Array[String]) -> int:
 	return removed
 
 
+# The expedition owns one large backdrop at a time. Keep the small shared UI set.
+func trim_dungeon_textures(keep_floor: String) -> void:
+	for id in textures.keys():
+		if str(id).begins_with("res://art/mod/dungeon/") and id != keep_floor:
+			if keep_floor.is_empty() or str(id).get_file() not in ["atlas.png", "gate.png", "boss.png"]:
+				textures.erase(id)
+
+
 func advance_loading() -> void:
 	# Only upload one completed image per frame. Never wait on a busy task here.
 	for id in _loading:

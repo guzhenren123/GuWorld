@@ -27,12 +27,55 @@ static func _direction_from_offset(offset: Vector2) -> String:
 	return DIRS[idx]
 
 
+static func valid_plan(amb: Dictionary, state, enemies: Array, opener: bool) -> bool:
+	if state.room_cleared or not amb.get("is_dungeon") is bool or not amb.is_dungeon:
+		return false
+	if state.room < 3 or state.room > 9 or state.room_type not in state.COMBAT_POOL or amb.get("scope") != str(state.chapter):
+		return false
+	if amb.get("dir_label") not in DIRS or not amb.get("uid") is int or not amb.get("rewarded") is bool:
+		return false
+	if not amb.get("trigger_at") is float or not is_equal_approx(amb.trigger_at, 1.6):
+		return false
+	var live := false
+	for e in enemies:
+		if e is Dictionary and e.get("is_ambush") == true:
+			if live or e.get("uid") != amb.uid:
+				return false
+			live = true
+	match amb.get("state"):
+		"scheduled":
+			return amb.uid == -1 and not amb.rewarded and not live
+		"active":
+			return not opener and not amb.rewarded and live
+		"defeated", "escaped":
+			return not opener and not live and amb.uid >= 0 and amb.rewarded == (amb.state == "defeated")
+	return false
+
+
+# Choose a safe compass point without consuming a second gameplay random number.
+# At a wall prefer the closest available bearing over spawning on the player.
+static func _spawn_point(sim, bearing: int) -> Vector2:
+	var origin: Vector2 = sim.player_pos
+	var bounds: Vector2 = sim.arena_rect.size - Vector2(36, 36)
+	for delta in [0, 1, -1, 2, -2, 3, -3, 4]:
+		var dir := Vector2.UP.rotated((bearing + int(delta)) * TAU / 8.0)
+		var dest := (origin + dir * ENEMY_AI.SPAWN_RING_MIN).clamp(Vector2(36, 36), bounds)
+		if dest.distance_to(origin) >= ENEMY_AI.SPAWN_SAFE_DIST:
+			return dest
+	return sim.arena_rect.get_center()
+
+
+static func _choose_direction(sim) -> String:
+	var idx: int = sim.run.rng.randi_range(0, DIRS.size() - 1)
+	return _direction_from_offset(_spawn_point(sim, idx) - sim.player_pos)
+
+
 static func try_schedule_dungeon(dsim, forced_roll: float = -1.0) -> bool:
 	if dsim == null or dsim.sim == null:
 		return false
 	var st = dsim.state
 	var run = dsim.run
-	if st.is_safe_room() or st.room_type == "boss_room":
+	if st.room_cleared or st.room_type not in st.COMBAT_POOL or dsim.sim.event_state.has("ambush"):
 		return false
 	if st.room < 3 or st.room > 9:
 		return false
@@ -53,7 +96,7 @@ static func try_schedule_dungeon(dsim, forced_roll: float = -1.0) -> bool:
 		"scope": scope,
 		"is_dungeon": true,
 		"rewarded": false,
-		"dir_label": DIRS[int(run.rng.randi_range(0, DIRS.size() - 1))],
+		"dir_label": _choose_direction(dsim.sim),
 	}
 	dsim.room_banner = "煞气预警 · %s似有截杀者逼近" % str(dsim.sim.event_state["ambush"]["dir_label"])
 	dsim.room_banner_timer = 2.8
@@ -61,7 +104,7 @@ static func try_schedule_dungeon(dsim, forced_roll: float = -1.0) -> bool:
 
 
 static func try_schedule_survival(sim, forced_roll: float = -1.0) -> bool:
-	if sim == null or sim.practice_mode:
+	if sim == null or sim.practice_mode or sim.event_state.has("ambush"):
 		return false
 	var run = sim.run
 	if run.game_mode == "dungeon":
@@ -86,7 +129,7 @@ static func try_schedule_survival(sim, forced_roll: float = -1.0) -> bool:
 		"scope": grp,
 		"is_dungeon": false,
 		"rewarded": false,
-		"dir_label": DIRS[int(run.rng.randi_range(0, DIRS.size() - 1))],
+		"dir_label": _choose_direction(sim),
 	}
 	return true
 
@@ -108,14 +151,24 @@ static func tick(sim, _dt: float) -> void:
 			if e is Dictionary and int(e.get("uid", -2)) == uid:
 				alive = true
 				break
-		if not alive and not bool(amb.get("rewarded", false)):
-			amb["state"] = "defeated"
-			amb["rewarded"] = true
-			var msg := _grant_ambush_reward(sim.run)
-			amb["reward_desc"] = msg
-			sim.banner_text = "煞运截杀破除 · " + msg
-			sim.banner_timer = 3.0
-			sim.run.add_log("煞运截杀破除：" + msg)
+		if not alive:
+			amb["state"] = "escaped"
+
+
+# The actual kill path owns the reward. A despawn or a room reset is not a kill.
+static func on_enemy_killed(sim, enemy: Dictionary) -> void:
+	if not enemy.get("is_ambush", false) or sim.player_dead:
+		return
+	var amb: Dictionary = sim.event_state.get("ambush", {})
+	if amb.get("state") != "active" or amb.get("uid") != enemy.get("uid") or amb.get("rewarded"):
+		return
+	amb["state"] = "defeated"
+	amb["rewarded"] = true
+	var msg := _grant_ambush_reward(sim.run)
+	amb["reward_desc"] = msg
+	sim.banner_text = "煞运截杀破除 · " + msg
+	sim.banner_timer = 3.0
+	sim.run.add_log("煞运截杀破除：" + msg)
 
 
 static func _spawn_ambush_enemy(sim, amb: Dictionary) -> void:
@@ -130,6 +183,7 @@ static func _spawn_ambush_enemy(sim, amb: Dictionary) -> void:
 	ENEMY_AI.spawn_enemy(sim, base_tmpl, false)
 	var enemy: Dictionary = sim.enemies[sim.enemies.size() - 1]
 	enemy["is_ambush"] = true
+	enemy["pos"] = _spawn_point(sim, DIRS.find(amb.dir_label))
 	amb["uid"] = int(enemy["uid"])
 	amb["state"] = "active"
 	var dlabel := _direction_from_offset((enemy["pos"] as Vector2) - (sim.player_pos as Vector2))

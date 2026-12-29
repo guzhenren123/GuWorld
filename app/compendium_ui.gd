@@ -339,7 +339,7 @@ func handle_action(act: String, run: Object, ref_ui, tut_ui) -> String:
 		return "stay"
 	if act == "ref_toggle_style":
 		if ref_style == "human":
-			if REFINE.can_use_hairy_style(run.refinement, int(run.insight.get("refinement", 0))):
+			if REFINE.can_use_hairy_style(run.refinement, int(run.insight.get("refinement", 0)), run.cult):
 				ref_style = "hairy"
 			else:
 				notice = "需炼道熟练度 ≥301 或 炼道心印 ≥25 开启毛民天地流"
@@ -390,7 +390,7 @@ func handle_action(act: String, run: Object, ref_ui, tut_ui) -> String:
 			"weapon_slot": sel_weapon,
 			"use_dao_material": use_dao_mat,
 			"use_substitute": use_sub_mat,
-			"path": str(run.weapons[sel_weapon]["path"]) if (str(rec.get("category", "")) == "weapon_upgrade" and sel_weapon < run.weapons.size()) else str(rec.get("path", ""))
+			"path": str(run.weapons[sel_weapon]["path"]) if (str(rec.get("category", "")) == "weapon_upgrade" and sel_weapon >= 0 and sel_weapon < run.weapons.size()) else str(rec.get("path", ""))
 		}
 		var sess: Dictionary = run.begin_orbit_refinement(rec, opts)
 		if bool(sess.get("ok", false)):

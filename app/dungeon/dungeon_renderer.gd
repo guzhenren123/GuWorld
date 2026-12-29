@@ -2,6 +2,7 @@ extends RefCounted
 
 # 南疆问道 · 闯关模式 2.5D 四层渲染器（复用 BattleRenderer 底层管线 + 绘制北侧分支传送门）
 
+const ART = preload("res://app/dungeon/dungeon_art.gd")
 const BATTLE_RENDERER = preload("res://app/ui/battle_renderer.gd")
 const DUNGEON_SIM = preload("res://rules/dungeon/dungeon_sim.gd")
 
@@ -20,7 +21,8 @@ static func prepare_layers(ctrl, brotato, paint, vp: Vector2, ground_node: Node2
 		actors_node.visible = false
 		return {}
 	var adapter = _make_game_adapter(ctrl, brotato)
-	var info: Dictionary = BATTLE_RENDERER.prepare_25d_layers(adapter, paint, vp, ground_node, telegraph_node, shadow_node, actors_node)
+	var info: Dictionary = BATTLE_RENDERER.prepare_25d_layers(adapter, paint, vp, ground_node,
+		telegraph_node, shadow_node, actors_node, ctrl.floor_art)
 	ctrl.last_vp = vp
 	ctrl._sync_from_adapter(adapter)
 	return info
@@ -34,7 +36,11 @@ static func draw_telegraphs(ctrl, brotato, ui: CanvasItem, paint, vp: Vector2) -
 	adapter.copy_cache_from(ctrl)
 	BATTLE_RENDERER.draw_25d_telegraphs(adapter, ui, paint, vp)
 
-	# 绘制清房后北侧传送门地面光环
+	_draw_circles(ctrl, ui)
+
+
+static func _draw_circles(ctrl, ui: CanvasItem) -> void:
+	var ds = ctrl.dsim
 	if ds.state.room_cleared and not ds.state.next_portals.is_empty():
 		var pulse: float = 0.5 + 0.5 * sin(float(ctrl.motion.time) * 4.4)
 		for i in range(ds.state.next_portals.size()):
@@ -60,10 +66,10 @@ static func draw_shadows(ctrl, brotato, ui: CanvasItem, paint, vp: Vector2) -> v
 	adapter.copy_cache_from(ctrl)
 	BATTLE_RENDERER.draw_25d_shadows(adapter, ui, paint, vp)
 	if ds.state.room_cleared and not ds.state.next_portals.is_empty():
-		var col := Color(0.02, 0.04, 0.05, 0.36)
 		for pt in ds.state.next_portals:
-			var pts: PackedVector2Array = ctrl.depth_cam.project_ground_circle((pt["pos"] as Vector2) + Vector2(6.0, 8.0), 86.0, 24)
-			ui.draw_colored_polygon(pts, col)
+			for radius in [75.0, 62.0, 48.0]:
+				var pts: PackedVector2Array = ctrl.depth_cam.project_ground_circle(pt.pos, radius, 32)
+				ui.draw_colored_polygon(pts, Color(0.015, 0.052, 0.04, 0.12))
 
 
 static func draw_actors(ctrl, brotato, ui: CanvasItem, paint, vp: Vector2) -> void:
@@ -80,117 +86,75 @@ static func draw_actors(ctrl, brotato, ui: CanvasItem, paint, vp: Vector2) -> vo
 
 static func _draw_portals(ctrl, brotato, ui: CanvasItem, paint) -> void:
 	var ds = ctrl.dsim
-	var th = brotato.th
-	var depth_cam = ctrl.depth_cam
-	for i in range(ds.state.next_portals.size()):
+	var cam = ctrl.depth_cam
+	for i in ds.state.next_portals.size():
 		var pt: Dictionary = ds.state.next_portals[i]
-		var wp: Vector2 = pt["pos"]
-		var sp: Vector2 = depth_cam.project(wp, 0.0)
-		var sc: float = depth_cam.scale_at(wp)
-		var dw: float = 218.0 * sc
-		var dh: float = 242.0 * sc
-		var rect := Rect2(sp.x - dw * 0.5, sp.y - dh + 26.0 * sc, dw, dh)
-		var is_near: bool = (i == int(ds.near_portal_idx))
-		var acc := Color(str(pt.get("accent", "#94dcb9")))
-		var tint := Color(1.0, 1.0, 1.0, 1.0).lerp(acc.lightened(0.25), 0.22 if is_near else 0.12)
-		var tex: Texture2D = paint._texture(str(pt["portal_tex"])) if paint.enabled else null
+		var wp: Vector2 = pt.pos
+		var sp: Vector2 = cam.project(wp)
+		var sc: float = cam.scale_at(wp)
+		if sp.y < 46 or sp.y > ctrl.last_vp.y + 200 or sp.x < -96 or sp.x > ctrl.last_vp.x + 96:
+			continue
+		var near: bool = i == int(ds.near_portal_idx)
+		var acc := Color(str(pt.accent))
+		var boss: bool = pt.room_type == "boss_room"
+		var tex: Texture2D = paint._texture(ART.BOSS if boss else ART.GATE) if paint.enabled else null
+		var h := minf((182.0 if boss else 160.0) * sc, maxf(92.0, sp.y - 90.0))
+		var w := h * (float(tex.get_width()) / tex.get_height() if tex else 1.0)
+		var rect := Rect2(sp.x - w * 0.5, sp.y - h + 16.0 * sc, w, h)
+		var center := rect.get_center()
+		var glow := 1.0 if near else 0.55
+		for radius in [0.50, 0.36, 0.24]:
+			ui.draw_circle(center, h * radius, Color(acc, glow * 0.13))
 		if tex != null:
-			ui.draw_texture_rect(tex, rect, false, tint)
+			ui.draw_texture_rect(tex, rect, false, Color.WHITE.lerp(acc, 0.10 if boss else 0.26))
 		else:
-			ui.draw_rect(rect, Color(acc, 0.55), true)
-		var title := str(pt.get("title", "秘境门"))
-		var lw: float = maxf(126.0, float(title.length()) * 15.0 + 24.0)
-		var lrect := Rect2(sp.x - lw * 0.5, rect.position.y - 26.0 * sc, lw, 24.0)
-		ui.draw_rect(lrect, Color(0.05, 0.09, 0.10, 0.90 if is_near else 0.72), true)
-		ui.draw_rect(lrect, Color(acc, 0.98 if is_near else 0.58), false, 1.8 if is_near else 1.1)
-		th.txt_center(ui, "ui_bold", lrect, title, 12, acc.lightened(0.18) if is_near else Color("efe8da"))
+			ui.draw_arc(center, h * 0.40, 0, TAU, 48, acc, 5.0, true)
+		if ctrl.show_fx and ctrl.detail > 0:
+			for j in 8:
+				var t := fposmod(float(ctrl.motion.time) * 0.50 + j * 0.127, 1.0)
+				var at := center + Vector2(sin(j * 4.53 + t * 2.0) * h * 0.27, (0.36 - t * 0.78) * h)
+				ART.diamond(ui, at, (3.0 if near else 2.0) * sin(t * PI), Color(acc.lightened(0.4), sin(t * PI)))
+
+
+# Draw names after the actors so that a tall hero never covers the selected exit.
+static func _draw_labels(ctrl, ui: CanvasItem, th, vp: Vector2) -> void:
+	var ds = ctrl.dsim
+	for i in ds.state.next_portals.size():
+		var pt: Dictionary = ds.state.next_portals[i]
+		var sp: Vector2 = ctrl.depth_cam.project(pt.pos)
+		if sp.y < 46 or sp.y > vp.y - 62 or sp.x < 0 or sp.x > vp.x:
+			continue
+		var near: bool = i == int(ds.near_portal_idx)
+		var acc := Color(str(pt.accent))
+		var title := ART.destination(pt)
+		var w := maxf(126.0, title.length() * 16.0 + 46.0)
+		var box := Rect2(clampf(sp.x - w * 0.5, 6, vp.x - w - 6), maxf(108, sp.y + 30), w, 32)
+		var player: Vector2 = ctrl.depth_cam.project(ctrl.motion.player)
+		if box.intersects(Rect2(player - Vector2(42, 92), Vector2(84, 110))):
+			box.position.y = player.y + 32.0
+		ART.panel(ui, box, Color(acc, 1.0 if near else 0.72), Color("122729f6"))
+		ART.diamond(ui, box.position + Vector2(13, 16), 4.0, acc)
+		ART.diamond(ui, box.end - Vector2(13, 16), 4.0, acc)
+		th.txt_center(ui, "ui_bold", box, title, 16 if near else 15, acc.lightened(0.35) if near else ART.CREAM)
+
+
+static func _flat_portals(ctrl, brotato, ui: CanvasItem, paint) -> void:
+	_draw_circles(ctrl, ui)
+	_draw_portals(ctrl, brotato, ui, paint)
 
 
 static func draw_overlay(ctrl, brotato, ui: CanvasItem, paint, vp: Vector2) -> void:
-	var ds = ctrl.dsim
-	if ds == null or ds.sim == null:
+	if ctrl.dsim == null or ctrl.dsim.sim == null:
 		return
-	var is_25d: bool = bool(brotato.depth_25d)
 	var adapter = _make_game_adapter(ctrl, brotato)
 	adapter.copy_cache_from(ctrl)
-	if not is_25d:
-		var arect := Rect2(ds.sim.arena_rect.position + ctrl.depth_cam.ground_offset_2d(), ds.sim.arena_rect.size)
-		var g_art := str(ds.run.arena.get("ground_art", ""))
-		if not paint.scene(ui, g_art, arect, Color(0.84, 0.89, 0.88)):
-			ui.draw_rect(arect, Color("233431"), true)
-		if ds.state.room_cleared and not ds.state.next_portals.is_empty():
-			draw_telegraphs(ctrl, brotato, ui, paint, vp)
-			_draw_portals(ctrl, brotato, ui, paint)
-	var pressure: float = BATTLE_RENDERER.combat_fx_pressure(adapter)
-	var view := Rect2(Vector2.ZERO, vp)
-	BATTLE_RENDERER._draw_transient_fx(adapter, ui, paint, view, ctrl.depth_cam, pressure)
-	var p_world: Vector2 = ctrl.motion.player
-	var p_sc: float = ctrl.depth_cam.scale_at(p_world)
-	var proj_elev := 36.0 if is_25d else 0.0
-	for p in ds.sim.projectiles:
-		var pwp: Vector2 = ctrl.motion.position(p)
-		var pp: Vector2 = ctrl.depth_cam.project(pwp, proj_elev)
-		var psc_pr: float = ctrl.depth_cam.scale_at(pwp)
-		var dsz := float(p.get("size", 72.0)) * psc_pr
-		if not view.grow(dsz * 0.6).has_point(pp):
-			continue
-		var vel: Vector2 = p["vel"]
-		var color: Color = p["color"]
-		var dir := Vector2(vel.x, vel.y * float(ctrl.depth_cam.slope)).normalized() if is_25d else vel.normalized()
-		if bool(ctrl.show_fx) and paint.enabled and (str(p.get("path", "")) != "sword" or (p.get("wopts", {}) as Dictionary).has("gu_id")):
-			if BATTLE_RENDERER.GU_ATTACK_ART.draw_projectile(ui, paint, p, pp, pwp, ctrl.depth_cam, proj_elev, dsz, 1.0, float(ctrl.motion.time), 0.7):
-				continue
-		if not bool(ctrl.show_fx) or not paint.draw_vfx(ui, str(p["tex"]), BATTLE_RENDERER.GU_VFX.SHEET_FRAMES, pp, Vector2.ONE * dsz, Color.WHITE, dir.angle()):
-			ui.draw_circle(pp, 5.0 * psc_pr, Color(color, 0.48), true, -1, true)
-			ui.draw_circle(pp, 3.0 * psc_pr, color, true, -1, true)
-	for shot in ds.sim.enemy_shots:
-		var swp: Vector2 = ctrl.motion.position(shot)
-		var sp: Vector2 = ctrl.depth_cam.project(swp, 20.0 if is_25d else 0.0)
-		var ssc: float = ctrl.depth_cam.scale_at(swp)
-		if not view.grow(18.0 * ssc).has_point(sp):
-			continue
-		var velocity: Vector2 = shot["vel"]
-		var sdir := Vector2(velocity.x, velocity.y * float(ctrl.depth_cam.slope)) if is_25d else velocity
-		if not bool(ctrl.show_fx) or not paint.draw_file(ui, "res://art/mod/vfx/vfx_thunder_orb_proj.png",
-				sp, Vector2(31, 31) * ssc, Color(1.0, 0.49, 0.35), sdir.angle()):
-			ui.draw_circle(sp, 6.4 * ssc, BATTLE_RENDERER.BATTLE_ART.DANGER, true, -1, true)
-		ui.draw_circle(sp, 2.5 * ssc, Color("fff0cc"), true, -1, true)
-	# 浮游蛊虫
-	var gu_elev := 38.0 if is_25d else 0.0
-	for i in range(ds.run.weapons.size()):
-		var wd: Dictionary = ds.run.defs.weapons_by_id.get(str(ds.run.weapons[i]["id"]), {})
-		var wpos: Vector2 = ctrl.depth_cam.project(ds.sim.weapon_world_pos(i), gu_elev)
-		var rot: float = float(ds.sim.weapon_aim_angles[i]) if i < ds.sim.weapon_aim_angles.size() else 0.0
-		var flip_y := cos(rot) < 0.0
-		if flip_y:
-			rot += PI
-		if not paint.draw_file(ui, str(wd.get("icon", "")), wpos, Vector2.ONE * 34.0 * p_sc, Color.WHITE, rot, flip_y):
-			ui.draw_circle(wpos, 5.0 * p_sc, ds.run.path_color(str(wd.get("path", "moon"))), true, -1.0, true)
-	# 伤害飘字
-	if bool(ctrl.show_fx) and not ds.sim.fx_floats.is_empty():
-		var th = brotato.th
-		var start_i := maxi(0, ds.sim.fx_floats.size() - 24)
-		for fi in range(start_i, ds.sim.fx_floats.size()):
-			var fl: Dictionary = ds.sim.fx_floats[fi]
-			var fwp: Vector2 = ctrl.motion.position(fl)
-			var float_pos: Vector2 = ctrl.depth_cam.project(fwp, 26.0 if is_25d else 0.0)
-			if not view.grow(24.0).has_point(float_pos):
-				continue
-			var col: Color = fl["color"]
-			var life_r := clampf((float(fl["left"]) + float(ctrl.motion.fx_lag)) / maxf(0.01, float(fl.get("max_left", 0.6))), 0.0, 1.0)
-			col.a = clampf(life_r * 1.8, 0.0, 1.0)
-			var is_crit := bool(fl.get("is_crit", false))
-			var fsize := 22 if is_crit else 15
-			var label := str(fl["text"])
-			ui.draw_string_outline(th.font("ui_bold"), float_pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1,
-				fsize, 2, Color(0.01, 0.03, 0.04, col.a * 0.85))
-			th.txt(ui, "ui_bold", float_pos, label, fsize, col)
-	if not is_25d:
-		var pscr: Vector2 = ctrl.depth_cam.project(p_world, 0.0)
-		brotato.heroes.battle(ui, ds.run.char_def, pscr + Vector2(0, 14.0), bool(ctrl.motion.left),
-			str(ctrl.motion.hero_pose(ds.sim)), Color.WHITE, float(ctrl.motion.hero_tilt(ds.sim)), 1.0)
-	ctrl.battle_art.draw_enemy_shockwaves(ui, ds.sim, ctrl.depth_cam, view)
-	ctrl.battle_art.draw_enemy_telegraphs(ui, ctrl.depth_cam, int(ctrl.detail), true)
+	var scenery := Callable()
+	if not brotato.depth_25d and ctrl.dsim.state.room_cleared:
+		scenery = _flat_portals.bind(ctrl, brotato, ui, paint)
+	BATTLE_RENDERER.draw_wave(adapter, ui, paint, vp, ctrl.floor_art, scenery)
+	ctrl._sync_from_adapter(adapter)
+	if ctrl.dsim.state.room_cleared:
+		_draw_labels(ctrl, ui, brotato.th, vp)
 
 
 class _DungeonGameAdapter:
@@ -208,6 +172,8 @@ class _DungeonGameAdapter:
 			return float(run.cult.get("yali", 0.0)) if run != null else 0.0
 	var th
 	var heroes
+	var defs
+	var battle_hud
 	var battle_art
 	var depth_cam
 	var motion
@@ -233,6 +199,8 @@ class _DungeonGameAdapter:
 		run = ctrl.dsim.run
 		th = brotato.th
 		heroes = brotato.heroes
+		defs = brotato.defs
+		battle_hud = brotato.battle_hud
 		battle_art = ctrl.battle_art
 		depth_cam = ctrl.depth_cam
 		motion = ctrl.motion

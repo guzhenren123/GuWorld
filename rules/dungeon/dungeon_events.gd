@@ -4,6 +4,7 @@ extends RefCounted
 
 const REFINE = preload("res://rules/brotato/refinement_system.gd")
 const SOUL = preload("res://rules/brotato/soul_system.gd")
+const CULT = preload("res://rules/brotato/cultivation_v2.gd")
 const ECON = preload("res://rules/brotato/economy_rules.gd")
 
 
@@ -73,7 +74,7 @@ static func event_for_room(run, chapter: int, arena_id: String, room_idx: int) -
 				"title": "三叉山犬王试炼",
 				"desc": "山谷回荡犬吠，传承残印可暂借驭犬心得参试（结束后归还）。",
 				"choices": [
-					{"id": "borrow_trial", "label": "借心得参试", "cost_desc": "耗10%真元", "detail": "奴道熟练+25 · 灵材×2 · 元石+20"},
+					{"id": "borrow_trial", "label": "借心得参试", "cost_desc": "耗真元上限的 10%", "detail": "奴道+%d（受上限限制）· 灵材×2 · 元石+20" % _trial_gain(run)},
 					{"id": "watch_soul", "label": "观战养魂", "cost_desc": "无消耗", "detail": "魂魄底蕴+15"},
 					{"id": "leave", "label": "离开", "cost_desc": "无消耗", "detail": "直接继续前路"},
 				],
@@ -99,6 +100,11 @@ static func event_for_room(run, chapter: int, arena_id: String, room_idx: int) -
 			return event_for_room(run, 4, "hu_immortal", room_idx)
 
 
+static func _trial_gain(run) -> int:
+	var prof := float(run.cult.get("proficiency", {}).get("enslavement", 0.0))
+	return floori(clampf(CULT.get_proficiency_cap(run.cult) - prof, 0, 25))
+
+
 static func resolve_event_choice(run, sim, room_idx: int, event_data: Dictionary, choice_idx: int) -> Dictionary:
 	if event_data.is_empty():
 		return {"ok": false, "reason": "本房无奇遇"}
@@ -117,19 +123,21 @@ static func resolve_event_choice(run, sim, room_idx: int, event_data: Dictionary
 			if cid == "little_light":
 				if int(run.gold) < 6:
 					return {"ok": false, "reason": "需 6 元石"}
+				if not run.add_item("item_ri_little_light_gu", 1):
+					return {"ok": false, "reason": "小光蛊已达持有上限"}
 				run.gold -= 6
-				run.add_item("item_ri_little_light_gu", 1)
 				msg = "花酒遗藏 · 购得小光蛊×1"
 			elif cid == "liquor_clue":
 				run.gold += 12
 				REFINE.add_materials(run.refinement, {"mortal": 1})
-				run.register_partial_recipe("qingmao_liquor_clue", "酒虫残方", ["item_ri_liquor_worm", "item_ri_little_light_gu", "item_ri_jade_skin_gu"], "item_ri_liquor_worm", "liquor_four_flavor")
+				run.register_partial_recipe("qingmao_liquor_clue", "酒虫残方", ["item_ri_liquor_worm_1", "item_ri_little_light_gu", "item_ri_jade_skin_gu"], "item_ri_liquor_worm_1", "liquor_2")
 				msg = "花酒遗藏 · 元石+12、凡材×1，获酒虫残方线索"
 		"stone_forest_cave":
 			if cid == "chase_hidden":
 				if float(run.cult.get("zhenyuan", 0.0)) < 30.0:
 					return {"ok": false, "reason": "需 30 真元"}
-				run.cult["zhenyuan"] = maxf(0.0, float(run.cult["zhenyuan"]) - 30.0)
+				run.cult["zhenyuan"] -= 30.0
+				run.cult["purified_essence"] = CULT.get_purified_essence(run.cult)
 				REFINE.add_materials(run.refinement, {"mortal": 2, "spirit": 1})
 				REFINE.add_dao_material(run.refinement, "space", 1)
 				msg = "石林秘洞 · 凡材×2、灵材×1、宇道材×1"
@@ -171,7 +179,7 @@ static func resolve_event_choice(run, sim, room_idx: int, event_data: Dictionary
 				if int(run.gold) < 15:
 					return {"ok": false, "reason": "需 15 元石"}
 				run.gold -= 15
-				(run.rough_stones as Array).append(ECON.make_rough_stone(run, "medium"))
+				(run.rough_stones as Array).push_front(ECON.make_rough_stone(run, "middle"))
 				var res := ECON.open_rough_stone(run)
 				msg = "赌石擂台 · " + str(res.get("message", "切石完毕"))
 			elif cid == "wind_clue":
@@ -183,14 +191,15 @@ static func resolve_event_choice(run, sim, room_idx: int, event_data: Dictionary
 				msg = "商家城摊 · 灵材×2、风道材×1"
 		"sancha_hound_trial":
 			if cid == "borrow_trial":
-				var cap_s := float(run.cult.get("zuida_zhenyuan", 440.0))
-				run.cult["zhenyuan"] = maxf(0.0, float(run.cult.get("zhenyuan", 0.0)) - cap_s * 0.10)
-				var pm: Dictionary = run.cult.get("proficiency", {})
-				pm["enslavement"] = float(pm.get("enslavement", 0.0)) + 25.0
-				run.cult["proficiency"] = pm
+				var cost := float(run.cult.get("zuida_zhenyuan", 440.0)) * 0.10
+				if cost <= 0.0 or float(run.cult.get("zhenyuan", 0.0)) < cost:
+					return {"ok": false, "reason": "参试需要 %d 真元" % ceili(cost)}
+				run.cult["zhenyuan"] -= cost
+				run.cult["purified_essence"] = CULT.get_purified_essence(run.cult)
+				var gain := CULT.add_proficiency(run.cult, "enslavement", 25.0, false)
 				REFINE.add_materials(run.refinement, {"spirit": 2})
 				run.gold += 20
-				msg = "三叉山试炼 · 奴道熟练+25、灵材×2、元石+20（心得已归还）"
+				msg = "三叉山试炼 · 奴道熟练+%d、灵材×2、元石+20（心得已归还）" % floori(gain)
 			elif cid == "watch_soul":
 				SOUL.add_soul_gain(run.soul, 15.0, true)
 				msg = "三叉山观战 · 魂魄底蕴+15"
@@ -214,15 +223,21 @@ static func chapter1_supply_offer(run, chapter: int, room_type: String) -> Dicti
 		return {}
 	var has_moon := false
 	var has_boar := false
+	var jade_count := int(run.items.get("item_ri_jade_skin_gu", 0))
+	var light_count := int(run.items.get("item_ri_little_light_gu", 0))
 	for w in run.weapons:
 		var wid := str(w.get("id", ""))
 		if wid == "weapon_ri_moon_blade":
 			has_moon = true
-		elif wid == "weapon_ri_white_boar":
+		elif wid == "weapon_ri_white_boar_gu":
 			has_boar = true
-	if has_moon and int(run.items.get("item_ri_little_light_gu", 0)) < 2 and int(run.cult.get("chapter1_light_grants", 0)) < 2:
+		elif wid == "item_ri_jade_skin_gu":
+			jade_count += 1
+		elif wid == "item_ri_little_light_gu":
+			light_count += 1
+	if has_moon and light_count < 2 and int(run.cult.get("chapter1_light_grants", 0)) < 2:
 		return {"id": "item_ri_little_light_gu", "name": "小光蛊（首章补货）", "cost": 10}
-	if has_boar and int(run.items.get("item_ri_jade_skin_gu", 0)) <= 0:
+	if has_boar and jade_count <= 0:
 		return {"id": "item_ri_jade_skin_gu", "name": "玉皮蛊（首章补货）", "cost": 14}
 	return {}
 
@@ -235,8 +250,9 @@ static func buy_chapter1_supply(run, chapter: int, room_type: String) -> Diction
 	if int(run.gold) < cost:
 		return {"ok": false, "reason": "需 %d 元石" % cost}
 	var iid := str(offer["id"])
+	if not run.add_item(iid, 1):
+		return {"ok": false, "reason": "此蛊已达持有上限"}
 	run.gold -= cost
-	run.add_item(iid, 1)
 	if iid == "item_ri_little_light_gu":
 		run.cult["chapter1_light_grants"] = int(run.cult.get("chapter1_light_grants", 0)) + 1
 	var msg := "首章补货 · 获得%s" % str(offer["name"])

@@ -111,6 +111,9 @@ static func replace_weapon_in_slot(run, slot: int, new_fam_id: String, tier: int
 	if slot < 0 or slot >= weapons.size() or not (run.defs.weapons_by_id as Dictionary).has(new_fam_id):
 		return false
 	var old: Dictionary = weapons[slot]
+	var role := weapon_role(run, new_fam_id)
+	if weapon_role(run, str(old.id)) != role and find_role_slots(run, role).size() >= role_slot_cap(run, role):
+		return false
 	var path: String = str(((run.defs.weapons_by_id as Dictionary)[new_fam_id] as Dictionary).get("path", "moon"))
 	weapons[slot] = {
 		"id": new_fam_id,
@@ -149,7 +152,7 @@ static func natal_gu_profile(run) -> Dictionary:
 	if str(nat.get("id", "")) == "cicada":
 		return {
 			"name": "春秋蝉",
-			"detail": "六转宙道 · 余 %d 次回溯 · 每次气运 -%d" % [maxi(0, 2 - int(run.cicada_uses)), int(run.CICADA_LUCK_COST)],
+			"detail": "六转宙道 · 余 %d 次回溯 · 每次气运 -%d" % [maxi(0, 2 - int(run.cicada_uses)), int(run.cicada_luck_penalty_per_use())],
 		}
 	var slot := int(nat.get("slot", -1))
 	if is_weapon_natal(run, slot):

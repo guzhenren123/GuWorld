@@ -116,7 +116,7 @@ static func _available_aux_count(run, gu_id: String, equipped: Dictionary) -> in
 	return int(run.items.get(gu_id, 0))
 
 
-static func validate_and_preview(run, draft: Dictionary) -> Dictionary:
+static func validate_and_preview(run, draft: Dictionary, stats := {}, require_active := false, check_only := false) -> Dictionary:
 	var morph := str(draft.get("morphology", "cone"))
 	if not MORPHOLOGIES.has(morph):
 		return {"ok": false, "reason": "未知杀招形态"}
@@ -129,7 +129,7 @@ static func validate_and_preview(run, draft: Dictionary) -> Dictionary:
 		return {"ok": false, "reason": "请先选择一只已装备的核心攻击蛊"}
 	if bool(run.is_utility_gu(core_id)):
 		return {"ok": false, "reason": "核心须为可催动的攻击蛊"}
-	var equipped := _equipped_counts(run, false)
+	var equipped := _equipped_counts(run, require_active)
 	if int(equipped.get(core_id, 0)) <= 0:
 		return {"ok": false, "reason": "核心蛊未装备在蛊槽中"}
 
@@ -138,6 +138,8 @@ static func validate_and_preview(run, draft: Dictionary) -> Dictionary:
 	if aux_cap <= 0:
 		return {"ok": false, "reason": "%s尚未入门（熟练度需≥1），不可定型杀招" % run.path_name(core_path)}
 
+	if not draft.get("aux_list", []) is Array:
+		return {"ok": false, "reason": "无效辅蛊组合"}
 	var raw_aux: Array = draft.get("aux_list", [])
 	if raw_aux.is_empty():
 		return {"ok": false, "reason": "至少选择 1 只辅蛊（1～%d）" % aux_cap}
@@ -152,14 +154,14 @@ static func validate_and_preview(run, draft: Dictionary) -> Dictionary:
 	var has_morph := false
 	var has_finisher := false
 	var aux_clean: Array = []
-	var req_gu: Array = [{"gu_id": core_id, "count": 1, "type": "weapon", "role": "core"}]
+	var req_gu: Array = [{"gu_id": core_id, "gu_name": _gu_name(run, core_id), "count": 1, "type": "weapon", "role": "core"}]
 	var comp_paths: Array[String] = [core_path]
 
 	for entry in raw_aux:
 		var gid := str(entry.get("gu_id", "")) if entry is Dictionary else str(entry)
 		var role := str(entry.get("role", "finisher")) if entry is Dictionary else "finisher"
 		if not AUX_ROLES.has(role):
-			role = "finisher"
+			return {"ok": false, "reason": "未知辅蛊用途"}
 		if gid.is_empty() or _gu_def(run, gid).is_empty():
 			return {"ok": false, "reason": "包含未知辅蛊定义"}
 		var avail := _available_aux_count(run, gid, equipped)
@@ -186,13 +188,16 @@ static func validate_and_preview(run, draft: Dictionary) -> Dictionary:
 			"finisher": has_finisher = true
 		var is_w := bool(run.defs.weapons_by_id.has(gid))
 		aux_clean.append({"gu_id": gid, "role": role})
-		req_gu.append({"gu_id": gid, "count": 1, "type": "weapon" if is_w else "item", "role": role})
+		req_gu.append({"gu_id": gid, "gu_name": _gu_name(run, gid), "count": 1, "type": "weapon" if is_w else "item", "role": role})
 
-	# Compute transparent base metrics from the core Gu's highest equipped tier.
+	if check_only:
+		return {"ok": true}
+	# Use the best available instance. At release, an inactive higher-rank copy
+	# cannot silently lend its damage to a lower-rank Gu.
 	var best_slot := -1
 	var best_rank := -1
 	for s in range(run.weapons.size()):
-		if str(run.weapons[s]["id"]) == core_id:
+		if str(run.weapons[s]["id"]) == core_id and (not require_active or run.can_activate_weapon(s)):
 			var r: int = int(run.get_weapon_gu_rank(run.weapons[s]))
 			if r > best_rank:
 				best_rank = r
@@ -200,7 +205,7 @@ static func validate_and_preview(run, draft: Dictionary) -> Dictionary:
 	var core_dmg := 18.0
 	var core_range := 220.0
 	if best_slot >= 0:
-		var ws: Dictionary = run.effective_weapon_stats(best_slot, run.compute_stats())
+		var ws: Dictionary = run.effective_weapon_stats(best_slot, run.compute_stats() if stats.is_empty() else stats)
 		core_dmg = float(ws.get("damage", 18.0))
 		core_range = float(ws.get("range", 220.0))
 
@@ -287,18 +292,26 @@ static func to_blueprint(km: Dictionary) -> Dictionary:
 static func from_blueprint(run, bp: Dictionary) -> Dictionary:
 	if not bp is Dictionary or str(bp.get("core_gu_id", "")).is_empty():
 		return {"ok": false, "reason": "无效招谱"}
-	var res := validate_and_preview(run, bp)
+	if not run.defs.weapons_by_id.has(bp.core_gu_id) or run.is_utility_gu(bp.core_gu_id):
+		return {"ok": false, "reason": "未知或无效的核心蛊"}
+	if not bp.get("aux_list") is Array or bp.aux_list.size() < 1 or bp.aux_list.size() > 3:
+		return {"ok": false, "reason": "无效的辅蛊数量"}
+	for part in bp.aux_list:
+		if not part is Dictionary or not AUX_ROLES.has(part.get("role")) or _gu_def(run, str(part.get("gu_id", ""))).is_empty():
+			return {"ok": false, "reason": "未知的辅蛊或用途"}
+	# Never accept inherited mastery, damage or an activation flag from a blueprint.
+	var res := validate_and_preview(run, to_blueprint(bp))
 	if bool(res["ok"]):
 		return res
 	var morph := str(bp.get("morphology", "cone"))
 	if not MORPHOLOGIES.has(morph) or not bool(MORPHOLOGIES[morph]["enabled"]):
 		return res
 	var core_id := str(bp.get("core_gu_id", ""))
-	var req_gu: Array = [{"gu_id": core_id, "count": 1, "type": "weapon", "role": "core"}]
+	var req_gu: Array = [{"gu_id": core_id, "gu_name": _gu_name(run, core_id), "count": 1, "type": "weapon", "role": "core"}]
 	for entry in bp.get("aux_list", []):
 		if entry is Dictionary:
 			var gid := str(entry.get("gu_id", ""))
-			req_gu.append({"gu_id": gid, "count": 1, "type": "weapon" if run.defs.weapons_by_id.has(gid) else "item", "role": str(entry.get("role", "finisher"))})
+			req_gu.append({"gu_id": gid, "gu_name": _gu_name(run, gid), "count": 1, "type": "weapon" if run.defs.weapons_by_id.has(gid) else "item", "role": str(entry.get("role", "finisher"))})
 	var draft_km := {
 		"id": str(bp.get("id", "")),
 		"name": str(bp.get("name", "草稿杀招")),

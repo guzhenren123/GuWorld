@@ -227,10 +227,10 @@ static func tick_all_traits(sim: Object, dt: float) -> void:
 			_add_tmp(tmp, "stat_speed", 15)
 			_add_tmp(tmp, "stat_dodge", 10)
 
-	# 4. Luck (运道): 25 luck->crit (up to +12%), 100 luck shield every 5s
+	# 4. 运道技法保留固定收益。气运数值只影响机缘。
 	var m_luck := int(ins.get("luck", 0))
 	if m_luck >= 25:
-		_add_tmp(tmp, "stat_crit_chance", mini(12, int(float(sim.cached_stats.get("luck", 0)) / 15.0) * 2))
+		_add_tmp(tmp, "stat_crit_chance", 2)
 	if m_luck >= 100 and _timer_due(rt, "luck_guard", 5.0, step):
 		if int(rt.get("luck_shield", 0)) == 0 and run.rng.randf() < 0.30:
 			rt["luck_shield"] = 1
@@ -510,7 +510,7 @@ static func on_player_hit_enemy(sim: Object, enemy: Dictionary, real_dmg: float,
 
 	# Luck crit bonus (75)
 	if crit and int(ins.get("luck", 0)) >= 75 and run.rng.randf() < 0.25:
-		sim._damage_enemy(enemy, 15.0 + float(sim.cached_stats.get("luck", 0)) * 0.7, false, false, "luck")
+		sim._damage_enemy(enemy, 15.0, false, false, "luck")
 
 	# Element/Combat ratio hits
 	if int(ins.get("metal", 0)) >= 50 and bool(enemy.get("is_elite", false)):
@@ -594,7 +594,8 @@ static func on_hurt(sim: Object, dmg: float, before_hp: float) -> void:
 		if not tgt.is_empty():
 			sim._spawn_slash_ray(ppos, tgt["pos"], Color("fae06b"), 12.0 + float(sim.cached_stats.get("armor", 0)) * 2.0, "metal")
 	if int(ins.get("ice", 0)) >= 50:
-		sim._pulse_aoe(ppos, 130.0, 10.0 + float(sim.cached_stats.get("elemental_damage", 0)) * 0.4, Color("79d8ff"), "ice", 0.0, 0.35, 1.5)
+		var ice_m := float(run.dao_multiplier_for("ice").get("multiplier", 1.0)) * maxf(0.5, 1.0 + float(sim.cached_stats.get("percent_damage", 0)) / 100.0)
+		sim._pulse_aoe(ppos, 130.0, 10.0 * ice_m + float(sim.cached_stats.get("elemental_damage", 0)) * 0.4, Color("79d8ff"), "ice", 0.0, 0.35, 1.5)
 	if int(ins.get("rule", 0)) >= 75 and dmg > float(sim.cached_stats.get("max_hp", 15)) * 0.45:
 		sim._heal_player(maxi(1, int(dmg - float(sim.cached_stats.get("max_hp", 15)) * 0.45)))
 	if int(ins.get("time", 0)) >= 100 and before_hp >= float(sim.cached_stats.get("max_hp", 15)) * 0.30 and sim.hp < float(sim.cached_stats.get("max_hp", 15)) * 0.30:

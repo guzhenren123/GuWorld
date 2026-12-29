@@ -131,7 +131,7 @@ func _handle_back_request() -> void:
 		return
 	if dungeon.active:
 		if dungeon.phase == "play":
-			dungeon.paused = not dungeon.paused
+			dungeon.handle_key(self, brotato, KEY_ESCAPE)
 			queue_redraw()
 		else:
 			_act("dg_to_hub")
@@ -595,6 +595,9 @@ func _input(event: InputEvent) -> void:
 	# A combat hotkey (1–4 or R) must not choose a hidden upgrade or retry.
 	if _destination_hidden() and k in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_R]:
 		return
+	if k == KEY_TAB and dungeon.active and not _has_wave_overlay() and (dungeon.map_open or dungeon.is_live(brotato)):
+		_act("dg_map_close" if dungeon.map_open else "dg_map")
+		return
 	if k == KEY_TAB and not buttons.is_empty():
 		pointer = Vector2(-1, -1)
 		var direction := -1 if event.shift_pressed else 1
@@ -758,6 +761,9 @@ func _process(delta: float) -> void:
 		else:
 			brotato.motion.sample(brotato.sim, Engine.get_physics_interpolation_fraction())
 		queue_redraw()
+	elif dungeon.active and dungeon.forge.ui.is_open() and not dungeon.paused and not _has_wave_overlay() and not help_open:
+		dungeon.forge.tick(delta, dungeon.dsim)
+		queue_redraw()
 	elif brotato.wave_outro == null and not help_open and not paused:
 		var hero_changed: bool = brotato.heroes.advance(delta)
 		var idle_changed: bool = brotato.step_idle(delta)
@@ -891,7 +897,13 @@ func _has_wave_overlay() -> bool:
 	return brotato.tut_ui != null and (brotato.tut_ui.tutorial_open or brotato.tut_ui.theme_picker_open or brotato.tut_ui.settings_open)
 
 
+var _loaded_dungeon_floor := ""
+
+
 func _draw() -> void:
+	if _loaded_dungeon_floor != dungeon.floor_art:
+		_loaded_dungeon_floor = dungeon.floor_art
+		art.trim_dungeon_textures(_loaded_dungeon_floor)
 	brotato.touch_ui_active = touch_controls.is_active()
 	var hub_visible := hub.active and not brotato.heroes.opened and not (brotato.meta_ui != null and brotato.meta_ui.opened) and hub.hub_sim.sim != null
 	var dungeon_visible := dungeon.active and dungeon.phase == "play" and not brotato.heroes.opened and not (brotato.meta_ui != null and brotato.meta_ui.opened) and dungeon.dsim.sim != null

@@ -5,6 +5,7 @@ const EXTREME = preload("res://rules/brotato/extreme_system.gd")
 const SOUL = preload("res://rules/brotato/soul_system.gd")
 const REFINE = preload("res://rules/brotato/refinement_system.gd")
 const DAO_TALENT = preload("res://rules/brotato/dao_talent_tree.gd")
+const PASSIVE_CRIT_PATHS: Array[String] = ["sword", "wind", "dark", "shadow", "blade"]
 
 
 static func compute_stats(run, trait_temp_stats: Dictionary = {}, added_weapon_path: String = "") -> Dictionary:
@@ -122,7 +123,6 @@ static func effective_weapon_stats(run, slot: int, st: Dictionary) -> Dictionary
 	base_dmg = maxf(1.0, base_dmg)
 
 	var rng_px: float = float(td.get("range", 240)) + float(st.get("range", 0)) * 0.55
-	var crit_ch: float = float(td.get("crit_chance", 0.05)) + float(st.get("crit_chance", 0)) / 100.0
 	var cd_frames := weapon_cooldown_frames(gu_rank, td)
 	if wdef.get("kind", "") == "melee":
 		rng_px += 9.0
@@ -131,12 +131,18 @@ static func effective_weapon_stats(run, slot: int, st: Dictionary) -> Dictionary
 	var pmods := DAO_TALENT.aggregate_path_mods(run.dao_talents, path, run.defs.paths)
 	var dao_mult_info: Dictionary = run.dao_multiplier_for(path)
 	var dao_mult: float = float(dao_mult_info["multiplier"])
-	crit_ch += float(pmods.get("path_crit_add", 0.0))
 	rng_px += float(pmods.get("path_range_add", 0.0))
 
 	var cult: Dictionary = run.cult
 	var prof_info := CULT_V2.get_proficiency_info(cult, path)
-	crit_ch += float(prof_info.get("crit", 0.0))
+	var is_crit_path := PASSIVE_CRIT_PATHS.has(path)
+	var crit_ch := 0.0
+	var flaw_bonus_mult := 0.0
+	if is_crit_path:
+		crit_ch = float(td.get("crit_chance", 0.05)) + float(st.get("crit_chance", 0)) / 100.0 + float(pmods.get("path_crit_add", 0.0)) + float(prof_info.get("crit", 0.0))
+	else:
+		# Ordinary Gu deal critical strikes via active flaw windows; legacy crit converts into flaw bonus (capped at x2.0).
+		flaw_bonus_mult = clampf(float(st.get("crit_chance", 0)) / 100.0 + float(pmods.get("path_crit_add", 0.0)), 0.0, 0.50)
 
 	# Factor 3: Single additive cultivation status pool (transparent breakdown, zero hidden multipliers).
 	var pct_dmg := float(st.get("percent_damage", 0)) / 100.0
@@ -201,6 +207,7 @@ static func effective_weapon_stats(run, slot: int, st: Dictionary) -> Dictionary
 		"range": clampf(rng_px, 68.0, 760.0),
 		"crit_chance": clampf(crit_ch, 0.0, 0.95),
 		"crit_damage": float(td.get("crit_damage", 1.5)) + float(pmods.get("path_crit_dmg", 0.0)),
+		"flaw_bonus_mult": flaw_bonus_mult,
 		"piercing": int(td.get("piercing", 0)) + (1 if int(run.path_mastery_level("space")) >= 25 else 0) + int(pmods.get("path_pierce_add", 0)),
 		"bounce": int(td.get("bounce", 0)),
 		"nb_projectiles": int(td.get("nb_projectiles", 1)) + int(pmods.get("path_proj_add", 0)),
@@ -243,7 +250,7 @@ static func calc_weapon_essence_cost(run, weapon: Dictionary, frames: float, pat
 		cost_weight *= 1.5
 	elif bool(cultivation.get("overcast_enabled", false)) and int(run.get_weapon_gu_rank(weapon)) == int(cultivation.get("zhuanshu", 1)) + 1:
 		cost_weight *= 2.2
-	var hungry := (slot >= 0 and bool(run.is_weapon_hungry(slot))) or int(cultivation.get("gu_feed_due", 0)) > 0
+	var hungry := bool(run.is_weapon_hungry(slot)) if slot >= 0 else int(cultivation.get("gu_feed_due", 0)) > 0
 	if hungry:
 		cost_weight *= 1.25
 	if slot >= 0 and bool(run.is_weapon_natal(slot)):
@@ -326,10 +333,15 @@ static func four_pillar_summary(run, st: Dictionary) -> Array:
 	var dao_mode_label := "硬核" if str(run.dao_mode) == "hardcore" else "休闲"
 	var main_name := "未立道"
 	var main_detail := "尚未定主修流派"
+	var dao_detail := "气运影响：顽石/商铺/毛民/截杀"
 	if not main_p.is_empty():
 		var p_info: Dictionary = CULT_V2.get_proficiency_info(cult, main_p)
+		var dm: Dictionary = run.dao_multiplier_for(main_p)
+		var conf_pct := int(round(float(dm.get("conflict_penalty", 0.0)) * 100.0))
+		var conf_str := ("冲突-%d%%" % conf_pct) if conf_pct > 0 else "无冲突"
 		main_name = run.path_name(main_p)
 		main_detail = "道痕 %d · %s" % [int(run.marks.get(main_p, 0)), str(p_info.get("name", "无"))]
+		dao_detail = "本道×%.2f · %s · 气运：顽石/商铺/毛民/截杀" % [float(dm.get("multiplier", 1.0)), conf_str]
 
 	var body_rows := [
 		["气血", "%d" % int(st.get("max_hp", 15)), "回复 %+d · 汲血 %d" % [int(st.get("hp_regeneration", 0)), int(st.get("lifesteal", 0))]],
@@ -337,7 +349,7 @@ static func four_pillar_summary(run, st: Dictionary) -> Array:
 	]
 	var apt_rows := [
 		["元海", "%.0f / %.0f" % [essence, cap], run.aptitude_label()],
-		["杀伐 / 流速", "%+d%% / %+d%%" % [int(st.get("percent_damage", 0)), int(st.get("attack_speed", 0))], "控距 %+d · 要害 %d%%" % [int(st.get("range", 0)), int(st.get("crit_chance", 0))]],
+		["杀伐 / 流速", "%+d%% / %+d%%" % [int(st.get("percent_damage", 0)), int(st.get("attack_speed", 0))], "控距 %+d · 要害/破绽 +%d%%" % [int(st.get("range", 0)), int(st.get("crit_chance", 0))]],
 	]
 	if EXTREME.is_active_extreme(cult):
 		var pr := float(cult.get("yali", 0.0))
@@ -357,5 +369,5 @@ static func four_pillar_summary(run, st: Dictionary) -> Array:
 		{"id": "body", "title": "肉身", "headline": "血 %d · 魄 %d · 力 %d" % [int(st.get("max_hp", 15)), int(st.get("armor", 0)), int(st.get("melee_damage", 0))], "rows": body_rows, "details": bc_text},
 		{"id": "aperture", "title": "空窍", "headline": run.essence_stage_label(), "rows": apt_rows, "details": "元海 %.0f / %.0f" % [essence, cap]},
 		{"id": "soul", "title": "魂魄", "headline": "%s · 一心%d用" % [str(s_tier.get("name", "常人魂")), atk_slots], "rows": soul_rows, "details": "魂伤 %.0f%% · 杂浊 %.0f%%" % [s_inj, s_imp]},
-		{"id": "dao_luck", "title": "道途与气运", "headline": "%s · %s(%+d)" % [main_name, luck_tier, luck_val], "rows": dao_rows, "details": "%s · %s" % [main_detail, dao_mode_label]},
+		{"id": "dao_luck", "title": "道途与气运", "headline": "%s · %s(%+d)" % [main_name, luck_tier, luck_val], "rows": dao_rows, "details": dao_detail},
 	]

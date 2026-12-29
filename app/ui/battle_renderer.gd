@@ -84,7 +84,7 @@ static func compute_scene_light(game) -> void:
 
 
 static func prepare_25d_layers(game, paint, vp: Vector2, ground_node: Node2D, telegraph_node: Node2D,
-		shadow_node: Node2D, actors_node: Node2D) -> Dictionary:
+		shadow_node: Node2D, actors_node: Node2D, floor_override := "") -> Dictionary:
 	var sim = game.sim
 	var run = game.run
 	var motion = game.motion
@@ -107,7 +107,7 @@ static func prepare_25d_layers(game, paint, vp: Vector2, ground_node: Node2D, te
 
 	var aid := str(run.arena_id)
 	var lit_cfg: Dictionary = ARENA_LIGHTING.get(aid, ARENA_LIGHTING["qingmao"])
-	var g_art := str(run.arena.get("ground_art", ""))
+	var g_art := floor_override if not floor_override.is_empty() else str(run.arena.get("ground_art", ""))
 	var tex: Texture2D = paint._texture(g_art) if paint.enabled and not g_art.is_empty() else null
 
 	var m0 := Vector2(-9999.0, -9999.0)
@@ -128,6 +128,7 @@ static func prepare_25d_layers(game, paint, vp: Vector2, ground_node: Node2D, te
 	var mobile_fast := is_mobile_perf(game) or detail == 0
 	var g_mat := ground_node.material as ShaderMaterial
 	if g_mat != null and tex != null:
+		g_mat.set_shader_parameter("extend_ground", not floor_override.is_empty())
 		g_mat.set_shader_parameter("viewport_size", vp)
 		g_mat.set_shader_parameter("origin", depth_cam.origin)
 		g_mat.set_shader_parameter("focus", depth_cam.focus)
@@ -289,7 +290,8 @@ static func draw_25d_shadows(game, ui: CanvasItem, paint, vp: Vector2) -> void:
 	var view := Rect2(Vector2.ZERO, vp)
 	var mobile_fast := is_mobile_perf(game) or detail == 0
 	var pillars_arr: Array = game.sim.event_state.get("pillars", [])
-	game.battle_art.draw_border_shadows(ui, paint, game.run.arena_id, game.sim.arena_rect, view, game.depth_cam, detail, mobile_fast)
+	if game.run.game_mode != "dungeon":
+		game.battle_art.draw_border_shadows(ui, paint, game.run.arena_id, game.sim.arena_rect, view, game.depth_cam, detail, mobile_fast)
 	game.battle_art.draw_shadows(ui, paint, game.sim, view, game.depth_cam, detail,
 		pillars_arr, game.run.arena, game.heroes, game.run.char_def, game.motion.left, game.motion.hero_pose(game.sim),
 		game._frame_light_wp, game._frame_light_e, combat_fx_pressure(game), mobile_fast)
@@ -313,7 +315,7 @@ static func draw_25d_actors(game, ui: CanvasItem, paint, _vp: Vector2) -> void:
 	var p_sc: float = depth_cam.scale_at(p_world)
 	var view := Rect2(Vector2.ZERO, _vp)
 	var p_box := Rect2(pscr + Vector2(-18.0 * p_sc, -48.0 * p_sc), Vector2(36.0 * p_sc, 56.0 * p_sc))
-	var border_decor: Array = battle_art.border_decor_for(run.arena_id, sim.arena_rect)
+	var border_decor: Array = [] if run.game_mode == "dungeon" else battle_art.border_decor_for(run.arena_id, sim.arena_rect)
 	var b_idx := 0
 	var b_cnt := border_decor.size()
 	for item in game._frame_draw_list:
@@ -539,7 +541,8 @@ static func _draw_pickup_item(sim, ui: CanvasItem, paint, pickup: Dictionary, gr
 		ui.draw_circle(body + Vector2(0.0, size * 0.16), size * 0.23, fallback)
 
 
-static func draw_wave(game, ui: CanvasItem, paint, vp: Vector2) -> void:
+static func draw_wave(game, ui: CanvasItem, paint, vp: Vector2, floor_override := "",
+		flat_scenery: Callable = Callable()) -> void:
 	var sim = game.sim
 	if sim == null:
 		return
@@ -590,7 +593,7 @@ static func draw_wave(game, ui: CanvasItem, paint, vp: Vector2) -> void:
 	else:
 		ui.draw_rect(Rect2(Vector2.ZERO, vp), Color("0d1216"), true)
 		var arect := Rect2(sim.arena_rect.position + offset, sim.arena_rect.size)
-		var g_art := str(run.arena.get("ground_art", ""))
+		var g_art := floor_override if not floor_override.is_empty() else str(run.arena.get("ground_art", ""))
 		if not paint.scene(ui, g_art, arect, Color(0.83, 0.88, 0.88)):
 			ui.draw_rect(arect, Color("233431"), true)
 		ui.draw_rect(arect.grow(-2), Color("788575"), false, 2.0)
@@ -604,14 +607,17 @@ static func draw_wave(game, ui: CanvasItem, paint, vp: Vector2) -> void:
 		build_frame_scene_cache(game, vp)
 		battle_art.draw_shadows(ui, paint, sim, view, depth_cam, detail, sim.event_state.get("pillars", []), run.arena,
 			null, {}, false, "idle", Vector2(-9999.0, -9999.0), 0.0, 0.0, mobile_perf or detail == 0)
-		battle_art.draw_border_shadows(ui, paint, run.arena_id, sim.arena_rect, view, depth_cam, detail, mobile_perf or detail == 0)
+		if flat_scenery.is_valid():
+			flat_scenery.call()
+		if floor_override.is_empty():
+			battle_art.draw_border_shadows(ui, paint, run.arena_id, sim.arena_rect, view, depth_cam, detail, mobile_perf or detail == 0)
 		battle_art.draw_enemy_telegraphs(ui, depth_cam, detail, false)
 		player_occluded = bool(game._frame_player_occluded)
 		occluded_windups = game._frame_occluded_windups
 		battle_art.clear_body_centers()
 		var atlas_tex: Texture2D = paint._texture(BATTLE_ART.ATLAS + ".png") if paint.enabled else null
 		var p_box_2d := Rect2(pscr + Vector2(-18.0 * p_sc, -48.0 * p_sc), Vector2(36.0 * p_sc, 56.0 * p_sc))
-		var border_decor_2d: Array = battle_art.border_decor_for(run.arena_id, sim.arena_rect)
+		var border_decor_2d: Array = [] if not floor_override.is_empty() else battle_art.border_decor_for(run.arena_id, sim.arena_rect)
 		var b_idx_2d := 0
 		var b_cnt_2d := border_decor_2d.size()
 		for item in game._frame_draw_list:
@@ -778,13 +784,16 @@ static func draw_wave(game, ui: CanvasItem, paint, vp: Vector2) -> void:
 	if bool(sim.manual_aim_active) and (sim.aim_world_pos as Vector2) != Vector2.ZERO:
 		var ap: Vector2 = game.wave_outro.aim if game.wave_outro != null else ui.get_local_mouse_position()
 		var rcol := HUD_AQUA
-		ui.draw_arc(ap, 14.0, 0.0, TAU, 24, rcol, 1.6)
-		ui.draw_line(ap + Vector2(-20, 0), ap + Vector2(-8, 0), rcol, 1.6)
-		ui.draw_line(ap + Vector2(8, 0), ap + Vector2(20, 0), rcol, 1.6)
-		ui.draw_line(ap + Vector2(0, -20), ap + Vector2(0, -8), rcol, 1.6)
-		ui.draw_line(ap + Vector2(0, 8), ap + Vector2(0, 20), rcol, 1.6)
+		ui.draw_arc(ap, 14.0, 0.0, TAU, 24, rcol, 1.6, true)
+		ui.draw_line(ap + Vector2(-20, 0), ap + Vector2(-8, 0), rcol, 1.6, true)
+		ui.draw_line(ap + Vector2(8, 0), ap + Vector2(20, 0), rcol, 1.6, true)
+		ui.draw_line(ap + Vector2(0, -20), ap + Vector2(0, -8), rcol, 1.6, true)
+		ui.draw_line(ap + Vector2(0, 8), ap + Vector2(0, 20), rcol, 1.6, true)
 
-	_draw_battle_hud(game, ui, paint, vp)
+	_draw_offscreen_indicators(game, ui, vp)
+	game.battle_hud.draw_world_status(ui, paint, game, vp)
+	if floor_override.is_empty():
+		_draw_battle_hud(game, ui, paint, vp)
 
 
 static func _draw_ground_zone(depth_cam, ui: CanvasItem, center: Vector2, radius: float, color: Color, fill_a: float, line_w: float, segments: int = 36) -> void:
@@ -987,8 +996,6 @@ static func _draw_gu_tethers(game, ui: CanvasItem, paint, view: Rect2, cam) -> v
 
 
 static func _draw_battle_hud(game, ui: CanvasItem, paint, vp: Vector2) -> void:
-	_draw_offscreen_indicators(game, ui, vp)
-	game.battle_hud.draw_world_status(ui, paint, game, vp)
 	game.battle_hud.draw(ui, paint, game, vp)
 	if bool(game.touch_ui_active) and "touch_controls" in ui and ui.touch_controls != null and not ("paused" in ui and bool(ui.paused)):
 		var rim: Color = game.th.c("accent").lerp(Color("f3d7a1"), 0.46)

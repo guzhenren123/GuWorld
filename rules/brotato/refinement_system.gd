@@ -231,6 +231,9 @@ static func get_dismantle_yield(gu_rank: int, refinement_marks: int) -> Dictiona
 static func is_guaranteed_pity(ref: Dictionary, recipe_id: String, dao_mode: String = "casual") -> bool:
 	if dao_mode == "hardcore" or recipe_id == "":
 		return false
+	for egg in ref.get("embryos", []):
+		if egg.get("recipe_id") == recipe_id and egg.get("pity_guaranteed", false):
+			return false
 	var fails: Dictionary = ref.get("recipe_failures", {})
 	return int(fails.get(recipe_id, 0)) >= 2
 
@@ -248,8 +251,28 @@ static func compute_success_chance(ref: Dictionary, base_rate: float, luck_stat:
 	return clampf(base_rate + prof_bonus + nurture_b + float(luck_stat) * 0.004 + float(ref.get("pity", 0.0)) + dao_bonus, floor_rate, 0.98)
 
 
-static func can_use_hairy_style(ref: Dictionary, ref_marks: int) -> bool:
-	return float(ref.get("proficiency", 0.0)) >= 301.0 or ref_marks >= 25
+static func can_use_hairy_style(ref: Dictionary, ref_marks: int, cult := {}) -> bool:
+	return effective_proficiency(cult, ref) >= 301.0 or ref_marks >= 25
+
+
+static func find_embryo(ref: Dictionary, id: String, recipe_id: String) -> Dictionary:
+	var found: Dictionary = {}
+	for egg in ref.get("embryos", []):
+		if egg is Dictionary and egg.get("id") == id:
+			if not found.is_empty() or egg.get("recipe_id") != recipe_id:
+				return {}
+			found = egg
+	return found
+
+
+static func orbit_rate(recipe: Dictionary, prof: float, style: String, mode: String, nurtured: bool,
+		use_dao: bool, guaranteed: bool) -> float:
+	if guaranteed:
+		return 1.0
+	var rate := float(recipe.get("base_rate", 0.78)) + minf(0.20, prof / 5000.0 * 0.42)
+	rate += (0.05 if nurtured else 0.0) + (0.05 if use_dao else 0.0)
+	rate += (0.04 if style == "hairy" else 0.0) + (0.05 if mode == "plus_rate" else 0.0)
+	return clampf(rate, 0.15, 0.98)
 
 
 static func start_orbit_session(recipe: Dictionary, options: Dictionary, cult: Dictionary, insight: Dictionary, luck_stat: int, rng: RandomNumberGenerator = null) -> Dictionary:
@@ -262,23 +285,30 @@ static func start_orbit_session(recipe: Dictionary, options: Dictionary, cult: D
 	var style: String = str(options.get("style", "human"))
 	var ref_marks: int = int(insight.get("refinement", 0))
 	var eff_prof := effective_proficiency(cult, ref)
-	if style == "hairy" and not (eff_prof >= 301.0 or ref_marks >= 25):
-		style = "human"
+	if style not in ["human", "hairy"] or (style == "hairy" and not can_use_hairy_style(ref, ref_marks, cult)):
+		return {"ok": false, "reason": "未解锁此炼蛊流派"}
 	var embryo_id: String = str(options.get("resume_embryo_id", ""))
 	var resumed_slots := 0
 	var progress := 0.0
 	var resumed_emb := {}
 	if embryo_id != "":
-		for e in ref.get("embryos", []):
-			if str(e.get("id", "")) == embryo_id:
-				resumed_emb = e
-				resumed_slots = clampi(int(e.get("completed_slots", 0)), 0, steps - 1)
-				progress = float(e.get("progress", 0.0))
-				if str(e.get("improved_mode", "")) != "":
-					improved_mode = str(e.get("improved_mode", ""))
-					steps = maxi(3, raw_steps - 1) if (improved_mode == "less_step" and raw_steps > 3) else raw_steps
-					resumed_slots = mini(resumed_slots, steps - 1)
-				break
+		resumed_emb = find_embryo(ref, embryo_id, recipe_id)
+		if resumed_emb.is_empty() or resumed_emb.get("style", "human") != style:
+			return {"ok": false, "reason": "蛊胚与蛊方或流派不符"}
+		if resumed_emb.has("orbit"):
+			# Restore the paid attempt before any rolls. Binding may have shifted
+			# after selling a different Gu, but no ring or resource is recreated.
+			var original: Dictionary = resumed_emb.orbit.duplicate(true)
+			original.weapon_slot = int(options.get("weapon_slot", -1))
+			original.path = str(options.get("path", original.path))
+			original.is_natal = bool(options.get("is_natal", false))
+			original.resumed_embryo_id = embryo_id
+			return original
+		# Early versions retained only progress, agitation and suppression.
+		improved_mode = str(resumed_emb.get("improved_mode", improved_mode))
+		steps = maxi(3, raw_steps - 1) if improved_mode == "less_step" else raw_steps
+		resumed_slots = clampi(int(resumed_emb.get("completed_slots", 0)), 0, steps - 1)
+		progress = float(resumed_emb.get("progress", 0.0))
 
 	var use_dao: bool = bool(options.get("use_dao_material", false))
 	var use_sub: bool = bool(options.get("use_substitute", false))
@@ -287,13 +317,10 @@ static func start_orbit_session(recipe: Dictionary, options: Dictionary, cult: D
 	var wisdom_guide: bool = int(insight.get("wisdom", 0)) >= 25 or float((cult.get("proficiency", {}) as Dictionary).get("wisdom", 0.0)) >= 301.0
 	var dao_mode: String = str(options.get("dao_mode", "casual"))
 	var is_hc := dao_mode == "hardcore"
-	var base_rate: float = float(recipe.get("base_rate", 0.78))
 	var guaranteed: bool = bool(resumed_emb.get("pity_guaranteed", is_guaranteed_pity(ref, recipe_id, dao_mode)))
 	if is_hc:
 		guaranteed = false
-	var prof_bonus := minf(0.20, eff_prof / 5000.0 * 0.42)
-	var raw_base := base_rate + prof_bonus + (0.05 if nurtured else 0.0) + (0.05 if use_dao else 0.0) + (0.04 if style == "hairy" else 0.0) + (0.05 if improved_mode == "plus_rate" else 0.0)
-	var base_chance: float = 1.0 if guaranteed else clampf(raw_base, 0.15, 0.98)
+	var base_chance := orbit_rate(recipe, eff_prof, style, improved_mode, nurtured, use_dao, guaranteed)
 	var perfect_total: float = 0.08 if style == "hairy" else (0.12 + 0.015 * float(rank - 1))
 	var max_chance: float = 1.0 if guaranteed else clampf(base_chance + 0.10, 0.15, 0.98)
 
@@ -356,7 +383,7 @@ static func start_orbit_session(recipe: Dictionary, options: Dictionary, cult: D
 		"ok": true,
 		"active": true,
 		"phase": "orbiting",
-		"session_id": "orb_%d_%d" % [Time.get_ticks_msec(), randi() % 9999],
+		"session_id": embryo_id if not embryo_id.is_empty() else "orb_%d_%d" % [Time.get_ticks_msec(), randi() % 9999],
 		"recipe": recipe.duplicate(true),
 		"recipe_id": recipe_id,
 		"rank": rank,
@@ -418,6 +445,11 @@ static func valid_saved_orbit(raw: Variant, run) -> bool:
 		var slot: Variant = slots[i]
 		if not slot is Dictionary or not slot.has_all(["name", "angle", "speed", "perfect_arc", "good_arc", "status", "ring_ratio", "icon", "bonus_gain"]):
 			return false
+		if slot.status not in ["pending", "perfect", "good", "miss"]:
+			return false
+		for key in ["angle", "speed", "perfect_arc", "good_arc", "ring_ratio", "bonus_gain"]:
+			if not (slot[key] is float or slot[key] is int) or not is_finite(float(slot[key])):
+				return false
 		if (i >= index) != (slot["status"] == "pending"):
 			return false
 	if raw.has("agitation"):
@@ -428,13 +460,41 @@ static func valid_saved_orbit(raw: Variant, run) -> bool:
 		var sl: Variant = raw["suppress_left"]
 		if not (sl is int or sl is float) or int(sl) < 0 or int(sl) > 4:
 			return false
+	if not raw.get("session_id") is String or raw.session_id.is_empty() or raw.get("style", "human") not in ["human", "hairy"]:
+		return false
+	for key in ["progress", "current_chance", "max_chance", "perfect_total_bonus"]:
+		if not (raw[key] is float or raw[key] is int) or not is_finite(float(raw[key])):
+			return false
+	if not is_equal_approx(float(raw.progress), index * 100.0 / slots.size()):
+		return false
+	var guaranteed: bool = raw.get("pity_guaranteed") == true
+	var overheated: bool = raw.get("exploded_by_agitation") == true
 	if raw.get("phase") == "done":
-		return index == slots.size() and raw["outcome"].get("status") in ["success", "exploded"]
+		var outcome: Dictionary = raw.outcome
+		if outcome.get("status") not in ["success", "exploded"] or index == 0:
+			return false
+		if guaranteed and outcome.status != "success":
+			return false
+		if index < slots.size() or overheated or raw.get("agitation") == 100.0:
+			if not overheated or raw.get("agitation") != 100.0 or guaranteed or outcome.status != "exploded" \
+					or outcome.get("exploded_by_agitation") != true or outcome.get("agitation") != 100.0 or outcome.get("chance") != 0.0:
+				return false
+			for grade in ["perfect", "good", "miss"]:
+				if raw.get(grade + "_count") != slots.filter(func(s): return s.status == grade).size():
+					return false
+		return true
+	if overheated or raw.get("agitation") == 100.0:
+		return false
 	if raw.get("phase") != "orbiting" or index >= slots.size() or not raw["outcome"].is_empty():
+		return false
+	if raw.get("dao_mode", run.dao_mode) != run.dao_mode:
 		return false
 	if recipe.get("category") == "weapon_upgrade":
 		var target := int(raw.get("weapon_slot", -1))
 		if target < 0 or target >= run.weapons.size():
+			return false
+	elif recipe.get("category") == "canon_fusion":
+		if not bool(run.fusion_plan(recipe, int(raw.get("weapon_slot", -1))).get("ok", false)):
 			return false
 	return true
 
@@ -590,7 +650,7 @@ static func finalize_orbit(session: Dictionary, cult: Dictionary, rng: RandomNum
 		return {"ok": false}
 	var exploded_ag: bool = bool(session.get("exploded_by_agitation", false))
 	var guaranteed: bool = bool(session.get("pity_guaranteed", false))
-	var chance: float = 0.0 if exploded_ag else clampf(float(session.get("current_chance", 0.7)), 0.15, 0.98)
+	var chance: float = 1.0 if guaranteed else (0.0 if exploded_ag else clampf(float(session.get("current_chance", 0.7)), 0.15, 0.98))
 	var roll: float = rng.randf() if forced_roll < 0.0 else forced_roll
 	var ref: Dictionary = cult.get("refinement", {})
 	var recipe_id: String = str(session.get("recipe_id", ""))
@@ -671,9 +731,13 @@ static func abort_orbit(session: Dictionary, cult: Dictionary) -> Dictionary:
 			"weapon_slot": int(session.get("weapon_slot", -1)),
 			"agitation": float(session.get("agitation", 35.0)),
 			"suppress_left": int(session.get("suppress_left", 0)),
-			"pity_guaranteed": bool(session.get("pity_guaranteed", false))
+			"pity_guaranteed": bool(session.get("pity_guaranteed", false)),
+			"orbit": session.duplicate(true)
 		}
 		(ref["embryos"] as Array).append(emb)
+	elif session.get("pity_guaranteed", false):
+		# A cancelled attempt owns no pending guarantee.
+		ref.recipe_failures[session.recipe_id] = maxi(2, int(ref.recipe_failures.get(session.recipe_id, 0)))
 	session["outcome"] = {"status": "embryo" if keep else "aborted", "embryo": emb}
 	session["phase"] = "done"
 	session["active"] = false

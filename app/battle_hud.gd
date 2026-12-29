@@ -634,7 +634,7 @@ func draw_world_status(ui: CanvasItem, paint, game, vp: Vector2) -> void:
 	_plate(ui, bar, 7, tint, Color(INK, 0.92))
 	var title := str(sim.km_channel_name())
 	if not parts.is_empty():
-		title = "%d/%d  %s" % [stage + 1, parts.size(), parts[stage].gu_name]
+		title = "%d/%d  %s" % [stage + 1, parts.size(), parts[stage].get("gu_name", title)]
 	th.txt_center(ui, "ui_bold", Rect2(bar.position, Vector2(117, 23)), title, 12, TEXT)
 	th.txt_center(ui, "ui_bold", Rect2(anchor.x + 21, bar.position.y, 68, 23), "护持中" if steady else "Q 护体", 11, tint)
 	var count := maxi(1, parts.size())
@@ -666,9 +666,11 @@ static func _slot_block_tag(game, slot: int, cd: float) -> String:
 	var sim = game.sim
 	if slot < 0 or slot >= (run.weapons as Array).size():
 		return ""
+	if run.is_weapon_dormant(slot):
+		return "休眠"
 	if not bool(run.can_activate_weapon(slot)):
 		return "越阶"
-	if int(run.cult.get("gu_feed_due", 0)) > 0:
+	if run.is_weapon_hungry(slot):
 		return "欠粮"
 	var ws: Dictionary = run.effective_weapon_stats(slot, sim.cached_stats)
 	var cost: float = float(run.weapon_essence_cost(slot, ws))
