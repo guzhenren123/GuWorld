@@ -31,10 +31,17 @@ func _frame() -> void:
 	await process_frame
 
 
+func _hub_rect(action: String) -> Rect2:
+	for hit in desk.hub.hits:
+		if str(hit.id) == action:
+			return hit.rect
+	return Rect2()
+
+
 func _run() -> void:
 	# 1. Verify all 8 customized hub assets exist and sprites have transparent corners
 	var expected_files: Array[String] = [
-		"res://art/mod/hub/hub_ground.png",
+		"res://art/mod/hub/courtyard.png",
 		"res://art/mod/hub/hub_portal_survival.png",
 		"res://art/mod/hub/hub_portal_dungeon.png",
 		"res://art/mod/hub/hub_training_dummy.png",
@@ -47,7 +54,7 @@ func _run() -> void:
 		check(FileAccess.file_exists(p), "asset exists: " + p)
 		var img := Image.load_from_file(ProjectSettings.globalize_path(p))
 		check(img != null and img.get_width() > 0, "asset loads: " + p)
-		if p != "res://art/mod/hub/hub_ground.png" and img != null:
+		if p != "res://art/mod/hub/courtyard.png" and img != null:
 			check(img.get_pixel(0, 0).a < 0.05, "sprite corner transparent: " + p)
 
 	desk = Main.instantiate()
@@ -69,7 +76,17 @@ func _run() -> void:
 	desk._act("back_title")
 	await _frame()
 
+	desk.brotato.depth_25d = false
 	_key(KEY_E)
+	await _frame()
+	await _frame()
+	var cam = desk.hub.depth_cam
+	check(cam.valid and not cam.enabled, "hub initializes the flat camera on first entry")
+	for station in desk.hub.hub_sim.stations:
+		var point: Vector2 = cam.project(station.pos)
+		check(root.get_visible_rect().grow(-48).has_point(point) and cam.unproject(point).distance_to(station.pos) < 0.01,
+			"flat camera shows and maps station " + str(station.id))
+	desk.brotato.depth_25d = true
 	await _frame()
 	check(desk.hub.active and desk.hub.modal.is_empty(), "KEY_E enters standalone hub")
 	check(desk.hub.hub_sim.stations.size() == 6, "hub has 6 interactive stations")
@@ -122,6 +139,12 @@ func _run() -> void:
 	_key(KEY_F)
 	await _frame()
 	check(desk.hub.modal == "portal_survival", "1.A KEY_F opens survival portal modal")
+	await _frame()
+	check(_hub_rect("load").has_area() and not _hub_rect("load_dungeon").has_area(), "survival portal resumes survival saves")
+	check(_hub_rect("hub_dao_mode:hardcore").has_area(), "survival portal offers the same dao selector as quick setup")
+	desk._act("hub_dao_mode:hardcore")
+	check(desk.brotato.setup_dao_mode == "hardcore", "hub selects hardcore mode")
+	desk._act("hub_dao_mode:casual")
 	_key(KEY_ESCAPE)
 	await _frame()
 	check(desk.hub.modal.is_empty(), "ESC closes modal before exiting hub")
@@ -133,6 +156,8 @@ func _run() -> void:
 	_key(KEY_F)
 	await _frame()
 	check(desk.hub.modal == "portal_dungeon", "dungeon portal opens Step 1 preview modal")
+	await _frame()
+	check(_hub_rect("load_dungeon").has_area() and not _hub_rect("load").has_area(), "dungeon portal resumes dungeon saves")
 	desk._act("hub_close")
 	await _frame()
 
@@ -213,6 +238,12 @@ func _run() -> void:
 	desk._input(touch_up)
 
 	desk.hub.modal = "station_settings"
+	await _frame()
+	await _frame()
+	var modal := _hub_rect("hub_noop")
+	for id in ["hub_dao_mode:casual", "hub_dao_mode:hardcore"]:
+		var option := _hub_rect(id)
+		check(option.has_area() and modal.encloses(option), "settings contains " + id)
 	desk._handle_back_request()
 	check(desk.hub.modal.is_empty() and desk.hub.active, "Android back closes hub modal first")
 	desk._handle_back_request()

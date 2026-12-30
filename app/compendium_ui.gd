@@ -12,6 +12,8 @@ const APERTURE_SOUL_TAB = preload("res://app/compendium/aperture_soul_tab.gd")
 const DAO_TAB = preload("res://app/compendium/dao_tab.gd")
 const KM_FORGE_VIEW = preload("res://app/compendium/km_forge_view.gd")
 
+const KM_ROWS := 5
+const KM_PER_PAGE := KM_ROWS * 2
 const TAB_NAMES: Array[String] = ["商铺补给", "空窍突破", "魂魄修界", "道痕流派", "炼蛊合炼", "杀招图鉴", "顽石坊"]
 
 var tab := 0
@@ -72,7 +74,7 @@ func handle_action(act: String, run: Object, ref_ui, tut_ui) -> String:
 		if KM_FORGE_VIEW.handle_action(self, act, run):
 			return "stay"
 	if act.begins_with("km_page:"):
-		var last_page := maxi(0, ceili(float(run.defs.killer_moves.size()) / 14.0) - 1)
+		var last_page := maxi(0, ceili(float(run.defs.killer_moves.size()) / float(KM_PER_PAGE)) - 1)
 		km_page = clampi(int(act.get_slice(":", 1)), 0, last_page)
 		return "stay"
 	if act == "next_wave":
@@ -453,23 +455,29 @@ func draw(ui: CanvasItem, paint, th, run: Object, hits: Array, vp: Vector2) -> v
 		ui.draw_rect(Rect2(Vector2.ZERO, vp), Color(th.c("bg_paper"), 0.55))
 	var mx := maxf(16.0, (vp.x - 1300.0) * 0.45)
 	var top := Rect2(mx, 10, vp.x - mx * 2.0, 53)
-	ui.draw_rect(top, Color(th.c("bg_card"), 0.94))
-	th.txt(ui, "brush", top.position + Vector2(14, 34), "蛊师宝鉴", 24, th.c("ink_title"))
+	var banner := Color("0a2b2e")
+	var scenes := ["market", "qingmao", "white_bone", "sancha", "furnace", "shang_arena", "jade_cutting"]
+	ui.draw_rect(top, banner)
+	paint.landscape(ui, scenes[tab], top)
+	paint.fade(ui, top, Color(banner, 0.98), Color(banner, 0.28), true)
+	ui.draw_line(Vector2(top.position.x, top.end.y), top.end, Color("d2ae6a"), 1.5)
+	th.txt(ui, "brush", top.position + Vector2(17, 36), "蛊师宝鉴", 26, Color("fff2d5"))
 	var difficulty: Dictionary = run.DIFFICULTY.profile(run.difficulty_id)
-	th.txt(ui, "ui", top.position + Vector2(136, 33),
-		"%s · 第 %d/%d 波" % [difficulty["name"], run.wave, run.max_waves], 14, th.c("ink_primary"))
-	th.txt(ui, "ui_bold", top.position + Vector2(274, 33), "元石 %d" % run.gold, 19, th.ui_text_color("gold"))
+	th.txt(ui, "ui_bold", top.position + Vector2(152, 32),
+		"%s   ·   第 %d/%d 波" % [difficulty["name"], run.wave, run.max_waves], 15, Color("ffedc9"))
+	th.txt(ui, "ui_bold", top.position + Vector2(311, 34), "元石 %d" % run.gold, 20, Color("ffda86"))
 	var high_tier_rate := float(difficulty["shop_high_tier"])
 	if high_tier_rate < 1.0:
-		th.txt(ui, "ui", top.position + Vector2(414, 33), "高转抽取 ×%.2f" % high_tier_rate, 13, th.c("ink_muted"))
+		th.txt(ui, "ui", top.position + Vector2(463, 32), "高转抽取 ×%.2f" % high_tier_rate, 14, Color("ffedc9"))
 	var x := top.end.x
-	th.quiet_btn(ui, hits, "toggle_auto_stone", Rect2(x - 423, 18, 103, 36),
-		"自动补元 " + ("开" if bool(run.cult.get("auto_stone", true)) else "关"), bool(run.cult.get("auto_stone", true)), true, false, 13)
-	th.quiet_btn(ui, hits, "open_settings", Rect2(x - 312, 18, 48, 36), "设置", false, true, false, 13)
-	th.quiet_btn(ui, hits, "open_theme", Rect2(x - 255, 18, 48, 36), "配色", false, true, false, 13)
-	th.quiet_btn(ui, hits, "open_help", Rect2(x - 198, 18, 48, 36), "教程", false, true, false, 13)
-	th.quiet_btn(ui, hits, "next_wave", Rect2(x - 138, 18, 126, 36),
-		"出战 第%d波" % (run.wave + 1) if run.wave < run.max_waves else "查看战果", false, true, true, 16)
+	var auto: bool = bool(run.cult.get("auto_stone", true))
+	th.tab_btn(ui, hits, "toggle_auto_stone", Rect2(x - 520, 18, 121, 36), "自动补元 " + ("开" if auto else "关"), auto, true, 14)
+	for i in 3:
+		th.tab_btn(ui, hits, ["open_settings", "open_theme", "open_help"][i],
+			Rect2(x - 391 + 78 * i, 18, 70, 36), ["设置", "配色", "教程"][i], false, true, 14)
+	th.seal_btn(ui, hits, "next_wave", Rect2(x - 157, 18, 146, 36),
+		"出战  第%d波" % (run.wave + 1) if run.wave < run.max_waves else "查看战果", true, 16)
+
 
 	var tab_area := Rect2(mx, 67, top.size.x, 34)
 	ui.draw_rect(tab_area, Color(th.c("bg_card"), 0.94))
@@ -660,18 +668,19 @@ func _draw_refine_tab(ui: CanvasItem, paint, th, run: Object, hits: Array, r: Re
 
 	# Card 3: Saved Embryos
 	var embs: Array = run.refinement.get("embryos", [])
-	var emb_h := 66.0 if embs.is_empty() else (36.0 + float(mini(4, embs.size())) * 44.0)
+	var emb_h := 66.0 if embs.is_empty() else (36.0 + ceilf(mini(4, embs.size()) / 2.0) * 44.0)
 	var mc3 := Rect2(rx, r_y, rw_full, emb_h)
 	th.panel(ui, mc3, "bg_sidebar", "border_warm", 1.2)
 	th.txt(ui, "bold", mc3.position + Vector2(12, 22), "封存蛊胚（%d / 4 · 点击免基础费续炼）" % embs.size(), 13, th.c("ink_title"))
 	if embs.is_empty():
 		th.txt(ui, "body", mc3.position + Vector2(12, 46), "暂无封存蛊胚（入炉 ≥33% 返回即可保留）", 11, th.c("ink_muted"))
 	else:
-		var ey := mc3.position.y + 32.0
+		var ew := (mc3.size.x - 28) * 0.5
 		for ei in range(mini(4, embs.size())):
 			var emb: Dictionary = embs[ei]
-			th.btn(ui, hits, "resume_emb:%s" % str(emb["id"]), Rect2(mc3.position.x + 10, ey, mc3.size.x - 20, 38), "续炼：%s (%d槽 · %.0f%%)" % [str(emb["name"]), int(emb["completed_slots"]), float(emb["progress"])], true, true, true, 11)
-			ey += 42.0
+			var cell := Rect2(mc3.position + Vector2(10 + (ei % 2) * (ew + 8), 32 + (ei >> 1) * 44), Vector2(ew, 38))
+			th.btn(ui, hits, "resume_emb:%s" % str(emb["id"]), cell,
+				"续炼  %s · %d槽 · %.0f%%" % [str(emb["name"]), int(emb["completed_slots"]), float(emb["progress"])], true, true, true, 12)
 	r_y = mc3.end.y + 10.0
 
 	# Card 4: Liquor Reagent Stall
@@ -692,6 +701,9 @@ func _draw_refine_tab(ui: CanvasItem, paint, th, run: Object, hits: Array, r: Re
 		var owned := int(run.items.get(str(rid), 0))
 		th.btn(ui, hits, "reagent_buy:%s" % str(rid), Rect2(mc4.position.x + 12.0 + float(col) * (r_btn_w + 6.0), btn_y, r_btn_w, 32), "%s(%d元石)[%d]" % [rname, int(rprices[rid]), owned], false, run.gold >= int(rprices[rid]), false, 11)
 		ri += 1
+	var art_y := mc4.position.y + 39 + ceilf(ri / 2.0) * 38
+	if mc4.end.y - art_y > 60:
+		paint.landscape(ui, "furnace", Rect2(mc4.position.x + 12, art_y, mc4.size.x - 24, mc4.end.y - art_y - 12))
 
 
 func _draw_material_stock(ui: CanvasItem, paint, th, refinement: Dictionary, row: Rect2, show_dao := false) -> void:
@@ -724,7 +736,7 @@ func _draw_km_tab(ui: CanvasItem, paint, th, run: Object, hits: Array, r: Rect2)
 		th.panel(ui, r, "bg_card", "border_gold", 1.0)
 		th.frame(ui, r)
 	var list: Array = run.defs.killer_moves
-	var pages := maxi(1, ceili(float(list.size()) / 14.0))
+	var pages := maxi(1, ceili(float(list.size()) / float(KM_PER_PAGE)))
 	km_page = clampi(km_page, 0, pages - 1)
 	th.txt(ui, "brush", km_r.position + Vector2(12 if mcs else 24, 28 if mcs else 38), "%d 式凡人杀招" % list.size(), 22, th.c("ink_title"))
 	th.btn(ui, hits, "km_toggle_forge", Rect2(km_r.end.x - 518, km_r.position.y + (4 if mcs else 16), 116, 30), "自创推演", false, true, true, 12)
@@ -738,32 +750,32 @@ func _draw_km_tab(ui: CanvasItem, paint, th, run: Object, hits: Array, r: Rect2)
 
 	var l_page: Rect2 = book_info.get("left", Rect2(km_r.position.x + 20.0, km_r.position.y, (km_r.size.x - 56.0) * 0.5, km_r.size.y))
 	var r_page: Rect2 = book_info.get("right", Rect2(l_page.end.x + 16.0, km_r.position.y, l_page.size.x, km_r.size.y))
-	var ch := clampf((km_r.size.y - (52.0 if mcs else 68.0)) / 7.0 - 5.0, 62.0, 78.0)
+	var ch := clampf((km_r.size.y - (52.0 if mcs else 68.0)) / float(KM_ROWS) - 6.0, 88.0, 114.0)
 	var unlocked_ids := {}
 	for u in run.killer_moves:
 		unlocked_ids[str(u["id"])] = true
 
-	var page_start := km_page * 14
+	var page_start := km_page * KM_PER_PAGE
 	var owned_wids := {}
 	for w in run.weapons:
 		owned_wids[str(w["id"])] = true
-	for i in range(mini(14, list.size() - page_start)):
+	for i in range(mini(KM_PER_PAGE, list.size() - page_start)):
 		var km: Dictionary = list[page_start + i]
-		var col := 0 if (mcs and i < 7) else (1 if mcs else (i % 2))
-		var row := (i if i < 7 else (i - 7)) if mcs else int(i / 2)
+		var col := int(i / KM_ROWS) if mcs else i % 2
+		var row := i % KM_ROWS if mcs else int(i / 2)
 		var pg := l_page if col == 0 else r_page
-		var cr := Rect2(pg.position.x + (4.0 if mcs else 0.0), km_r.position.y + (48.0 if mcs else 60.0) + float(row) * (ch + 5.0), pg.size.x - (8.0 if mcs else 0.0), ch)
+		var cr := Rect2(pg.position.x + (4.0 if mcs else 0.0), km_r.position.y + (48.0 if mcs else 60.0) + float(row) * (ch + 6.0), pg.size.x - (8.0 if mcs else 0.0), ch)
 		var active := unlocked_ids.has(str(km["id"]))
 		var kp_col: Color = run.path_color(str(km.get("path", "")))
 		th.panel(ui, cr, "bg_card_alt" if active else "bg_sidebar", "accent" if active else "border_warm", 1.8 if active else 1.0)
 		ui.draw_rect(Rect2(cr.position.x + 1, cr.position.y + 1, 4.5, cr.size.y - 2), kp_col, true)
 		if active and not mcs:
 			th.corner_ticks(ui, cr, th.c("border_gold"), 6.0)
-		var ic_sz := minf(52.0, cr.size.y - 12.0)
+		var ic_sz := minf(60.0, cr.size.y - 12.0)
 		var ic_box := Rect2(cr.position.x + 12, cr.position.y + (cr.size.y - ic_sz) * 0.5, ic_sz, ic_sz)
 		if mcs:
 			th.draw_jade_slot(ui, ic_box)
-			paint.draw_file(ui, str(km.get("icon", "")), ic_box.get_center(), Vector2(ic_sz * 0.64, ic_sz * 0.64), Color.WHITE if active else Color(1, 1, 1, 0.55))
+			paint.draw_file(ui, str(km.get("icon", "")), ic_box.get_center(), Vector2(ic_sz * 0.76, ic_sz * 0.76), Color.WHITE if active else Color(1, 1, 1, 0.55))
 		else:
 			ui.draw_rect(ic_box, th.c("bg_card"), true)
 			ui.draw_rect(ic_box, kp_col if active else th.c("border_warm"), false, 1.3)
@@ -776,15 +788,15 @@ func _draw_km_tab(ui: CanvasItem, paint, th, run: Object, hits: Array, r: Rect2)
 			if owned_wids.has(scid) or int(run.items.get(scid, 0)) > 0:
 				owned_cnt += 1
 		var prg_txt := ("★ 已领悟" if active else ("组件 %d/%d" % [owned_cnt, comps.size()] if not comps.is_empty() else "待凑齐"))
-		var bd_r := Rect2(cr.end.x - 76, cr.position.y + 7, 66, 17)
+		var bd_r := Rect2(cr.end.x - 92, cr.position.y + 7, 82, 22)
 		if active:
-			th.pill(ui, bd_r, prg_txt, kp_col, 9)
+			th.pill(ui, bd_r, prg_txt, kp_col, 11)
 		elif owned_cnt > 0:
-			th.pill(ui, bd_r, prg_txt, th.c("accent"), 9)
+			th.pill(ui, bd_r, prg_txt, th.c("accent"), 11)
 		else:
 			ui.draw_rect(bd_r, Color(0.5, 0.5, 0.5, 0.14), true)
 			ui.draw_rect(bd_r, th.c("border_warm"), false, 1.0)
-			th.txt_center(ui, "bold", bd_r, prg_txt, 9, th.c("ink_muted"))
+			th.txt_center(ui, "bold", bd_r, prg_txt, 11, th.c("ink_muted"))
 
-		th.txt(ui, "bold", cr.position + Vector2(74, 21), "%s [%s道]" % [str(km["name"]), run.path_name(str(km["path"])).trim_suffix("道")], 13, th.c("accent") if active else th.c("ink_title"))
-		th.draw_wrapped(ui, "body", cr.position + Vector2(74, 37), cr.size.x - 86, str(km.get("description", "")), 10, th.c("ink_primary") if active else th.c("ink_muted"), 13.0, 3)
+		th.txt(ui, "bold", cr.position + Vector2(84, 24), "%s · %s道" % [str(km["name"]), run.path_name(str(km["path"])).trim_suffix("道")], 16, th.c("accent") if active else th.c("ink_title"))
+		th.draw_wrapped(ui, "ui", cr.position + Vector2(84, 44), cr.size.x - 96, str(km.get("description", "")), 12, th.c("ink_primary") if active else th.c("ink_muted"), 15.0, 4)

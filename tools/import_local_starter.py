@@ -712,7 +712,7 @@ def extract_arenas() -> list[dict]:
     return [
         {
             "id": "qingmao", "zone_id": 7310, "name": "青茅山狼潮", "terrain": "bamboo",
-            "ground_art": "res://art/mod/arenas/qingmao_ground_art.png",
+            "ground_art": "res://art/mod/arenas/ink/qingmao.png",
             "dao_materials": ["lightning", "moon"],
             "opening": {"rank": 1, "stage": 1, "grade": "bing", "capacity": 440},
             "event_title": "天雷狼啸", "event_waves": [5, 10, 15],
@@ -731,7 +731,7 @@ def extract_arenas() -> list[dict]:
         },
         {
             "id": "stone_forest", "zone_id": 7311, "name": "石林秘洞", "terrain": "ravine",
-            "ground_art": "res://art/mod/arenas/stone_forest_ground_art.png",
+            "ground_art": "res://art/mod/arenas/ink/stone_forest.png",
             "dao_materials": ["earth", "shadow", "moon"],
             "opening": {"rank": 2, "stage": 2, "grade": "bing", "capacity": 440},
             "event_title": "地动落石雨", "event_waves": [6, 12, 16],
@@ -749,7 +749,7 @@ def extract_arenas() -> list[dict]:
         },
         {
             "id": "huanglong", "zone_id": 7313, "name": "黄龙江畔", "terrain": "courtyard",
-            "ground_art": "res://art/mod/arenas/huanglong_river_ground_art.png",
+            "ground_art": "res://art/mod/arenas/ink/huanglong.png",
             "dao_materials": ["water", "flame", "wood"],
             "opening": {"rank": 1, "stage": 1, "grade": "jia", "capacity": 900},
             "event_title": "江潮夺宝竹筏", "event_waves": [6, 11, 16],
@@ -769,7 +769,7 @@ def extract_arenas() -> list[dict]:
         },
         {
             "id": "white_bone", "zone_id": 7314, "name": "白骨山脉", "terrain": "ravine",
-            "ground_art": "res://art/mod/arenas/white_bone_ground_art.png",
+            "ground_art": "res://art/mod/arenas/ink/white_bone.png",
             "dao_materials": ["bone", "dark", "blood"],
             "opening": {"rank": 1, "stage": 3, "grade": "jia", "capacity": 900},
             "event_title": "灰骨喷涌", "event_waves": [7, 13, 17],
@@ -789,7 +789,7 @@ def extract_arenas() -> list[dict]:
         },
         {
             "id": "shang_arena", "zone_id": 7315, "name": "商家城演武场", "terrain": "courtyard",
-            "ground_art": "res://art/mod/arenas/shang_arena_ground_art.png",
+            "ground_art": "res://art/mod/arenas/ink/shang_arena.png",
             "dao_materials": ["strength", "metal", "qi"],
             "opening": {"rank": 3, "stage": 1, "grade": "jia", "capacity": 900},
             "event_title": "赏金死斗擂台", "event_waves": [5, 10, 15],
@@ -809,7 +809,7 @@ def extract_arenas() -> list[dict]:
         },
         {
             "id": "sancha", "zone_id": 7312, "name": "三叉山传承", "terrain": "bamboo",
-            "ground_art": "res://art/mod/arenas/sancha_trial_ground_art.png",
+            "ground_art": "res://art/mod/arenas/ink/sancha.png",
             "dao_materials": ["enslavement", "lightning", "strength"],
             "opening": {"rank": 4, "stage": 1, "grade": "jia", "capacity": 900},
             "event_title": "三王传承光柱", "event_waves": [6, 11, 16],
@@ -829,7 +829,7 @@ def extract_arenas() -> list[dict]:
         },
         {
             "id": "hu_immortal", "zone_id": 7316, "name": "狐仙福地", "terrain": "ravine",
-            "ground_art": "res://art/mod/arenas/hu_immortal_ground_art.png",
+            "ground_art": "res://art/mod/arenas/ink/hu_immortal.png",
             "dao_materials": ["soul", "wood", "star"],
             "opening": {"rank": 4, "stage": 3, "grade": "jia", "capacity": 900},
             "event_title": "荡魂钟鸣", "event_waves": [6, 10, 14, 18, 20],
@@ -1006,14 +1006,14 @@ def extract_tutorial() -> list[dict]:
         },
         {
             "id": "controls_coop", "nav": "7. 配色与快捷键", "title": "护眼宣纸配色与操作快捷键速查",
-            "subtitle": "三种护眼宣纸主题实时切换，自动保存偏好",
-            "summary": "支持「护眼宣纸黄」「竹青护眼」「玄墨鎏金」三套主题，减少长时间构筑与炼蛊的视觉疲劳。",
+            "subtitle": "五套主题即时预览，自动保存偏好",
+            "summary": "可选择「觅长生·水墨宣纸」「墨玉鎏金」「护眼宣纸黄」「竹青护眼」或「玄墨鎏金」。",
             "sections": [
-                {"heading": "界面配色切换", "body": "在顶栏或宝鉴界面点选「配色」可随时一键在宣纸黄、竹青、玄墨鎏金间平滑切换，所有面板、字体与描边自适应明暗对比。"},
+                {"heading": "界面配色切换", "body": "从标题或蛊师宝鉴进入「配色」，点选画面下方的主题即可切换。也可在 F10 设置中调整画质、触控和战斗界面。"},
                 {"heading": "全键位速查", "body": "· 移动：WASD / 方向键\n· 切换手动瞄准：M 或按住鼠标左键\n· 碎石回元：R（或开启自动碎石）\n· 主动杀招：Space（优先可用）或 数字键 1~4\n· 圆环炼蛊投料：Space / Enter / 点击投入 · 暂停存档：F5"},
             ],
             "controls": "F1 随时唤出/关闭教程 · ESC 关闭弹窗/返回",
-            "tip": "祝道友在这方天地开窍破境、炼成无上五转奇蛊！"
+            "tip": "F6 切换战斗界面，F7 切换 2D 与 2.5D。守擂与问道分别存档，Ctrl+F9 可读取问道进度。"
         },
     ]
 

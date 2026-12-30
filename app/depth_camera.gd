@@ -24,12 +24,13 @@ var arena_rect := Rect2(0.0, 0.0, 2220.0, 1410.0)
 var valid := false
 
 
-func begin_frame(vp: Vector2, p_arena_rect: Rect2, player_pos: Vector2, p_shake: Vector2, is_25d: bool) -> void:
+func begin_frame(vp: Vector2, p_arena_rect: Rect2, player_pos: Vector2, p_shake: Vector2, is_25d: bool,
+		flat_zoom := FLAT_ZOOM) -> void:
 	enabled = is_25d
 	viewport_size = vp
 	arena_rect = p_arena_rect
 	shake = p_shake
-	zoom = DEPTH_ZOOM if is_25d else FLAT_ZOOM
+	zoom = DEPTH_ZOOM if is_25d else maxf(0.1, flat_zoom)
 	slope = DEPTH_SLOPE if is_25d else FLAT_SLOPE
 	perspective = DEPTH_PERSPECTIVE if is_25d else FLAT_PERSPECTIVE
 
@@ -37,7 +38,7 @@ func begin_frame(vp: Vector2, p_arena_rect: Rect2, player_pos: Vector2, p_shake:
 	if is_25d:
 		half = Vector2(vp.x * 0.5 / zoom, vp.y * 0.5 / maxf(0.1, zoom * slope))
 	else:
-		half = vp * 0.5
+		half = vp * 0.5 / zoom
 
 	var lo: Vector2 = arena_rect.position + half
 	var hi: Vector2 = arena_rect.end - half
@@ -51,7 +52,7 @@ func begin_frame(vp: Vector2, p_arena_rect: Rect2, player_pos: Vector2, p_shake:
 
 func scale_at(world: Vector2) -> float:
 	if not enabled:
-		return 1.0
+		return zoom
 	var rel_y := world.y - focus.y
 	var denom := maxf(0.20, 1.0 - rel_y * perspective)
 	return zoom / denom
@@ -59,7 +60,7 @@ func scale_at(world: Vector2) -> float:
 
 func project(world: Vector2, elevation: float = 0.0) -> Vector2:
 	if not enabled:
-		return origin + (world - focus) + Vector2(0.0, -elevation)
+		return origin + (world - focus + Vector2(0.0, -elevation)) * zoom
 	var rel := world - focus
 	var s := scale_at(world)
 	return origin + Vector2(rel.x, rel.y * slope - elevation) * s
@@ -67,7 +68,7 @@ func project(world: Vector2, elevation: float = 0.0) -> Vector2:
 
 func unproject(screen: Vector2) -> Vector2:
 	if not enabled:
-		return focus + (screen - origin)
+		return focus + (screen - origin) / zoom
 	var q := (screen - origin) / maxf(0.001, zoom)
 	var denom := slope + q.y * perspective
 	if absf(denom) < 0.001:
@@ -82,7 +83,7 @@ func is_screen_in_viewport(screen: Vector2) -> bool:
 
 
 func ground_offset_2d() -> Vector2:
-	return origin - focus
+	return origin - focus * zoom
 
 
 static var _unit_circles: Dictionary = {}

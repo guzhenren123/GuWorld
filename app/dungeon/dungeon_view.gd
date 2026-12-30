@@ -345,21 +345,18 @@ static func draw_pause(ctrl, ui: CanvasItem, brotato, vp: Vector2) -> void:
 	var st = ctrl.dsim.state
 	var hits: Array = ctrl.hits
 	hits.clear()
-	ui.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.015, 0.025, 0.032, 0.65), true)
-	var box := Rect2((vp - Vector2(360, 318)) * 0.5, Vector2(360, 318))
-	th.panel(ui, box, "bg_card", "border_gold", 1.4)
-	th.txt(ui, "brush", box.position + Vector2(24, 40), "南疆问道 · 暂停", 25, th.c("ink_title"))
-	th.txt(ui, "ui", box.position + Vector2(24, 64),
-		"第 %d/%d 章 · 第 %d/%d 房 · %s" % [st.chapter, DUNGEON_STATE.MAX_CHAPTERS, st.room, DUNGEON_STATE.ROOMS_PER_CHAPTER, str(ctrl.dsim.run.arena.get("name", ""))],
-		12, th.c("ink_muted"))
-	var x := box.position.x + 24.0
-	var y := box.position.y + 88.0
-	th.seal_btn(ui, hits, "dg_resume", Rect2(x, y, 312, 42), "重试保存并继续 [Esc]" if ctrl.save_blocked else "继续闯关 [Esc]", true, 14)
-	th.tab_btn(ui, hits, "dg_to_hub", Rect2(x, y + 54, 150, 38), "返回青茅大厅", false, true, 13)
-	th.tab_btn(ui, hits, "dg_to_title", Rect2(x + 162, y + 54, 150, 38), "返回标题", false, true, 13)
-	th.tab_btn(ui, hits, "save", Rect2(x, y + 104, 150, 38), "保存地牢 [F5]", false, true, 13)
-	th.tab_btn(ui, hits, "load_dungeon", Rect2(x + 162, y + 104, 150, 38), "读取地牢 [F9]", false, true, 13)
-	th.tab_btn(ui, hits, "open_settings", Rect2(x, y + 154, 312, 36), "显示与触控设置 [F10]", false, true, 12)
+	var arena: Dictionary = ctrl.dsim.run.arena
+	var subtitle := "第 %d/%d 章   ·   第 %d/%d 房   ·   %s" % [st.chapter, DUNGEON_STATE.MAX_CHAPTERS, st.room, DUNGEON_STATE.ROOMS_PER_CHAPTER, arena.name]
+	var body: Rect2 = th.pause_panel(ui, vp, 398, arena.id, "南疆问道 · 暂停", subtitle)
+	var x := body.position.x
+	var y := body.position.y
+	var w := (body.size.x - 12) * 0.5
+	th.seal_btn(ui, hits, "dg_resume", Rect2(x, y, body.size.x, 50), "重试保存并继续 [Esc]" if ctrl.save_blocked else "继续闯关  [Esc]", true, 17)
+	th.tab_btn(ui, hits, "dg_to_hub", Rect2(x, y + 66, w, 42), "返回青茅大厅", false, true, 15)
+	th.tab_btn(ui, hits, "dg_to_title", Rect2(x + w + 12, y + 66, w, 42), "返回标题", false, true, 15)
+	th.tab_btn(ui, hits, "save", Rect2(x, y + 120, w, 42), "保存地牢  [F5]", false, true, 15)
+	th.tab_btn(ui, hits, "load_dungeon", Rect2(x + w + 12, y + 120, w, 42), "读取地牢  [F9]", false, true, 15)
+	th.tab_btn(ui, hits, "open_settings", Rect2(x, y + 175, body.size.x, 44), "显示与触控设置  [F10]", false, true, 15)
 
 
 static func draw_end(ctrl, ui: CanvasItem, brotato, vp: Vector2) -> void:
@@ -368,23 +365,20 @@ static func draw_end(ctrl, ui: CanvasItem, brotato, vp: Vector2) -> void:
 	var st = ds.state
 	var hits: Array = ctrl.hits
 	hits.clear()
-	th.backdrop(ui, vp)
-	var box := Rect2((vp - Vector2(640, 360)) * 0.5, Vector2(640, 360))
-	th.panel(ui, box, "bg_card", "border_gold", 1.5)
-	var won: bool = (str(ctrl.phase) == "victory")
-	th.txt_center(ui, "brush", Rect2(box.position.x, box.position.y + 22, box.size.x, 44),
-		"四章尽破 · 问道大成" if won else "身死道消 · 问道折戟", 32, th.c("accent") if won else th.c("cinnabar"))
-	th.divider(ui, box.position.x + 32, box.end.x - 32, box.position.y + 74)
-
+	var won: bool = str(ctrl.phase) == "victory"
+	var title := "四章尽破 · 问道大成" if won else "身死道消 · 问道折戟"
+	var caption := "问道战报     /     %s    ·    %s" % [ds.run.char_def.name, ds.run.arena.name]
+	var box: Rect2 = th.result_scene(ui, ui.art, vp, won, caption, title)
 	var stats_lines := [
-		"抵达进度：第 %d/%d 章 · 第 %d/%d 房（累计清房 %d）" % [st.chapter, DUNGEON_STATE.MAX_CHAPTERS, st.room, DUNGEON_STATE.ROOMS_PER_CHAPTER, st.rooms_cleared],
-		"难度与秘境：%s · %s" % [str(DIFFICULTY.profile(ds.run.difficulty_id)["name"]), str(ds.run.arena.get("name", ""))],
-		"斩妖战绩：击杀 %d 敌 · 持有元石 %d" % [int(ds.run.kills_total), int(ds.run.gold)],
+		["抵达进度", "第 %d/%d 章 · 第 %d/%d 房（累计清房 %d）" % [st.chapter, DUNGEON_STATE.MAX_CHAPTERS, st.room, DUNGEON_STATE.ROOMS_PER_CHAPTER, st.rooms_cleared]],
+		["难度与秘境", "%s · %s" % [str(DIFFICULTY.profile(ds.run.difficulty_id)["name"]), str(ds.run.arena.get("name", ""))]],
+		["斩妖战绩", "击杀 %d 敌 · 持有元石 %d" % [int(ds.run.kills_total), int(ds.run.gold)]],
 	]
 	for i in range(stats_lines.size()):
-		var sr := Rect2(box.position.x + 40, box.position.y + 98 + float(i) * 48, box.size.x - 80, 38)
-		th.panel(ui, sr, "bg_sidebar", "border_warm", 1.0)
-		th.txt_center(ui, "bold", sr, stats_lines[i], 14, th.c("ink_primary"))
+		var sr := Rect2(box.position + Vector2(0, i * 109), Vector2(box.size.x, 94))
+		th.plaque(ui, sr, Color("0a2429e9"), Color("d9bb806a"))
+		th.txt(ui, "ui", sr.position + Vector2(23, 29), stats_lines[i][0], 15, Color("dfca9f"))
+		th.txt(ui, "bold", sr.position + Vector2(23, 67), stats_lines[i][1], 22, Color("fff3d4"))
 
 	var status := str(ds.meta_outbox.get("status", ""))
 	var summary := "局外战绩待保存 · F5 重试"
@@ -394,9 +388,11 @@ static func draw_end(ctrl, ui: CanvasItem, brotato, vp: Vector2) -> void:
 		summary = "旧版历史结局 · 不补记局外战绩"
 	if ctrl.save_blocked:
 		summary = "结算或存档未完成 · 保留当前局 · F5 重试"
-	th.txt_center(ui, "body", Rect2(box.position.x + 40, box.position.y + 246, box.size.x - 80, 30), summary, 13, th.c("accent") if status == "applied" and not ctrl.save_blocked else th.c("ink_muted"))
-	var bw := (box.size.x - 80.0 - 24.0) / 3.0
-	var by := box.end.y - 66.0
-	th.seal_btn(ui, hits, "dg_retry", Rect2(box.position.x + 40, by, bw, 44), "再入问道", true, 14)
-	th.tab_btn(ui, hits, "dg_to_hub", Rect2(box.position.x + 40 + bw + 12, by, bw, 44), "返回青茅大厅", false, true, 13)
-	th.tab_btn(ui, hits, "dg_to_title", Rect2(box.position.x + 40 + (bw + 12) * 2, by, bw, 44), "返回标题", false, true, 13)
+	var state_r := Rect2(box.position + Vector2(0, 338), Vector2(box.size.x, 80))
+	th.panel(ui, state_r, "bg_card", "border_gold", 1.5)
+	th.txt_center(ui, "ui_bold", state_r, summary, 17, th.c("accent") if status == "applied" and not ctrl.save_blocked else th.c("ink_primary"))
+	var bw := (box.size.x - 24.0) / 3.0
+	var by := box.end.y - 52.0
+	th.seal_btn(ui, hits, "dg_retry", Rect2(box.position.x, by, bw, 52), "再入问道", true, 16)
+	th.tab_btn(ui, hits, "dg_to_hub", Rect2(box.position.x + bw + 12, by, bw, 52), "返回青茅大厅", false, true, 16)
+	th.tab_btn(ui, hits, "dg_to_title", Rect2(box.position.x + (bw + 12) * 2, by, bw, 52), "返回标题", false, true, 16)

@@ -3,6 +3,7 @@ extends RefCounted
 const EXTREME = preload("res://rules/brotato/extreme_system.gd")
 const GU_VFX = preload("res://rules/brotato/gu_vfx_atlas.gd")
 const ARENA_SIM = preload("res://rules/brotato/arena_sim.gd")
+const SCENERY_FX = preload("res://app/ui/scenery_fx.gd")
 const BATTLE_ART = preload("res://app/battle_art.gd")
 const GU_ATTACK_ART = preload("res://app/gu_attack_art.gd")
 const GU_SIGNATURE_ART = preload("res://app/gu_signature_art.gd")
@@ -127,14 +128,14 @@ static func prepare_25d_layers(game, paint, vp: Vector2, ground_node: Node2D, te
 
 	var mobile_fast := is_mobile_perf(game) or detail == 0
 	var g_mat := ground_node.material as ShaderMaterial
-	if g_mat != null and tex != null:
-		g_mat.set_shader_parameter("extend_ground", not floor_override.is_empty())
+	if g_mat != null:
+		g_mat.set_shader_parameter("use_art", tex != null)
 		g_mat.set_shader_parameter("viewport_size", vp)
 		g_mat.set_shader_parameter("origin", depth_cam.origin)
 		g_mat.set_shader_parameter("focus", depth_cam.focus)
 		g_mat.set_shader_parameter("projection", Vector4(depth_cam.zoom, depth_cam.slope, depth_cam.perspective, 0.0))
 		g_mat.set_shader_parameter("arena_size", sim.arena_rect.size)
-		g_mat.set_shader_parameter("tex_size", tex.get_size())
+		g_mat.set_shader_parameter("tex_size", tex.get_size() if tex != null else Vector2.ONE)
 		g_mat.set_shader_parameter("env_tint", lit_cfg["tint"])
 		g_mat.set_shader_parameter("light_world", Vector3(light_wp.x, light_wp.y, light_h))
 		g_mat.set_shader_parameter("light_color", lit_cfg["light"])
@@ -142,7 +143,8 @@ static func prepare_25d_layers(game, paint, vp: Vector2, ground_node: Node2D, te
 		g_mat.set_shader_parameter("mine_pos_0", m0)
 		g_mat.set_shader_parameter("mine_pos_1", m1)
 		g_mat.set_shader_parameter("time_sec", motion.time)
-		g_mat.set_shader_parameter("water_shimmer", float(lit_cfg.get("water", 0.0)))
+		g_mat.set_shader_parameter("water_shimmer", float(lit_cfg.get("water", 0.0))
+			if game.show_fx and not mobile_fast and tex != null else 0.0)
 		g_mat.set_shader_parameter("vignette_strength", float(lit_cfg.get("vignette", 0.56)))
 		g_mat.set_shader_parameter("lit", detail > 0)
 		g_mat.set_shader_parameter("mobile_fast", mobile_fast)
@@ -161,7 +163,7 @@ static func prepare_25d_layers(game, paint, vp: Vector2, ground_node: Node2D, te
 	if s_mat != null:
 		s_mat.set_shader_parameter("mobile_fast", mobile_fast)
 
-	ground_node.visible = (tex != null)
+	ground_node.visible = true
 	telegraph_node.visible = true
 	shadow_node.visible = (detail > 0)
 	actors_node.visible = true
@@ -388,6 +390,9 @@ static func _draw_ground_events(game, ui: CanvasItem, paint, view: Rect2) -> voi
 	var show_fx: bool = bool(game.show_fx)
 	var detail: int = int(game.detail)
 	var is_25d: bool = bool(depth_cam.enabled)
+	var pressure := combat_fx_pressure(game)
+	if paint.enabled:
+		SCENERY_FX.draw(game, ui, run.arena_id, pressure)
 	var st: Dictionary = sim.event_state
 	if st.has("spring_pos") and bool(st.get("major_active", false)):
 		var swp: Vector2 = st["spring_pos"]
@@ -461,7 +466,7 @@ static func _draw_ground_events(game, ui: CanvasItem, paint, view: Rect2) -> voi
 		var msg := "踏入擂台报名" if str(sh["state"]) == "available" else "守擂击杀 %d/5 (%.0fs)" % [int(sh["kills"]), float(sh["left"])]
 		th.txt_center(ui, "bold", Rect2(shp.x - 90, shp.y - shr * float(depth_cam.scale_at(shwp)) * float(depth_cam.slope) - 22, 180, 20), msg, 13, Color("ffd86b"))
 
-	var field_secondary := 1.0 - combat_fx_pressure(game)
+	var field_secondary := 1.0 - pressure
 	for zh in sim.zone_hazards:
 		var zwp: Vector2 = zh["pos"]
 		var zp: Vector2 = depth_cam.project(zwp, 0.0)
@@ -1090,24 +1095,19 @@ static func _draw_battle_pause(game, ui: CanvasItem, vp: Vector2) -> void:
 	var th = game.th
 	var run = game.run
 	var hits: Array = game.hits
-	var detail: int = int(game.detail)
-	var show_fx: bool = bool(game.show_fx)
 	hits.clear()
-	ui.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.015, 0.025, 0.031, 0.64))
-	var panel := Rect2((vp - Vector2(376, 326)) * 0.5, Vector2(376, 326))
-	th.panel(ui, panel, "bg_card", "border_warm", 1.0)
-	th.txt(ui, "brush", panel.position + Vector2(22, 40), "战斗暂停", 25, th.c("ink_title"))
-	th.txt(ui, "ui", panel.position + Vector2(22, 65),
-		"%s · 第 %d/%d 波" % [str(run.arena.get("name", "")), run.wave, run.max_waves], 12, th.c("ink_muted"))
-	var x := panel.position.x + 22
-	var y := panel.position.y + 88
-	th.quiet_btn(ui, hits, "resume", Rect2(x, y, 332, 40), "继续战斗 [Esc]", false, true, true, 15)
-	th.quiet_btn(ui, hits, "open_settings", Rect2(x, y + 48, 160, 35), "设置 [F10]")
-	th.quiet_btn(ui, hits, "save", Rect2(x + 172, y + 48, 160, 35), "保存 [F5]")
-	th.quiet_btn(ui, hits, "graphics", Rect2(x, y + 87, 160, 35), "画质 %s" % BATTLE_ART.DETAIL_NAMES[detail])
-	th.quiet_btn(ui, hits, "toggle_fx", Rect2(x + 172, y + 87, 160, 35), "特效 " + ("开" if show_fx else "关"), show_fx)
-	th.quiet_btn(ui, hits, "open_help", Rect2(x, y + 126, 160, 35), "教程 [F1]")
-	th.quiet_btn(ui, hits, "hud_auto_stone", Rect2(x + 172, y + 126, 160, 35),
-		"自动补元 " + ("开" if bool(run.cult.get("auto_stone", true)) else "关"), bool(run.cult.get("auto_stone", true)))
-	ui.draw_rect(Rect2(x, y + 170, 332, 1), th.c("border_warm"))
-	th.quiet_btn(ui, hits, "bt_abort", Rect2(x, y + 181, 332, 31), "退回主界面")
+	var subtitle := "%s    ·    第 %d / %d 波" % [run.arena.name, run.wave, run.max_waves]
+	var body: Rect2 = th.pause_panel(ui, vp, 454, run.arena.id, "战斗暂停", subtitle)
+	var x := body.position.x
+	var y := body.position.y
+	var w := (body.size.x - 12) * 0.5
+	var auto := bool(run.cult.get("auto_stone", true))
+	th.seal_btn(ui, hits, "resume", Rect2(x, y, body.size.x, 50), "继续战斗  [Esc]", true, 18)
+	th.tab_btn(ui, hits, "open_settings", Rect2(x, y + 66, w, 39), "设置  [F10]", false, true, 15)
+	th.tab_btn(ui, hits, "save", Rect2(x + w + 12, y + 66, w, 39), "保存  [F5]", false, true, 15)
+	th.tab_btn(ui, hits, "graphics", Rect2(x, y + 115, w, 39), "画质 · %s" % BATTLE_ART.DETAIL_NAMES[game.detail], false, true, 15)
+	th.tab_btn(ui, hits, "toggle_fx", Rect2(x + w + 12, y + 115, w, 39), "特效 · " + ("开" if game.show_fx else "关"), game.show_fx, true, 15)
+	th.tab_btn(ui, hits, "open_help", Rect2(x, y + 164, w, 39), "教程  [F1]", false, true, 15)
+	th.tab_btn(ui, hits, "hud_auto_stone", Rect2(x + w + 12, y + 164, w, 39), "自动补元 · " + ("开" if auto else "关"), auto, true, 15)
+	th.divider(ui, x, body.end.x, y + 225, false)
+	th.quiet_btn(ui, hits, "bt_abort", Rect2(x, y + 238, body.size.x, 44), "退回主界面", false, true, false, 15)

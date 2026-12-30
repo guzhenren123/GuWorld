@@ -318,6 +318,9 @@ func render_ui(desk, brotato) -> void:
 	var vp: Vector2 = desk.get_viewport_rect().size
 	last_vp = vp
 	hits.clear()
+	if not brotato.depth_25d and hub_sim.sim != null:
+		motion.sync_if_needed(hub_sim.sim)
+		depth_cam.begin_frame(vp, hub_sim.sim.arena_rect, motion.player, Vector2.ZERO, false, 0.80)
 	HUB_RENDERER.draw_overlay_fx(self, desk, desk.art, vp, brotato.th)
 	HUB_VIEW.draw_hud(self, desk, brotato, vp, bool(brotato.touch_ui_active))
 	if bool(brotato.touch_ui_active) and "touch_controls" in desk and desk.touch_controls != null and modal.is_empty():

@@ -1,254 +1,132 @@
 extends RefCounted
 
-const Desk = preload("res://app/desk.gd")
-const INK = Desk.INK
-const GOLD = Desk.GOLD
-const MUTED = Desk.MUTED
-const MINT = Desk.MINT
-const RED = Desk.RED
-const BLUE = Desk.BLUE
-const LIGHT = Desk.LIGHT
-const LINE = Desk.LINE
-
-static func _mcs_title(ui) -> void:
-	var vp: Vector2 = ui.vp_size()
-	var ox := floorf((vp.x - 1280.0) * 0.5)
-	var oy := floorf((vp.y - 800.0) * 0.5)
-	var th = ui.brotato.th
-	th.backdrop(ui, vp)
-
-	# Soft airy ink-mist top-left whisper (NO dark boxes!)
-	var ink_dark: Color = th.c("ink_title")
-	var ink_mid: Color = th.c("ink_primary")
-	var ink_mute: Color = th.c("ink_muted")
-	var accent: Color = th.c("accent")
-	var cin: Color = th.c("cinnabar")
-
-	# Vertical Calligraphy Title 「蛊」「真」「人」 + Cinnabar Stone Seal 「蛊界」
-	var tx := ox + 78.0
-	var ty := oy + 106.0
-	for i in 3:
-		var glyph := "蛊真人"[i]
-		var gy := ty + float(i) * 102.0
-		th.txt(ui, "brush", Vector2(tx + 2, gy + 2), glyph, 96, Color(0.28, 0.22, 0.14, 0.20))
-		th.txt(ui, "brush", Vector2(tx, gy), glyph, 96, ink_dark)
-
-	# Vertical subtitle poem line beside the calligraphy (Mi Chang Sheng style!)
-	var sub_x := ox + 196.0
-	var sub_y := oy + 98.0
-	ui.draw_line(Vector2(sub_x - 12, sub_y - 16), Vector2(sub_x - 12, sub_y + 236), Color(th.c("border_gold"), 0.55), 1.1)
-	var v_chars := "蛊界长生·逆天而行"
-	for ci in v_chars.length():
-		th.txt(ui, "bold", Vector2(sub_x, sub_y + float(ci) * 26.0), v_chars.substr(ci, 1), 18, ink_mid if ci != 4 else cin)
-
-	# Cinnabar Stone Seal Stamp 「蛊界」 below vertical subtitle
-	var seal_r := Rect2(sub_x - 4, sub_y + 244, 44, 44)
-	var seal_t: Texture2D = th.ui_tex("cinnabar_seal")
-	if seal_t != null:
-		ui.draw_texture_rect(seal_t, seal_r, false, Color.WHITE)
-	else:
-		ui.draw_rect(seal_r, cin, true)
-	th.txt_center(ui, "brush", Rect2(seal_r.position.x, seal_r.position.y + 4, seal_r.size.x, 19), "蛊", 15, Color("fbf6ea"))
-	th.txt_center(ui, "brush", Rect2(seal_r.position.x, seal_r.position.y + 21, seal_r.size.x, 19), "界", 15, Color("fbf6ea"))
-
-	# Subtle summary line floating in mist
-	th.txt(ui, "bold", Vector2(ox + 266, oy + 124), "蛊 界 生 存  ·  纯 MOD 独 立 版", 15, accent)
-	th.txt(ui, "body", Vector2(ox + 266, oy + 150), "三位原著蛊师 · 四脉蛊槽（攻伐·防御·移动·辅助）· 25 门凡人杀招 · 七大秘境战场", 12, ink_mute)
-
-	# Staggered Non-Boxy Organic Action Slips (Cinnabar primary: Hub + quick Setup + Continue)
-	var hits_tmp: Array = []
-	var hub_r := Rect2(ox + 266, oy + 194, 332, 60)
-	th.seal_btn(ui, hits_tmp, "bt_hub", hub_r, "踏入青茅大厅 · 演武试招 [E]", true, 18)
-
-	var has_save: bool = ui.brotato.has_save(ui.save_path)
-	var start_r := Rect2(ox + 266, oy + 266, 162, 52)
-	var load_r := Rect2(ox + 436, oy + 266, 162, 52)
-	th.tab_btn(ui, hits_tmp, "bt_open", start_r, "快速备战 [Enter]", false, true, 13)
-	th.tab_btn(ui, hits_tmp, "load", load_r, "续修旧卷 [F9]" if has_save else "暂无旧卷", false, has_save, 13)
-
-	th.tab_btn(ui, hits_tmp, "load_dungeon", Rect2(ox + 266, oy + 322, 332, 28), "续南疆问道 [Ctrl+F9]", false, FileAccess.file_exists(ui.dungeon_save_path), 13)
-
-	# Seed + Settings floating gently without boxed background
-	var sy := oy + 354.0
-	th.txt(ui, "bold", Vector2(ox + 274, sy + 22), "起局天机种子", 13, ink_mute)
-	th.btn(ui, hits_tmp, "seed:-1", Rect2(ox + 370, sy, 34, 34), "−", false, true, false, 15)
-	th.txt_center(ui, "bold", Rect2(ox + 406, sy, 86, 34), str(ui.seed_value), 16, ink_dark)
-	th.btn(ui, hits_tmp, "seed:1", Rect2(ox + 494, sy, 34, 34), "+", false, true, false, 15)
-	th.btn(ui, hits_tmp, "random", Rect2(ox + 536, sy, 68, 34), "换签", false, true, false, 12)
-
-	# Floating Carved Jade Slips for Display Settings, Graphics, Help, Themes, Meta Codex
-	var meta_ref = ui.brotato.meta
-	var meta_sum := "成就 %d/%d · 图鉴 %d/%d" % [meta_ref.achievement_count(), meta_ref.ACHIEVEMENTS.size(), meta_ref.gu_codex_count(), ui.brotato.catalog.weapons.size()]
-	if not str(meta_ref.equipped_title).is_empty():
-		meta_sum = "【%s】 · %s" % [str(meta_ref.equipped_title), meta_sum]
-	th.tab_btn(ui, hits_tmp, "open_meta", Rect2(ox + 266, oy + 412, 166, 40), "蛊界志 [G]", false, true, 13)
-	th.tab_btn(ui, hits_tmp, "open_settings", Rect2(ox + 440, oy + 412, 148, 40), "显示设置 [F10]", false, true, 13)
-	th.btn(ui, hits_tmp, "open_theme", Rect2(ox + 280, oy + 464, 102, 34), "主题配色", false, true, false, 12)
-	th.btn(ui, hits_tmp, "graphics", Rect2(ox + 388, oy + 464, 118, 34), "画质·" + ui.brotato.BATTLE_ART.DETAIL_NAMES[ui.brotato.detail], false, true, false, 12)
-	th.btn(ui, hits_tmp, "help", Rect2(ox + 512, oy + 464, 80, 34), "帮助", false, true, false, 12)
-	th.txt(ui, "bold", Vector2(ox + 282, oy + 522), meta_sum, 12, accent)
-	th.txt(ui, "body", Vector2(ox + 282, oy + 544), "当前显示：" + ui.display.summary(ui.get_window()) + "  （F11 全屏切换）", 12, ink_mute)
-
-	for h in hits_tmp:
-		ui.buttons.append({"rect": h["rect"], "action": str(h["id"]), "enabled": bool(h.get("enabled", true))})
-
-	# Right: Floating Character Scrolls (preserves exact click hitboxes for tests/heroes.gd!)
-	ui.brotato.heroes.title_cards(ui, ui.brotato.catalog.characters)
-
-	# Whisper-light bottom calligraphy hint line (no boxed footer bar!)
-	th.divider(ui, ox + 72, ox + 1208, oy + 722, true)
-	th.txt_center(ui, "body", Rect2(ox + 72, oy + 734, 1136, 26),
-		"E 青茅大厅   ·   Enter 快速备战   ·   G 蛊界志   ·   H 蛊师列传   ·   F9 续局   ·   F10 设置   ·   F1 帮助",
-		13, ink_mute)
-
-
-static func _painted_title(ui) -> void:
-	var th = ui.brotato.th
-	if th.is_mcs() and ui.art.enabled:
-		_mcs_title(ui)
-		return
-	var vp: Vector2 = ui.vp_size()
-	var ox := floorf((vp.x - 1280.0) * 0.5)
-	var oy := floorf((vp.y - 800.0) * 0.5)
-	var screen := Rect2(Vector2.ZERO, vp)
-	var jet := Color("07191b") if th.is_jade() else Color("03091c")
-	ui.art.fade(ui, Rect2(0, 0, vp.x * 0.68, vp.y), Color(jet, 0.78), Color(jet, 0), true)
-	ui.art.fade(ui, Rect2(0, vp.y - 240.0, vp.x, 240.0), Color(jet, 0), Color(jet, 0.96))
-	ui.art.fade(ui, Rect2(0, 0, vp.x, 88), Color(jet, 0.28), Color(jet, 0))
-	if th.is_jade():
-		th.frame(ui, screen.grow(-16))
-	else:
-		ui.draw_rect(screen.grow(-16), Color(Desk.BRONZE, 0.56), false, 2.0)
-		ui.art.filigree(ui, screen.grow(-16), Color(GOLD, 0.90), 31)
-
-	ui.rule(ox + 73, oy + 66, 38, Desk.BRONZE)
-	ui.art.diamond(ui, Vector2(ox + 123, oy + 66), 5, GOLD, true)
-	ui.txt(ox + 140, oy + 56, "蛊 界 生 存    ·    纯 MOD 独 立 版", 16, GOLD)
-	ui.rule(ox + 440, oy + 66, 72, Desk.BRONZE)
-
-	# Carved title glyphs
-	for i in 3:
-		var x := ox + 64 + i * 118
-		var glyph := "蛊真人"[i]
-		ui.txt(x + 7, oy + 102, glyph, 112, Color("030619"))
-		ui.txt(x + 4, oy + 98, glyph, 112, Color("a14a35"))
-		ui.txt(x, oy + 91, glyph, 112, INK)
-	ui.block(ox + 434, oy + 115, 36, 72, Desk.CINNABAR, Color("fa8360"))
-	ui.draw_rect(Rect2(ox + 437, oy + 118, 30, 66), Color(INK, 0.8), false, 2)
-	ui.centered(ox + 434, oy + 127, 36, "蛊", 16, INK)
-	ui.centered(ox + 434, oy + 152, 36, "界", 16, INK)
-
-	ui.txt(ox + 74, oy + 232, "三位原著蛊师 · 四脉蛊槽 · 心念御蛊 · 凡人杀招 · 七大原著战场", 16, MINT)
-
-	# Primary entry cards: Hub + Quick Start New Run
-	var hub_box := Rect2(ox + 64, oy + 286, 540, 62)
-	var hub_hot: bool = ui.register(hub_box, "bt_hub")
-	var hfront := Color("276357") if hub_hot else Color("174b44")
-	ui.art.fade(ui, hub_box, Color(hfront, 0.96), Color(hfront, 0.18), true)
-	ui.block(ox + 64, oy + 290, 5, 54, GOLD)
-	ui.art.diamond(ui, Vector2(ox + 102, oy + 317), 16, GOLD)
-	ui.centered(ox + 84, oy + 308, 36, "E", 15, GOLD)
-	ui.txt(ox + 138, oy + 295, "踏入青茅大厅 · 演武与出征", 24, INK)
-	ui.txt(ox + 138, oy + 324, "自由走动试招 · 换蛊师换蛊 · 双模式传送门", 13, MUTED)
-	ui.right(ox + 494, oy + 306, 90, "E →", 15, GOLD)
-
-	var start_box := Rect2(ox + 64, oy + 354, 540, 60)
-	var start_hot: bool = ui.register(start_box, "bt_open")
-	var front := Color("1e5348") if start_hot else Color("123f3b")
-	ui.art.fade(ui, start_box, Color(front, 0.96), Color(front, 0.18), true)
-	ui.block(ox + 64, oy + 358, 5, 52, MINT)
-	ui.art.diamond(ui, Vector2(ox + 102, oy + 384), 15, MINT)
-	ui.centered(ox + 84, oy + 375, 36, "1", 15, MINT)
-	ui.txt(ox + 138, oy + 362, "快速备战 · 蛊界 20 波", 22, INK)
-	ui.txt(ox + 138, oy + 390, "直达出征台选蛊师、起手攻伐蛊与秘境", 13, MUTED)
-	ui.right(ox + 476, oy + 374, 108, "Enter →", 14, GOLD)
-
-	# Secondary entry card: Continue Save
-	var has_save: bool = ui.brotato.has_save(ui.save_path)
-	var load_box := Rect2(ox + 64, oy + 434, 540, 86)
-	var load_hot: bool = ui.register(load_box, "load")
-	var lfront := Color("364337") if load_hot else Color("0e2327")
-	ui.art.fade(ui, load_box, Color(lfront, 0.92), Color(lfront, 0.16), true)
-	ui.block(ox + 64, oy + 438, 4, 78, GOLD if has_save else LINE)
-	ui.art.diamond(ui, Vector2(ox + 106, oy + 477), 18, GOLD if has_save else MUTED)
-	ui.centered(ox + 88, oy + 468, 36, "2", 16, GOLD if has_save else MUTED)
-	ui.txt(ox + 148, oy + 446, "继续上次进度（F9）", 22, INK if has_save else MUTED)
-	ui.txt(ox + 148, oy + 482, "每波结束自动保存，支持随时 F5 手动存盘" if has_save else "当前尚无已保存的进度", 15, MUTED)
-
-	ui.brotato.heroes.title_cards(ui, ui.brotato.catalog.characters)
-
-	ui.button(ox + 350, oy + 532, 254, 32, "续南疆问道 [Ctrl+F9]", "load_dungeon", false, GOLD, 13)
-
-	# Seed controls
-	ui.txt(ox + 72, oy + 578, "起局种子", 16, MUTED)
-	ui.button(ox + 164, oy + 570, 40, 40, "−", "seed:-1")
-	ui.centered(ox + 204, oy + 578, 112, str(ui.seed_value), 18, INK, ui.numeric)
-	ui.button(ox + 316, oy + 570, 40, 40, "+", "seed:1")
-	ui.button(ox + 370, oy + 570, 118, 40, "N  换种子", "random", false, GOLD, 15)
-
-	ui.button(ox + 72, oy + 622, 148, 36, "G  蛊界志", "open_meta", false, MINT)
-	ui.button(ox + 228, oy + 622, 154, 36, "F4  画质·" + ui.brotato.BATTLE_ART.DETAIL_NAMES[ui.brotato.detail], "graphics", false, GOLD)
-	ui.button(ox + 390, oy + 622, 156, 36, "F10  显示设置", "open_settings", false, MINT)
-	ui.txt(ox + 72, oy + 670, "成就 %d/%d · 图鉴 %d/%d  ·  %s" % [ui.brotato.meta.achievement_count(), ui.brotato.meta.ACHIEVEMENTS.size(), ui.brotato.meta.gu_codex_count(), ui.brotato.catalog.weapons.size(), ui.display.summary(ui.get_window())], 14, MUTED)
-	ui.rule(ox + 71, oy + 710, 1137, Color(Desk.BRONZE, 0.67))
-	ui.txt(ox + 72, oy + 734, "Enter / 1  开局  ·  F9  续局  ·  F10  分辨率/显示设置  ·  F11  全屏切换", 16, MUTED)
-	var actions := [["F10  设置", "open_settings"], ["F9  续局", "load"], ["F1  帮助", "help"]]
-	for i in actions.size():
-		var x := ox + 848 + 122 * i
-		var hot: bool = ui.register(Rect2(x, oy + 720, 114, 48), actions[i][1])
-		ui.centered(x, oy + 734, 114, actions[i][0], 16, GOLD if hot else INK)
-		if i > 0:
-			ui.art.diamond(ui, Vector2(x - 6, oy + 744), 3.0, Desk.BRONZE, true)
 
 static func title(ui) -> void:
 	var vp: Vector2 = ui.vp_size()
-	if ui.art.scene(ui, "moon_pass", Rect2(Vector2.ZERO, vp)):
-		_painted_title(ui)
-		return
-	var ox := floorf((vp.x - 1280.0) * 0.5)
-	var oy := floorf((vp.y - 800.0) * 0.5)
-	ui.txt(ox + 57, oy + 45, "GUWORLD     /     蛊界土豆兄弟 · 纯 MOD 独立版", 16, MINT)
-	ui.button(ox + 790, oy + 42, 144, 40, "G  蛊界志", "open_meta")
-	ui.button(ox + 950, oy + 42, 136, 40, "F10  显示设置", "open_settings")
-	ui.button(ox + 1100, oy + 42, 124, 40, "F1  帮助", "help")
-	ui.txt(ox + 56, oy + 112, "蛊真人 · 蛊界生存", 56, INK, -1, HORIZONTAL_ALIGNMENT_LEFT, ui.title_face)
-	ui.txt(ox + 58, oy + 206, "纯 Local-Starter v0.5.0 内容 · 20 波竞技场生存 · 6 槽自动/手动发射 · 一至五转修行破境", 18, MINT)
-	ui.button(ox + 56, oy + 290, 260, 66, "E   青茅大厅（演武试招）", "bt_hub", true)
-	ui.button(ox + 332, oy + 290, 240, 66, "Enter   快速备战（20波）", "bt_open")
-	ui.button(ox + 588, oy + 290, 220, 66, "F9 / 2   继续上次进度", "load")
-	ui.button(ox + 824, oy + 290, 260, 66, "Ctrl+F9  继续南疆问道", "load_dungeon")
-	ui.txt(ox + 57, oy + 420, "起局种子", 16, MUTED)
-	ui.button(ox + 56, oy + 456, 48, 44, "−", "seed:-1")
-	ui.centered(ox + 104, oy + 464, 144, str(ui.seed_value), 20, INK, ui.numeric)
-	ui.button(ox + 248, oy + 456, 48, 44, "+", "seed:1")
-	ui.button(ox + 310, oy + 456, 112, 44, "N  换种子", "random")
-	ui.button(ox + 56, oy + 528, 220, 43, "F4  画质 · " + ui.brotato.BATTLE_ART.DETAIL_NAMES[ui.brotato.detail], "graphics")
-	ui.button(ox + 292, oy + 528, 220, 43, "F10  显示设置 · " + ui.display.mode_label(), "open_settings")
-	ui.footer("Enter / 1  开始新局   ·   F9  续局   ·   F10  分辨率/显示设置   ·   F11  全屏   ·   F1  帮助")
+	var origin := ((vp - Vector2(1280, 800)) * 0.5).floor()
+	var th = ui.brotato.th
+	var light: bool = th.is_light()
+	var screen := Rect2(Vector2.ZERO, vp)
+	var illustrated: bool = ui.art.scene(ui, ui.art.COVER, screen)
+	if not illustrated:
+		th.backdrop(ui, vp)
+	var mist: Color = th.c("bg_paper")
+	if light:
+		ui.art.fade(ui, Rect2(0, 0, vp.x * 0.56, vp.y), Color(mist, 0.26), Color(mist, 0), true)
+	else:
+		ui.draw_rect(screen, Color(mist, 0.26))
+		ui.draw_rect(Rect2(0, 0, vp.x * 0.27, vp.y), Color(mist, 0.93))
+		ui.art.fade(ui, Rect2(vp.x * 0.27, 0, vp.x * 0.34, vp.y), Color(mist, 0.93), Color(mist, 0), true)
+	var left := origin.x + 78.0
+	var top := origin.y
+	var ink: Color = th.c("ink_title")
+	var accent: Color = th.c("accent")
+	var gold: Color = th.c("border_gold")
+	var hits: Array = []
+	th.txt(ui, "bold", Vector2(left + 6, top + 75), "蛊 界 生 存", 19, accent)
+	ui.draw_line(Vector2(left + 130, top + 69), Vector2(left + 357, top + 69), Color(gold, 0.8), 1)
+	ui.art.diamond(ui, Vector2(left + 364, top + 69), 4, gold, true)
+	th.txt(ui, "brush", Vector2(left - 11, top + 195), "蛊真人", 111, ink)
+	var seal := Rect2(left + 331, top + 120, 37, 63)
+	th.plaque(ui, seal, Color("a33525"), Color("e4a668"), true)
+	for i in 2:
+		th.txt_center(ui, "brush", Rect2(seal.position + Vector2(0, 6 + i * 24), Vector2(37, 26)), "蛊界"[i], 20, Color("fff1d4"))
+
+	_entry(ui, hits, Rect2(left, top + 252, 376, 70), "bt_hub", "踏入青茅大厅", "E", true)
+	_entry(ui, hits, Rect2(left, top + 334, 376, 62), "bt_open", "快速备战", "Enter", false)
+	var saved: bool = ui.brotato.has_save(ui.save_path)
+	var journey := FileAccess.file_exists(ui.dungeon_save_path)
+	th.tab_btn(ui, hits, "load", Rect2(left, top + 412, 181, 48), "续守擂  F9" if saved else "守擂暂无存档", false, saved, 15)
+	th.tab_btn(ui, hits, "load_dungeon", Rect2(left + 193, top + 412, 183, 48), "续问道  Ctrl+F9" if journey else "问道暂无存档", false, journey, 15)
+	var sy := top + 489
+	th.txt(ui, "bold", Vector2(left + 3, sy + 26), "起局种子", 15, ink)
+	th.btn(ui, hits, "seed:-1", Rect2(left + 81, sy, 40, 40), "−", false, true, false, 18)
+	th.txt_center(ui, "bold", Rect2(left + 122, sy, 126, 40), str(ui.seed_value), 19, ink)
+	th.btn(ui, hits, "seed:1", Rect2(left + 248, sy, 40, 40), "+", false, true, false, 18)
+	th.btn(ui, hits, "random", Rect2(left + 298, sy, 78, 40), "换签 N", false, true, false, 14)
+	th.divider(ui, left, left + 376, top + 561)
+	var meta = ui.brotato.meta
+	var progress := "成就 %d / %d    ·    图鉴 %d / %d" % [meta.achievement_count(), meta.ACHIEVEMENTS.size(), meta.gu_codex_count(), ui.brotato.catalog.weapons.size()]
+	th.tab_btn(ui, hits, "open_meta", Rect2(left, top + 584, 135, 45), "蛊界志  G", false, true, 16)
+	th.txt_center(ui, "bold", Rect2(left + 144, top + 584, 232, 45), progress, 15, ink)
+	if not str(meta.equipped_title).is_empty():
+		th.txt_center(ui, "bold", Rect2(left, top + 633, 376, 30), str(meta.equipped_title), 14, accent)
+	var footer := Rect2(0, vp.y - 79, vp.x, 79)
+	ui.draw_rect(footer, Color("0a2528ed"))
+	ui.draw_line(footer.position, Vector2(vp.x, footer.position.y), Color("c3a16c"), 1.5)
+	var quality: String = ui.brotato.BATTLE_ART.DETAIL_NAMES[ui.brotato.detail]
+	var actions := [["open_settings", "显示设置  F10"], ["open_theme", "主题配色"], ["graphics", "画质 · " + quality], ["help", "帮助  F1"]]
+	for i in actions.size():
+		var pos := Vector2(origin.x + 48 + i * 147, footer.position.y + 13)
+		var r := Rect2(pos, Vector2(144, 52))
+		var hot: bool = ui.register(r, actions[i][0])
+		th.txt_center(ui, "bold", r, actions[i][1], 16, Color("f7cb82") if hot else Color("f8ebd3"))
+		if i > 0:
+			ui.art.diamond(ui, pos + Vector2(-2, 26), 3, Color("cda96c"), true)
+	for hit in hits:
+		ui.buttons.append({"rect":hit.rect, "action":hit.id, "enabled":hit.enabled})
+	ui.brotato.heroes.title_cards(ui, ui.brotato.catalog.characters)
+
+
+static func _entry(ui, hits: Array, r: Rect2, id: String, label: String, key: String, primary: bool) -> void:
+	var th = ui.brotato.th
+	var focus: bool = th._highlighted(ui, id, r)
+	var fill := Color("155448") if primary else Color("253f40")
+	var gold := Color("efd198")
+	if focus:
+		fill = fill.lightened(0.10)
+	th.plaque(ui, r, fill, gold, true)
+	var cy := r.get_center().y
+	var mark := Vector2(r.position.x + 35, cy)
+	ui.art.diamond(ui, mark, 10, gold)
+	ui.art.diamond(ui, mark, 4, gold, true)
+	th.txt(ui, "bold", Vector2(r.position.x + 66, cy + 8), label, 23, Color("fff3d9"))
+	var key_box := Rect2(r.end.x - 86, cy - 15, 62, 30)
+	th.txt_center(ui, "ui_bold", key_box, key, 15, gold)
+	ui.draw_line(key_box.position - Vector2(6, -3), key_box.position + Vector2(-6, 27), Color(gold, 0.52), 1.0)
+	hits.append({"rect":r, "id":id, "enabled":true})
+
 
 static func help(ui) -> void:
-	ui.shade()
+	var th = ui.brotato.th
 	var vp: Vector2 = ui.vp_size()
-	var ox := floorf((vp.x - 1280.0) * 0.5)
-	var oy := floorf((vp.y - 800.0) * 0.5)
-	ui.block(ox + 130, oy + 55, 1020, 690, Desk.PANEL, LINE)
-	ui.txt(ox + 177, oy + 91, "操作与玩法说明", 32, INK, -1, HORIZONTAL_ALIGNMENT_LEFT, ui.title_face)
-	ui.button(ox + 969, oy + 92, 133, 41, "F1   返回", "help")
-	var left := [
-		["四脉蛊槽与心念御蛊", "攻伐·防御·移动·辅助各占 1 槽；左键持续催蛊蓄蛊意。", "按 M 切换「心念御蛊 ↔ 自发御蛊」，X 开关越阶强催（耗元×2.2 慎防反噬）。"],
-		["杀招凝聚、反噬与一心多用", "正式杀招带凝聚读条，受击被打断将触发反噬（护体/一心四用稳招）。", "魂魄阶位与流派境界提升一心多用（一至四用）并加速凝聚；1~4 切换定向施放。"],
-		["元海干涸搏杀与纳元调息", "真元干涸时左键消耗气力肉搏击退并微幅回元；R 满元潮爆发回转杀招 35% CD。", "按 T 急吸元石补元，短时进入「纳元调息」减速易伤期，须留意走位。"],
-		["野蛊寄生与追捕", "金圈敌人只剩三成气血时双蛊分飞。七秒内追近，按 F 择一炼化。", "炼成耗 36 真元。方源瞬炼，其他蛊师留在圈内按 Q 护持。"]]
-	var right := [
-		["拾取元石与升级", "击杀掉落元石，靠近自动吸附同时获得元石与经验。", "波末未拾元石自动收入囊中，升级可在波间选择强化。"],
-		["商铺替换与二合一升转", "波间 4 槽商铺全为纯 Mod 蛊虫池，支持锁定与刷新。", "同名同阶二合一升转；同职能非本命蛊可按回收价自动抵扣替换。"],
-		["一至五转修行与炼蛊", "波间「修行」页冲壁破转、悟道心法与每波 3 选 1 参悟。", "「炼蛊」页支持白玉蛊、月芒蛊、隐鳞蛊、舍利蛊等合炼。"],
-		["画面设置与存读档", "随时按 F10 调整分辨率/全屏/帧率，按 F11/F6 切全屏与蛊鉴布局。", "每波自动保存。F5 存盘，F9 读档，H 看人物，V 特效。"]]
-	for i in 4:
-		for col in 2:
-			var rows: Array = [left, right][col][i]
-			var x := ox + 177 + 474 * col
-			var y := oy + 172 + 132 * i
-			ui.txt(x, y, rows[0], 18, MINT if col == 0 else GOLD)
-			ui.txt(x, y + 37, rows[1], 16, INK)
-			ui.txt(x, y + 68, rows[2], 16, MUTED)
+	var size := Vector2(minf(1240, vp.x - 28), minf(768, vp.y - 22))
+	ui.shade()
+	ui.buttons.clear()
+	var book: Dictionary = th.draw_book_folio(ui, Rect2((vp - size) * 0.5, size))
+	var left: Rect2 = book.left
+	var right: Rect2 = book.right
+	var header := Rect2(left.position + Vector2(10, 5), Vector2(left.size.x - 20, 92))
+	th.landscape_band(ui, ui.art, header, "qingmao", "操作与玩法", "出征后按 F1 翻阅完整修行手册")
+	th.txt(ui, "brush", right.position + Vector2(15, 48), "修行与行囊", 28, th.c("ink_title"))
+	th.txt(ui, "ui", right.position + Vector2(16, 78), "波次间打开蛊师宝鉴，整备后继续出战。", 15, th.c("ink_muted"))
+	var close := Rect2(right.end.x - 147, right.position.y + 12, 132, 45)
+	var hits: Array = []
+	th.seal_btn(ui, hits, "help", close, "合卷  [F1]", true, 15)
+	ui.buttons.append({"rect": close, "action": "help", "enabled": true})
+	var combat := [
+		["走位与御蛊", "WASD 或方向键移动，空格腾挪。左键催蛊，按 M 切换自发御蛊。", "攻、防、移、辅各占一槽。Q 护体，E 控敌。"],
+		["杀招凝聚", "右键催动杀招，也可按 1–4 指定招式。凝聚时受击可能中断并反噬，按 Q 护体稳招。", "提升魂魄和流派境界，修至一心多用可加快凝聚。"],
+		["元海与气力", "真元耗尽时可用左键近身搏杀，消耗气力并回复少量真元。按 T 碎石补元，调息时注意走位。", "R 元海潮涌。X 越阶强催，须留意消耗与反噬。"],
+		["追捕野蛊", "金圈敌人只剩三成气血时，双蛊分飞七秒。追近一只按 F 炼化，消耗 36 真元。", "方源可瞬炼，其他蛊师要留在圈内护持。"]]
+	var journey := [
+		["拾取与参悟", "击杀后靠近拾取元石，同时获得经验。波末剩余元石自动收入囊中。", "升级后挑选修行心得，可先比较强化前后的数值。"],
+		["商铺补给", "在商铺锁定或刷新货品。同名同阶的蛊虫可二合一升转。", "替换同职能的非本命蛊时，可按回收价抵扣。"],
+		["破转与炼蛊", "在「空窍突破」冲壁破转，在「道痕流派」研习心法。", "打开「炼蛊合炼」查看配方、材料与炉内进度。"],
+		["画面与存档", "F10 设置，F11 全屏。F6 战斗布局，F7 视角，V 特效。", "F5 保存，F9 读档。Ctrl+F9 可读取问道进度。"]]
+	_help_page(ui, th, left, combat)
+	_help_page(ui, th, right, journey)
+
+
+static func _help_page(ui, th, page: Rect2, rows: Array) -> void:
+	var step := (page.size.y - 106.0) / rows.size()
+	var width := page.size.x - 32.0
+	for i in rows.size():
+		var row: Array = rows[i]
+		var at := page.position + Vector2(16, 106 + step * i)
+		if i > 0:
+			th.divider(ui, at.x, at.x + width, at.y, false)
+		ui.art.diamond(ui, at + Vector2(6, 23), 5, th.c("accent"), true)
+		th.txt(ui, "bold", at + Vector2(22, 30), row[0], 19, th.c("ink_title"))
+		th.draw_wrapped(ui, "ui", at + Vector2(0, 57), width, row[1], 15, th.c("ink_primary"), 21, 2)
+		th.draw_wrapped(ui, "ui", at + Vector2(0, 102), width, row[2], 14, th.c("accent"), 19, 1)
