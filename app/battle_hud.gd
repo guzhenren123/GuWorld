@@ -42,15 +42,15 @@ func _draw_top(ui: CanvasItem, paint, game, vp: Vector2, layout: int, rim: Color
 	var sim = game.sim
 	var th = game.th
 	var center := vp.x * 0.5
-	var top := Rect2(center - 176, 12, 352, 36)
+	var top := Rect2(center - 186, 10, 372, 38)
 	_plate(ui, top, 10.0, rim)
-	th.txt_center(ui, "ui_bold", Rect2(top.position, Vector2(112, 36)),
-		"第 %d/%d 波" % [game.run.wave, game.run.max_waves], 14, TEXT)
+	th.txt_center(ui, "ui_bold", Rect2(top.position, Vector2(124, 38)),
+		"第 %d/%d 波" % [game.run.wave, game.run.max_waves], 15, TEXT)
 	th.txt_center(ui, "bold", Rect2(center - 56, 10, 112, 37), "%.1f" % float(sim.time_left),
 		27, HEALTH.lightened(0.2) if float(sim.time_left) <= 5.0 else TEXT)
 	var gold: int = game.wave_outro.gold if game.wave_outro != null else game.run.gold
-	th.txt_center(ui, "ui_bold", Rect2(top.end.x - 111, 12, 105, 36),
-		"元石 %d" % gold, 14, GOLD)
+	th.txt_center(ui, "ui_bold", Rect2(top.end.x - 125, 10, 120, 38),
+		"元石 %d" % gold, 15, GOLD)
 	for offset in [-61.0, 61.0]:
 		ui.draw_line(Vector2(center + offset + 4, 23), Vector2(center + offset - 4, 37), Color(rim, 0.5), 1.0, true)
 
@@ -72,26 +72,29 @@ func _draw_top(ui: CanvasItem, paint, game, vp: Vector2, layout: int, rim: Color
 		_button(ui, game, "hud_more", Rect2(vp.x - 40, 17, 28, 26), "×" if bool(game.hud_controls_open) else "⋯", rim, bool(game.hud_controls_open))
 		notice_y = 57.0
 	else:
-		_button(ui, game, "hud_overcast", Rect2(center - 180, 51, 78, 24), "越阶 [X]", oc_rim, overcast)
-		_button(ui, game, "hud_aim", Rect2(center - 96, 51, 100, 24), aim, rim, guigu)
-		_button(ui, game, "hud_hold_gu", Rect2(center + 10, 51, 64, 24), hold, rim, bool(sim.hold_gu_fire))
-		_button(ui, game, "hud_more", Rect2(center + 80, 51, 82, 24), more, rim, bool(game.hud_controls_open))
+		_button(ui, game, "hud_overcast", Rect2(center - 186, 52, 82, 26), "越阶 [X]", oc_rim, overcast)
+		_button(ui, game, "hud_aim", Rect2(center - 98, 52, 118, 26), aim, rim, guigu)
+		_button(ui, game, "hud_hold_gu", Rect2(center + 26, 52, 72, 26), hold, rim, bool(sim.hold_gu_fire))
+		_button(ui, game, "hud_more", Rect2(center + 104, 52, 82, 26), more, rim, bool(game.hud_controls_open))
 
 	for enemy: Dictionary in game.battle_objects.enemies:
 		if not bool(enemy.get("is_boss", false)):
 			continue
-		var track := Rect2(center - 198, notice_y + 19, 396, 7)
+		_plate(ui, Rect2(center - 208, notice_y, 416, 58), 10.0, Color(rim, 0.58))
+		var track := Rect2(center - 196, notice_y + 26, 392, 7)
 		var ratio := float(enemy.hp) / maxf(1.0, float(enemy.max_hp))
 		var color := HEALTH.lightened(0.24) if bool(enemy.get("boss_enraged", false)) else HEALTH
 		var boss_title := str(enemy.name) + (" · 二阶段" if int(enemy.get("phase", 1)) >= 2 else "")
-		th.txt_center(ui, "ui_bold", Rect2(center - 198, notice_y - 2, 396, 20),
-			boss_title, 14, TEXT)
+		th.txt_center(ui, "ui_bold", Rect2(center - 142, notice_y + 2, 284, 22),
+			boss_title, 16, TEXT)
+		th.txt_center(ui, "bold", Rect2(center + 145, notice_y + 2, 52, 22),
+			"%d%%" % ceili(ratio * 100.0), 14, color.lightened(0.4))
 		_blade(ui, track, ratio, color, rim)
 		var is_final: bool = int(game.run.wave) >= int(game.run.max_waves)
-		var boss_hint := "最终决战" if is_final else "撑过倒计时过波 · 斩首额外+元石"
-		th.txt_center(ui, "ui", Rect2(center - 198, notice_y + 27, 396, 14),
-			boss_hint, 10, GOLD if is_final else MUTED)
-		notice_y += 43
+		var boss_hint := "最终决战" if is_final else "撑过倒计时即可过波 · 击杀首领额外获得元石"
+		th.txt_center(ui, "ui", Rect2(center - 198, notice_y + 34, 396, 21),
+			boss_hint, 12, GOLD if is_final else MUTED)
+		notice_y += 63
 		break
 	var hunt: Dictionary = sim.event_state.get("wild_gu", {})
 	if not hunt.get("fleeing", []).is_empty():
@@ -148,7 +151,7 @@ func _draw_vitals(ui: CanvasItem, paint, game, vp: Vector2, layout: int, rim: Co
 	var divine_full := divine_ratio >= 0.999
 
 	# 主大菱形（头像 + 元海潮涌充能环）—— 触控模式移至左上角以腾空左下虚拟摇杆区
-	var portrait := Vector2(42, 46) if touch else (Vector2(68, vp.y - 62) if readable else Vector2(54, vp.y - 66))
+	var portrait := Vector2(42, 46) if touch else (Vector2(65, vp.y - 69) if readable else Vector2(54, vp.y - 65))
 	var portrait_size := Vector2.ONE * (28.0 if touch else (46.0 if readable else 40.0))
 	if injured:
 		_jewel(ui, portrait, portrait_size + Vector2.ONE * 5, Color(HEALTH, 0.20), Color(HEALTH, 0.46))
@@ -157,8 +160,7 @@ func _draw_vitals(ui: CanvasItem, paint, game, vp: Vector2, layout: int, rim: Co
 		_jewel(ui, portrait, portrait_size + Vector2.ONE * 5, Color(GOLD, glow), Color(GOLD, 0.78))
 	var portrait_rim := Color(HEALTH, 0.92) if injured else (GOLD.lightened(0.15) if divine_full else rim)
 	_jewel(ui, portrait, portrait_size, Color(INK, 0.92), portrait_rim)
-	game.heroes.face(ui, run.char_def, game.heroes.current(run.char_def),
-		portrait - Vector2(0, 2 if touch else 3), Vector2.ONE * (28.0 if touch else (44.0 if readable else 38.0)))
+	game.heroes.medallion(ui, run.char_def, game.heroes.current(run.char_def), portrait, portrait_size.x * 0.56)
 	if divine_ratio > 0.01:
 		var ring_col := GOLD.lightened(0.18) if divine_full else Color(ESSENCE, 0.85)
 		_trace_progress(ui, _diamond(portrait, portrait_size - Vector2.ONE * 2.0), divine_ratio, ring_col, 2.2)
@@ -168,7 +170,7 @@ func _draw_vitals(ui: CanvasItem, paint, game, vp: Vector2, layout: int, rim: Co
 			"魂伤", 11, HEALTH.lightened(0.28))
 
 	# 副小菱形（碎元石补元，键帽 T）
-	var stone := Vector2(336, 44) if touch else (Vector2(121, vp.y - 98) if readable else Vector2(101, vp.y - 102))
+	var stone := Vector2(342, 42) if touch else (Vector2(119, vp.y - 98) if readable else Vector2(101, vp.y - 96))
 	var stone_size := Vector2.ONE * (28.0 if touch else (25.0 if readable else 26.0))
 	var stone_cd := float(run.cult.get("stone_cooldown", 0.0))
 	var can_stone: bool = game.wave_outro.can_stone if game.wave_outro != null else bool(sim.can_stone_absorb())
@@ -184,12 +186,14 @@ func _draw_vitals(ui: CanvasItem, paint, game, vp: Vector2, layout: int, rim: Co
 	var gold_count := str(int(stats.gold))
 	var status := "补元" if (touch and low_ess_pulse and can_stone) else ("按T补元" if (low_ess_pulse and can_stone) else ("%.1fs" % stone_cd if stone_cd > 0.05 else "%d石" % CULT.stone_absorb_cost(run.cult)))
 	game.th.txt_center(ui, "bold", Rect2(stone.x - 28, stone.y - 9, 56, 18), gold_count, 13, TEXT)
-	if (low_ess_pulse and can_stone) or not readable or stone_cd > 0.05:
-		game.th.txt_center(ui, "ui_bold" if (low_ess_pulse and can_stone) else "ui", Rect2(stone.x - 29, stone.y + 20, 58, 14),
-			status, 9, GOLD if (low_ess_pulse and can_stone) else MUTED)
+	var status_w := 55.0 if low_ess_pulse and can_stone else 44.0
+	var stone_label_y := (stone.y + stone_size.y + 1.0) if touch else (stone.y - stone_size.y - 22.0)
+	var stone_label := Rect2(stone.x - status_w * 0.5, stone_label_y, status_w, 18)
+	_plate(ui, stone_label, 5.0, Color(rim, 0.48))
+	game.th.txt_center(ui, "ui_bold", stone_label, status, 11, GOLD if (low_ess_pulse and can_stone) else TEXT)
 	if not touch:
 		_keycap(ui, game.th, stone + Vector2(-stone_size.x * 0.72, -stone_size.y * 0.72),
-			"T" if readable else "T石", rim, can_stone)
+			"T", rim, can_stone)
 
 	# 刀锋三连条（生命 / 真元海 / 体力）
 	var capacity := maxf(1.0, float(run.cult.get("zuida_zhenyuan", 440.0)))
@@ -199,17 +203,17 @@ func _draw_vitals(ui: CanvasItem, paint, game, vp: Vector2, layout: int, rim: Co
 	var pressure: float = game.battle_pressure if EXTREME.is_active_extreme(run.cult) else -1.0
 	var purified := CULT.get_purified_essence(run.cult)
 	var stamina := float(sim.stamina)
-	var bar_x := 80.0 if touch else (148.0 if readable else 124.0)
-	var bar_y := 12.0 if touch else (vp.y - (108.0 if readable else 96.0))
-	var bar_width := 224.0 if touch else (256.0 if readable else 212.0)
-	var bar_height := 17.0 if touch else (22.0 if readable else 18.0)
-	var row_gap := bar_height + (4.0 if touch else 5.0)
+	var bar_x := 80.0 if touch else (152.0 if readable else 134.0)
+	var bar_y := 12.0 if touch else (vp.y - (132.0 if readable else 122.0))
+	var bar_width := 224.0 if touch else (278.0 if readable else 252.0)
+	var bar_height := 23.0 if touch else (30.0 if readable else 27.0)
+	var row_gap := bar_height + 3.0
 	var hp_tint := Color("d5edf3") if EXTREME.get_physique_key(run.cult) == "beiming_bingpo" else HEALTH
 	var health_bar := Rect2(bar_x, bar_y, bar_width, bar_height)
 	var essence_bar := Rect2(bar_x, bar_y + row_gap, bar_width, bar_height)
 	var stamina_bar := Rect2(bar_x, bar_y + row_gap * 2, bar_width, bar_height)
 	var hp_back := _health_trail(sim) / float(max_hp)
-	_vital(ui, game.th, health_bar, "气血", "%.0f/%d" % [health, max_hp] if (readable or touch) else "",
+	_vital(ui, game.th, health_bar, "气血", "%.0f/%d" % [health, max_hp],
 		health / float(max_hp), hp_tint, rim, hp_back)
 	var essence_label := CULT.ZHUAN_NAMES[clampi(int(run.cult.zhuanshu), 1, 5)] + "真元"
 	var dry_brawl: bool = bool(sim.is_essence_dry_for_attack())
@@ -224,23 +228,25 @@ func _draw_vitals(ui: CanvasItem, paint, game, vp: Vector2, layout: int, rim: Co
 		essence_label += " · 枯竭"
 	elif purified > 0.0:
 		essence_label += " · 精%.0f" % purified
-	_vital(ui, game.th, essence_bar, essence_label, "%.0f/%.0f" % [essence, capacity] if readable else str(floori(essence)),
+	_vital(ui, game.th, essence_bar, essence_label, "%d/%d" % [floori(essence), roundi(capacity)],
 		essence / capacity, run.essence_color(), rim)
 	if pressure >= 0.0:
 		_blade(ui, Rect2(bar_x + 8, essence_bar.end.y - 2, bar_width - 16, 2), pressure / 100.0,
 			HEALTH if pressure >= 70.0 else Color("c9a3e3"), Color.TRANSPARENT)
 	var dash_cd := float(sim.dash_cd)
 	var dash_label := "气力不济" if not bool(sim.has_dash_stamina()) else ("气力 · 腾挪%.1fs" % dash_cd if dash_cd > 0.05 else "气力")
-	_vital(ui, game.th, stamina_bar, dash_label, str(floori(stamina)) if readable else "",
+	_vital(ui, game.th, stamina_bar, dash_label, "%d/%d" % [floori(stamina), ARENA.STAMINA_MAX],
 		stamina / ARENA.STAMINA_MAX, STAMINA, rim)
-	_blade(ui, Rect2(bar_x + 5, stamina_bar.end.y + 6, bar_width - 10, 1.5),
+	_blade(ui, Rect2(bar_x + 5, stamina_bar.end.y + 3, bar_width - 10, 2.0),
 		float(stats.xp) / maxf(1.0, float(stats.xp_next)), Color(GOLD, 0.8), Color.TRANSPARENT)
 	var momentum := roundi(float(sim.gu_momentum))
 	var divine_pct := roundi(divine_ratio * 100.0)
 	var footer := "等级 %d  %s  蛊意 %d%%  元潮 %d%%" % [int(stats.level), str(sim.mind_label()), momentum, divine_pct]
 	if int(sim.combo_count) >= 3:
 		footer += "  %d连击" % int(sim.combo_count)
-	game.th.txt(ui, "ui", Vector2(bar_x + 6, stamina_bar.end.y + (16.0 if touch else 21.0)), footer, 10, GOLD)
+	var foot := Rect2(bar_x, stamina_bar.end.y + 8, bar_width, 20)
+	_plate(ui, foot, 6.0, Color(rim, 0.30), Color(INK, 0.82))
+	game.th.txt_center(ui, "ui", foot.grow(-3.0), footer, 12, GOLD)
 
 
 func _health_trail(sim) -> float:
@@ -268,13 +274,15 @@ func _health_trail(sim) -> float:
 
 func _vital(ui: CanvasItem, th, rect: Rect2, label: String, amount: String, fraction: float,
 		color: Color, rim: Color, trail := 0.0) -> void:
-	_plate(ui, rect, rect.size.y * 0.45, Color(rim, 0.50))
-	var rail := Rect2(rect.position.x + 7, rect.end.y - 6, rect.size.x - 14, 4)
+	_plate(ui, rect, 7.0, Color(rim, 0.50), Color(INK, 0.92))
+	var rail := Rect2(rect.position.x + 8, rect.end.y - 6, rect.size.x - 16, 4)
 	_blade(ui, rail, fraction, color, Color.TRANSPARENT, trail)
-	th.txt(ui, "ui_bold", rect.position + Vector2(12, rect.size.y - 7), label, 11, color.lightened(0.24))
-	if not amount.is_empty():
-		var width: float = th.font("bold").get_string_size(amount, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-		th.txt(ui, "bold", Vector2(rect.end.x - width - 12, rect.end.y - 7), amount, 14, TEXT)
+	var size := 12 if rect.size.y <= 23 else 14
+	var width: float = th.font("bold").get_string_size(amount, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var baseline := rect.position.y + (rect.size.y - 6.0) * 0.5 + size * 0.35
+	var caption: String = th.fit_line(th.font("ui_bold"), label, size - 1, rect.size.x - 32.0 - width)
+	th.txt(ui, "ui_bold", Vector2(rect.position.x + 12, baseline), caption, size - 1, color.lightened(0.43))
+	th.txt(ui, "bold", Vector2(rect.end.x - width - 12, baseline), amount, size, TEXT)
 
 
 func _draw_guigu_skills(ui: CanvasItem, paint, game, vp: Vector2, layout: int, rim: Color) -> void:
@@ -283,12 +291,12 @@ func _draw_guigu_skills(ui: CanvasItem, paint, game, vp: Vector2, layout: int, r
 	var th = game.th
 	var touch: bool = bool(game.touch_ui_active)
 	var diamonds := layout == Layout.DIAMONDS
-	var group_gap := 116.0 if touch else (108.0 if diamonds else 102.0)
-	var main_r := Vector2.ONE * (39.0 if touch else (34.0 if diamonds else 33.0))
-	var sub_r := Vector2.ONE * (27.0 if touch else (23.0 if diamonds else 22.0))
-	var base_y := vp.y - (72.0 if touch else 59.0)
-	var right_x := vp.x - (66.0 if touch else 52.0)
-	var sub_off := Vector2(-46.0, -42.0) if touch else Vector2(-41.0, -34.0)
+	var group_gap := 116.0 if touch else (118.0 if diamonds else 112.0)
+	var main_r := Vector2.ONE * (39.0 if touch else (38.0 if diamonds else 36.0))
+	var sub_r := Vector2.ONE * (27.0 if touch else (26.0 if diamonds else 25.0))
+	var base_y := vp.y - (75.0 if touch else 67.0)
+	var right_x := vp.x - (66.0 if touch else 58.0)
+	var sub_off := Vector2(-46.0, -42.0) if touch else Vector2(-46.0, -39.0)
 
 	var g3 := Vector2(right_x, base_y)
 	var g2 := Vector2(right_x - group_gap, base_y)
@@ -301,7 +309,7 @@ func _draw_guigu_skills(ui: CanvasItem, paint, game, vp: Vector2, layout: int, r
 		var kw := 46.0
 		var gap := 4.0
 		var start_kx := g1.x - main_r.x
-		var ky := g1.y - 102.0
+		var ky := g1.y - 112.0
 		for i in range(km_count):
 			var km: Dictionary = run.killer_moves[i]
 			var st := _skill_state(game, km)
@@ -516,7 +524,7 @@ func _draw_guigu_skills(ui: CanvasItem, paint, game, vp: Vector2, layout: int, r
 		paint.draw_file(ui, ctl_icon, g3_sub - Vector2(0, 1), Vector2.ONE * 26.0,
 			Color.WHITE if ctl_ready else Color(0.68, 0.72, 0.72, 0.62))
 	else:
-		th.txt_center(ui, "ui", Rect2(g3_sub.x - 20, g3_sub.y - 7, 40, 14), "无辅蛊", 9, MUTED)
+		th.txt_center(ui, "ui", Rect2(g3_sub.x - 20, g3_sub.y - 7, 40, 14), "无辅蛊", 11, MUTED)
 	if ctl_slot >= 0:
 		_cooldown_mask(ui, g3_sub, sub_r - Vector2.ONE * 2.0, ctl_cd / ctl_max)
 		if ctl_cd > 0.05:
@@ -680,14 +688,14 @@ func _role_tag(ui: CanvasItem, th, c: Vector2, r: Vector2, text: String, color: 
 	var w := 16.0 if text.length() <= 1 else 28.0
 	var badge := Rect2(pos - Vector2(w * 0.5, 7), Vector2(w, 14))
 	_plate(ui, badge, 4.0, Color(color, 0.55), Color(INK, 0.90))
-	th.txt_center(ui, "ui_bold", badge, text, 9, color)
+	th.txt_center(ui, "ui_bold", badge, text, 10, color)
 
 
 func _block_tag(ui: CanvasItem, th, center: Vector2, text: String) -> void:
 	var badge := Rect2(center - Vector2(16, 7), Vector2(32, 13))
 	var col := Color("f08c68") if text == "越阶" or text == "欠粮" else Color("8cc8e8")
 	_plate(ui, badge, 3.0, Color(col, 0.72), Color(INK, 0.92))
-	th.txt_center(ui, "ui_bold", badge, text, 9, col)
+	th.txt_center(ui, "ui_bold", badge, text, 10, col)
 
 
 static func _slot_block_tag(game, slot: int, cd: float) -> String:
@@ -713,15 +721,15 @@ static func _slot_block_tag(game, slot: int, cd: float) -> String:
 
 
 func _name_tag(ui: CanvasItem, th, c: Vector2, r: Vector2, text: String, rim: Color) -> void:
-	var box := Rect2(c.x - 30.0, c.y + r.y + 1.0, 60.0, 15.0)
+	var box := Rect2(c.x - 36.0, c.y + r.y + 2.0, 72.0, 20.0)
 	_plate(ui, box, 5.0, Color(rim, 0.42), Color(INK, 0.94))
-	th.txt_center(ui, "ui", box, text, 9, TEXT)
+	th.txt_center(ui, "ui", box, text, 12, TEXT)
 
 
 func _keycap(ui: CanvasItem, th, center: Vector2, label: String, rim: Color, active: bool) -> void:
 	var r := Vector2(10.0, 10.0) if label.length() <= 1 else Vector2(13.0, 10.0)
 	_jewel(ui, center, r, INK, rim if active else Color(rim, 0.45))
-	th.txt_center(ui, "bold", Rect2(center - Vector2(12, 8), Vector2(24, 16)), label, 9, GOLD if active else MUTED)
+	th.txt_center(ui, "bold", Rect2(center - Vector2(12, 8), Vector2(24, 16)), label, 11, GOLD if active else MUTED)
 
 
 func _skill_state(game, km: Dictionary) -> Dictionary:
@@ -766,7 +774,7 @@ func _button(ui: CanvasItem, game, id: String, rect: Rect2, label: String, rim: 
 	_plate(ui, rect, 7.0, Color(rim.lightened(0.22), 1.0) if focus else Color(rim, 0.54),
 		Color(ink.lightened(0.17), 0.91) if focus or active else Color(ink, 0.76))
 	if not label.is_empty():
-		game.th.txt_center(ui, "ui_bold", rect, label, 11, GOLD if active else (TEXT if enabled else MUTED))
+		game.th.txt_center(ui, "ui_bold", rect, label, 13, GOLD if active else (TEXT if enabled else MUTED))
 	game.hits.append({"id": id, "rect": rect, "shape": poly, "enabled": enabled})
 
 

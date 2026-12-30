@@ -45,11 +45,16 @@ func _forge(ctrl, game, guaranteed: bool) -> void:
 	if guaranteed:
 		d.run.refinement.recipe_failures.moon_radiance = 2
 	ctrl._reset_motion()
+	await frame("distant-furnace")
+	desk._act("dg_forge")
+	check(not ctrl.forge.opened and not ctrl.hits.any(func(h): return h.id == "dg_forge"), "distant furnace cannot open")
+	d.sim.player_pos = d.shrine_position()
+	ctrl._reset_motion()
 	await frame("forge-room")
 	check(ctrl.hits.any(func(h): return h.id == "dg_forge"), "stone room has a usable furnace")
-	desk._act("dg_c1_supply")
-	desk._act("dg_c1_supply")
-	desk._act("dg_forge")
+	key(KEY_G)
+	desk._act("dg_forge_buy")
+	desk._act("dg_forge_buy")
 	await frame("forge-menu")
 	check(not ctrl.is_live(game) and ctrl.hits.any(func(h): return h.id == "dg_forge_begin"), "forge selection blocks movement and exposes a quote")
 	if not ctrl.hits.any(func(h): return h.id == "dg_forge_begin"):
@@ -118,6 +123,8 @@ func _forge(ctrl, game, guaranteed: bool) -> void:
 func _run() -> void:
 	desk = Main.instantiate()
 	root.add_child(desk)
+	if desk.get_window().focus_exited.is_connected(desk._blur):
+		desk.get_window().focus_exited.disconnect(desk._blur)
 	desk.set_physics_process(false)
 	desk.transition.enabled = false
 	desk.bgm_player.enabled = false
@@ -160,6 +167,33 @@ func _run() -> void:
 	key(KEY_ESCAPE)
 	check(ctrl.is_live(game) and not ctrl.paused, "escape returns from map to original state")
 	check(before == d.snapshot(), "map does not reroll or mutate the run")
+	d.state.room = 4
+	d.state.rooms_cleared = 3
+	d.state.room_type = "shop_room"
+	d.enter_current_room()
+	ctrl._reset_motion()
+	var gold: int = d.run.gold
+	desk._act("dg_browse")
+	desk._act("dg_material:mortal")
+	check(not ctrl.browsing and gold == d.run.gold, "no remote trading")
+	d.sim.player_pos = d.shrine_position()
+	ctrl._reset_motion()
+	await frame("shop-near")
+	check(ctrl.hits.any(func(h): return h.id == "dg_browse") and not ctrl.browsing, "approach only reveals a prompt")
+	key(KEY_F)
+	await frame("shop-open")
+	check(ctrl.browsing and ctrl.hits.any(func(h): return h.id == "dg_material:mortal"), "inspect the weave to trade")
+	key(KEY_ESCAPE)
+	check(not ctrl.browsing and not ctrl.paused, "escape packs goods away")
+	key(KEY_F)
+	var fork: Vector2 = d.state.next_portals[0].pos
+	d.sim.player_pos = fork
+	ctrl.step(desk, game)
+	check(not ctrl.browsing and d.sim.player_pos == fork and d.near_portal_idx == 0, "walk through the mark without collision or automatic travel")
+	ctrl._reset_motion()
+	await frame("at-fork")
+	check(ctrl.hits.any(func(h): return h.id == "dg_enter_portal"), "touch travel at the branch")
+	ctrl.start(game, "qingmao", null)
 	await _forge(ctrl, game, false)
 	ctrl.start(game, "qingmao", null)
 	await _forge(ctrl, game, true)

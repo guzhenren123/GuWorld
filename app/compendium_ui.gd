@@ -561,12 +561,17 @@ func draw(ui: CanvasItem, paint, th, run: Object, hits: Array, vp: Vector2) -> v
 		ui.draw_rect(Rect2(Vector2.ZERO, vp), Color(th.c("bg_paper"), 0.55))
 	var mx := maxf(16.0, (vp.x - 1300.0) * 0.45)
 	var top := Rect2(mx, 10, vp.x - mx * 2.0, 53)
-	ui.draw_rect(top, Color(th.c("bg_card"), 0.94))
-	th.txt(ui, "brush", top.position + Vector2(14, 34), "蛊师宝鉴", 24, th.c("ink_title"))
+	var banner := Color("0a2b2e")
+	var scenes := ["market", "qingmao", "white_bone", "sancha", "furnace", "shang_arena", "jade_cutting"]
+	ui.draw_rect(top, banner)
+	paint.landscape(ui, scenes[tab], top)
+	paint.fade(ui, top, Color(banner, 0.98), Color(banner, 0.28), true)
+	ui.draw_line(Vector2(top.position.x, top.end.y), top.end, Color("d2ae6a"), 1.5)
+	th.txt(ui, "brush", top.position + Vector2(17, 36), "蛊师宝鉴", 26, Color("fff2d5"))
 	var difficulty: Dictionary = run.DIFFICULTY.profile(run.difficulty_id)
-	th.txt(ui, "ui", top.position + Vector2(136, 33),
-		"%s · 第 %d/%d 波" % [difficulty["name"], run.wave, run.max_waves], 14, th.c("ink_primary"))
-	th.txt(ui, "ui_bold", top.position + Vector2(274, 33), "元石 %d" % run.gold, 19, th.ui_text_color("gold"))
+	th.txt(ui, "ui_bold", top.position + Vector2(152, 32),
+		"%s   ·   第 %d/%d 波" % [difficulty["name"], run.wave, run.max_waves], 15, Color("ffedc9"))
+	th.txt(ui, "ui_bold", top.position + Vector2(311, 34), "元石 %d" % run.gold, 20, Color("ffda86"))
 	var high_tier_rate := float(difficulty["shop_high_tier"])
 	var x := top.end.x
 	# Keep feedback in the masthead so purchasing or investing never moves a target.
@@ -777,18 +782,19 @@ func _draw_refine_tab(ui: CanvasItem, paint, th, run: Object, hits: Array, r: Re
 
 	# Card 3: Saved Embryos
 	var embs: Array = run.refinement.get("embryos", [])
-	var emb_h := 66.0 if embs.is_empty() else (36.0 + float(mini(4, embs.size())) * 44.0)
+	var emb_h := 66.0 if embs.is_empty() else (36.0 + ceilf(mini(4, embs.size()) / 2.0) * 44.0)
 	var mc3 := Rect2(rx, r_y, rw_full, emb_h)
 	th.panel(ui, mc3, "bg_sidebar", "border_warm", 1.2)
 	th.txt(ui, "bold", mc3.position + Vector2(12, 22), "封存蛊胚（%d / 4 · 点击免基础费续炼）" % embs.size(), 13, th.c("ink_title"))
 	if embs.is_empty():
 		th.txt(ui, "body", mc3.position + Vector2(12, 46), "暂无封存蛊胚（入炉 ≥33% 返回即可保留）", 11, th.c("ink_muted"))
 	else:
-		var ey := mc3.position.y + 32.0
+		var ew := (mc3.size.x - 28) * 0.5
 		for ei in range(mini(4, embs.size())):
 			var emb: Dictionary = embs[ei]
-			th.btn(ui, hits, "resume_emb:%s" % str(emb["id"]), Rect2(mc3.position.x + 10, ey, mc3.size.x - 20, 38), "续炼：%s (%d槽 · %.0f%%)" % [str(emb["name"]), int(emb["completed_slots"]), float(emb["progress"])], true, true, true, 11)
-			ey += 42.0
+			var cell := Rect2(mc3.position + Vector2(10 + (ei % 2) * (ew + 8), 32 + (ei >> 1) * 44), Vector2(ew, 38))
+			th.btn(ui, hits, "resume_emb:%s" % str(emb["id"]), cell,
+				"续炼  %s · %d槽 · %.0f%%" % [str(emb["name"]), int(emb["completed_slots"]), float(emb["progress"])], true, true, true, 12)
 	r_y = mc3.end.y + 10.0
 
 	# Card 4: Liquor Reagent Stall
@@ -809,6 +815,9 @@ func _draw_refine_tab(ui: CanvasItem, paint, th, run: Object, hits: Array, r: Re
 		var owned := int(run.items.get(str(rid), 0))
 		th.btn(ui, hits, "reagent_buy:%s" % str(rid), Rect2(mc4.position.x + 12.0 + float(col) * (r_btn_w + 6.0), btn_y, r_btn_w, 32), "%s(%d元石)[%d]" % [rname, int(rprices[rid]), owned], false, run.gold >= int(rprices[rid]), false, 11)
 		ri += 1
+	var art_y := mc4.position.y + 39 + ceilf(ri / 2.0) * 38
+	if mc4.end.y - art_y > 60:
+		paint.landscape(ui, "furnace", Rect2(mc4.position.x + 12, art_y, mc4.size.x - 24, mc4.end.y - art_y - 12))
 
 
 func _draw_material_stock(ui: CanvasItem, paint, th, refinement: Dictionary, row: Rect2, show_dao := false) -> void:

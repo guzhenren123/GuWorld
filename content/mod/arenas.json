@@ -6,7 +6,7 @@
     "zone_id": 7310,
     "name": "青茅山狼潮",
     "terrain": "bamboo",
-    "ground_art": "res://art/mod/arenas/qingmao_ground_art.png",
+    "ground_art": "res://art/mod/arenas/ink/qingmao.png",
     "dao_materials": [
       "lightning",
       "moon"
@@ -75,7 +75,7 @@
     "zone_id": 7311,
     "name": "石林秘洞",
     "terrain": "ravine",
-    "ground_art": "res://art/mod/arenas/stone_forest_ground_art.png",
+    "ground_art": "res://art/mod/arenas/ink/stone_forest.png",
     "dao_materials": [
       "earth",
       "shadow",
@@ -140,7 +140,7 @@
     "zone_id": 7313,
     "name": "黄龙江畔",
     "terrain": "courtyard",
-    "ground_art": "res://art/mod/arenas/huanglong_river_ground_art.png",
+    "ground_art": "res://art/mod/arenas/ink/huanglong.png",
     "dao_materials": [
       "water",
       "flame",
@@ -219,7 +219,7 @@
     "zone_id": 7314,
     "name": "白骨山脉",
     "terrain": "ravine",
-    "ground_art": "res://art/mod/arenas/white_bone_ground_art.png",
+    "ground_art": "res://art/mod/arenas/ink/white_bone.png",
     "dao_materials": [
       "bone",
       "dark",
@@ -302,7 +302,7 @@
     "zone_id": 7315,
     "name": "商家城演武场",
     "terrain": "courtyard",
-    "ground_art": "res://art/mod/arenas/shang_arena_ground_art.png",
+    "ground_art": "res://art/mod/arenas/ink/shang_arena.png",
     "dao_materials": [
       "strength",
       "metal",
@@ -386,7 +386,7 @@
     "zone_id": 7312,
     "name": "三叉山传承",
     "terrain": "bamboo",
-    "ground_art": "res://art/mod/arenas/sancha_trial_ground_art.png",
+    "ground_art": "res://art/mod/arenas/ink/sancha.png",
     "dao_materials": [
       "enslavement",
       "lightning",
@@ -466,7 +466,7 @@
     "zone_id": 7316,
     "name": "狐仙福地",
     "terrain": "ravine",
-    "ground_art": "res://art/mod/arenas/hu_immortal_ground_art.png",
+    "ground_art": "res://art/mod/arenas/ink/hu_immortal.png",
     "dao_materials": [
       "soul",
       "wood",

@@ -1367,14 +1367,9 @@ static func _camera_axis(value: float, lo: float, hi: float) -> float:
 
 
 func prepare_menu_art(paint) -> void:
-	# On mobile, avoid eagerly decoding all 7 arena ground textures into RAM/VRAM.
-	if mobile_perf_mode:
-		if not defs.arenas.is_empty():
-			var idx := clampi(setup_arena, 0, defs.arenas.size() - 1)
-			paint.prepare(str(defs.arenas[idx].get("ground_art", "")))
-	else:
-		for arena in defs.arenas:
-			paint.prepare(str(arena.get("ground_art", "")))
+	paint.prepare(paint.COVER)
+	paint.prepare(paint.SOUTH)
+	paint.prepare(paint.NORTH)
 	paint.prepare(BATTLE_ART.ATLAS + ".png")
 	paint.prepare(EXTREME_ART.ATLAS)
 	paint.prepare(EXTREME_ART.BODY_MARKS)

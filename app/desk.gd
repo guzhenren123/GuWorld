@@ -21,6 +21,7 @@ var body: Font
 var title_face: Font
 var numeric: Font
 var buttons := []
+var focus_buttons := []
 var pointer := Vector2(-1,-1)
 var focus := -1
 var info := ""

@@ -5,6 +5,7 @@ var version: String = ProjectSettings.get_setting("application/config/version")
 var bundle_dir := "res://exports/GuWorld-" + version + "/"
 const NAME := "Godot_v4.8-stable_win64"
 var packed := 0
+var arena_grounds: Array[String] = []
 var pack := PCKPacker.new()
 
 func _initialize() -> void:
@@ -27,6 +28,8 @@ func _initialize() -> void:
 	if pack.pck_start(bundle_dir+"GuWorld.pck") != OK or not _add("res://project.godot"):
 		quit(1)
 		return
+	for arena in defs.arenas:
+		arena_grounds.append(str(arena.ground_art))
 	for folder in ["app","rules","content","adapters","art/pixel","art/mod","art/ui_mcs","audio/bgm"]:
 		if not _walk("res://"+folder):
 			quit(1)
@@ -67,6 +70,11 @@ func _add(path: String) -> bool:
 
 func _walk(path: String) -> bool:
 	for file in DirAccess.get_files_at(path):
+		# Keep legacy source art available to the importer without shipping both generations.
+		if path == "res://art/mod/arenas" and file.ends_with("_ground_art.png") and path.path_join(file) not in arena_grounds:
+			continue
+		if path == "res://art/mod/hub" and file == "hub_ground.png":
+			continue
 		if file.get_extension() in ["gd","tscn","gdshader","json","png","ttf","otf","txt","mp3","ogg"] and not _add(path.path_join(file)):
 			return false
 	for folder in DirAccess.get_directories_at(path):

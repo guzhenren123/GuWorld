@@ -2,6 +2,7 @@ extends RefCounted
 
 # 青茅备战大厅 2.5D 四层渲染器（与秘境守擂渲染完全独立，仅复用底层相机与弹道特效静态函数）
 
+const SCENERY_FX = preload("res://app/ui/scenery_fx.gd")
 const HUB_SIM = preload("res://rules/hub/hub_sim.gd")
 const GU_VFX = preload("res://rules/brotato/gu_vfx_atlas.gd")
 const GU_ATTACK_ART = preload("res://app/gu_attack_art.gd")
@@ -32,7 +33,16 @@ static func begin_frame(ctrl, vp: Vector2, depth_25d: bool) -> void:
 	var motion = ctrl.motion
 	motion.sync_if_needed(sim)
 	var shake: Vector2 = motion.shake if bool(ctrl.show_fx) and int(ctrl.detail) > 0 else Vector2.ZERO
-	ctrl.depth_cam.begin_frame(vp, sim.arena_rect, motion.player, shake, depth_25d)
+	if depth_25d:
+		ctrl.depth_cam.begin_frame(vp, sim.arena_rect, motion.player, shake, true)
+		# A wider view fits the two northern gates and the side stalls at the entry point.
+		# The same camera instance drives the ground, objects and inverse aim.
+		ctrl.depth_cam.zoom = 0.91
+		ctrl.depth_cam.slope = 0.78
+		ctrl.depth_cam.perspective = 0.00022
+		ctrl.depth_cam.focus = (motion.player as Vector2).clamp(Vector2(715, 478), Vector2(1205, 620))
+	else:
+		ctrl.depth_cam.begin_frame(vp, sim.arena_rect, motion.player, Vector2.ZERO, false, 0.80)
 	ctrl.last_vp = vp
 
 
@@ -55,14 +65,14 @@ static func prepare_layers(ctrl, paint, vp: Vector2, ground_node: Node2D, telegr
 	var mobile_fast := bool(ctrl.mobile_perf_mode) or int(ctrl.detail) == 0
 
 	var g_mat := ground_node.material as ShaderMaterial
-	if g_mat != null and tex != null:
-		g_mat.set_shader_parameter("extend_ground", false)
+	if g_mat != null:
+		g_mat.set_shader_parameter("use_art", tex != null)
 		g_mat.set_shader_parameter("viewport_size", vp)
 		g_mat.set_shader_parameter("origin", depth_cam.origin)
 		g_mat.set_shader_parameter("focus", depth_cam.focus)
 		g_mat.set_shader_parameter("projection", Vector4(depth_cam.zoom, depth_cam.slope, depth_cam.perspective, 0.0))
 		g_mat.set_shader_parameter("arena_size", sim.arena_rect.size)
-		g_mat.set_shader_parameter("tex_size", tex.get_size())
+		g_mat.set_shader_parameter("tex_size", tex.get_size() if tex != null else Vector2.ONE)
 		g_mat.set_shader_parameter("env_tint", HUB_LIGHTING["tint"])
 		g_mat.set_shader_parameter("light_world", Vector3(light_wp.x, light_wp.y, 44.0))
 		g_mat.set_shader_parameter("light_color", HUB_LIGHTING["light"])
@@ -89,37 +99,32 @@ static func prepare_layers(ctrl, paint, vp: Vector2, ground_node: Node2D, telegr
 	if s_mat != null:
 		s_mat.set_shader_parameter("mobile_fast", mobile_fast)
 
-	ground_node.visible = (tex != null)
+	ground_node.visible = true
 	telegraph_node.visible = true
 	shadow_node.visible = (int(ctrl.detail) > 0)
 	actors_node.visible = true
 	return {"tex": tex, "vp": vp}
 
 
-static func draw_telegraphs(ctrl, ui: CanvasItem, _paint, _vp: Vector2) -> void:
+static func draw_telegraphs(ctrl, ui: CanvasItem, paint, _vp: Vector2) -> void:
 	var hs = ctrl.hub_sim
 	var depth_cam = ctrl.depth_cam
 	if hs == null or hs.sim == null or not bool(depth_cam.valid):
 		return
+	if paint.enabled:
+		SCENERY_FX.draw(ctrl, ui, "courtyard")
 	var near_id := str(hs.near_station.get("id", ""))
-	var pulse := 0.5 + 0.5 * sin(float(ctrl.motion.time) * 4.2)
-
+	var pulse := 0.5 + 0.5 * sin(float(ctrl.motion.time) * 3.2)
 	for st in hs.stations:
-		var sid := str(st["id"])
-		var sp: Vector2 = st["pos"]
-		var col := Color(str(st.get("accent", "#94dcb9")))
-		var is_near := (sid == near_id)
-		var ring_r := float(st["collision_radius"]) + (16.0 + pulse * 5.0 if is_near else 8.0)
-		var pts: PackedVector2Array = depth_cam.project_ground_circle(sp, ring_r, 32)
-		if is_near:
-			ui.draw_colored_polygon(pts, Color(col.r, col.g, col.b, 0.16 + pulse * 0.08))
-			ui.draw_polyline(pts, Color(col.r, col.g, col.b, 0.92), 2.8, true)
-		else:
-			ui.draw_polyline(pts, Color(col.r, col.g, col.b, 0.28), 1.4, true)
+		if str(st.id) != near_id:
+			continue
+		var col := Color(str(st.accent))
+		var radius := float(st.collision_radius) + 26.0
+		var pts: PackedVector2Array = depth_cam.project_ground_circle(st.pos, radius, 36)
+		ui.draw_colored_polygon(pts, Color(col, 0.11 + pulse * 0.05))
+		ui.draw_polyline(pts, Color(col, 0.8), 1.6, true)
+		break
 
-	# 演武圆环外圈微光提示
-	var dpts: PackedVector2Array = depth_cam.project_ground_circle(HUB_SIM.DUMMY_CENTER, 128.0, 48)
-	ui.draw_polyline(dpts, Color(0.95, 0.80, 0.45, 0.20), 1.6, true)
 
 	# 玩家足下光环
 	var ppts: PackedVector2Array = depth_cam.project_ground_circle(ctrl.motion.player, 24.0, 24)
@@ -131,18 +136,27 @@ static func draw_shadows(ctrl, ui: CanvasItem, _paint, _vp: Vector2) -> void:
 	var depth_cam = ctrl.depth_cam
 	if hs == null or hs.sim == null or not bool(depth_cam.valid):
 		return
-	var col := Color(0.02, 0.04, 0.05, 0.36)
 	for st in hs.stations:
-		var sp: Vector2 = st["pos"]
-		var rx := float(st["draw_w"]) * 0.36
-		var pts: PackedVector2Array = depth_cam.project_ground_circle(sp + Vector2(6.0, 8.0), rx, 24)
-		ui.draw_colored_polygon(pts, col)
+		var size := float(st.draw_w) * _station_scale(st, depth_cam.enabled)
+		_shadow(ui, depth_cam, st.pos, size * 0.49, size * 0.17)
 	for e in hs.sim.enemies:
-		var ep: Vector2 = e["pos"]
-		var pts_d: PackedVector2Array = depth_cam.project_ground_circle(ep + Vector2(4.0, 6.0), 34.0, 20)
-		ui.draw_colored_polygon(pts_d, col)
-	var ppts: PackedVector2Array = depth_cam.project_ground_circle(ctrl.motion.player + Vector2(3.0, 5.0), 21.0, 20)
-	ui.draw_colored_polygon(ppts, col)
+		_shadow(ui, depth_cam, e.pos, 35, 17)
+	_shadow(ui, depth_cam, ctrl.motion.player, 20, 10)
+
+
+static func _station_scale(st: Dictionary, perspective: bool) -> float:
+	if str(st.id).begins_with("portal_"):
+		return 0.66 if perspective else 0.56
+	return 0.88
+
+
+static func _shadow(ui: CanvasItem, cam, foot: Vector2, w: float, h: float) -> void:
+	var center: Vector2 = cam.project(foot + Vector2(5, 6))
+	var scale: float = cam.scale_at(foot)
+	ui.draw_set_transform(center, 0.0, Vector2(w, h) * scale)
+	for i in 5:
+		ui.draw_circle(Vector2.ZERO, 1.12 - 0.12 * i, Color(0.025, 0.05, 0.054, 0.105), true, -1.0, true)
+	ui.draw_set_transform(Vector2.ZERO)
 
 
 static func draw_actors(ctrl, ui: CanvasItem, paint, _vp: Vector2, heroes, th) -> void:
@@ -174,7 +188,7 @@ static func draw_actors(ctrl, ui: CanvasItem, paint, _vp: Vector2, heroes, th) -
 				var st: Dictionary = it["data"]
 				var wp: Vector2 = st["pos"]
 				var sp: Vector2 = depth_cam.project(wp, 0.0)
-				var sc: float = depth_cam.scale_at(wp)
+				var sc: float = depth_cam.scale_at(wp) * _station_scale(st, depth_cam.enabled)
 				var dw := float(st["draw_w"]) * sc
 				var dh := float(st["draw_h"]) * sc
 				var rect := Rect2(sp.x - dw * 0.5, sp.y - dh + 26.0 * sc, dw, dh)
@@ -188,14 +202,6 @@ static func draw_actors(ctrl, ui: CanvasItem, paint, _vp: Vector2, heroes, th) -
 					ui.draw_texture_rect(tex, rect, false, tint)
 				else:
 					ui.draw_rect(rect, Color(str(st["accent"]), 0.45 * alpha), true)
-				# 顶部清晰名牌（仅在大厅清晰呈现，靠近时高亮）
-				var label := str(st["title"])
-				var lw := maxf(116.0, float(label.length()) * 16.0 + 24.0)
-				var lrect := Rect2(sp.x - lw * 0.5, rect.position.y - 26.0 * sc, lw, 22.0)
-				var acc := Color(str(st.get("accent", "#94dcb9")))
-				ui.draw_rect(lrect, Color(0.05, 0.09, 0.10, 0.86 if is_near else 0.62), true)
-				ui.draw_rect(lrect, Color(acc, 0.95 if is_near else 0.48), false, 1.5 if is_near else 1.0)
-				th.txt_center(ui, "ui_bold", lrect, label, 12, acc if is_near else Color("e9e3d5"))
 			"dummy":
 				var e: Dictionary = it["data"]
 				var dwp: Vector2 = e["pos"]
@@ -229,6 +235,26 @@ static func draw_actors(ctrl, ui: CanvasItem, paint, _vp: Vector2, heroes, th) -
 	paint.smooth_motion = false
 
 
+static func _labels(ctrl, ui: CanvasItem, vp: Vector2, th) -> void:
+	var cam = ctrl.depth_cam
+	var player: Vector2 = cam.project(ctrl.motion.player)
+	var near_id := str(ctrl.hub_sim.near_station.get("id", ""))
+	var label_area := Rect2(0, 69, vp.x, vp.y - 131)
+	for station in ctrl.hub_sim.stations:
+		var foot: Vector2 = cam.project(station.pos)
+		if not label_area.has_point(foot):
+			continue
+		var near: bool = str(station.id) == near_id
+		var tone := Color(str(station.accent))
+		var width := 44.0 + 15.0 * str(station.title).length()
+		var left := clampf(foot.x - width * 0.5, 8, vp.x - width - 8)
+		var tag := Rect2(left, foot.y + 17, width, 29)
+		if tag.intersects(Rect2(player - Vector2(36, 66), Vector2(72, 88))):
+			tag.position.y = player.y + 30
+		th.plaque(ui, tag, Color("0b2528ed"), Color(tone, 0.95 if near else 0.60))
+		th.txt_center(ui, "ui_bold", tag, station.title, 14, tone.lightened(0.26) if near else Color("fff1d3"))
+
+
 static func draw_overlay_fx(ctrl, ui: CanvasItem, paint, vp: Vector2, th) -> void:
 	var hs = ctrl.hub_sim
 	var sim = hs.sim
@@ -245,11 +271,16 @@ static func draw_overlay_fx(ctrl, ui: CanvasItem, paint, vp: Vector2, th) -> voi
 
 	# 若关闭 2.5D（传统 2D 模式），直接绘制完整底图与场景物
 	if not is_25d:
-		var arect := Rect2(sim.arena_rect.position + depth_cam.ground_offset_2d(), sim.arena_rect.size)
+		ui.draw_rect(view, Color("0d1216"), true)
+		var arect := Rect2(depth_cam.project(sim.arena_rect.position), sim.arena_rect.size * depth_cam.zoom)
 		if not paint.scene(ui, HUB_SIM.HUB_GROUND_TEX, arect, Color.WHITE):
 			ui.draw_rect(arect, Color("203230"), true)
 		draw_telegraphs(ctrl, ui, paint, vp)
+		if int(ctrl.detail) > 0:
+			draw_shadows(ctrl, ui, paint, vp)
 		draw_actors(ctrl, ui, paint, vp, ctrl.heroes_ref, th)
+
+	_labels(ctrl, ui, vp, th)
 
 	# 复用战斗模块临时特效、弹道、浮游蛊与飘字
 	var adapter := _FxAdapter.new(ctrl)

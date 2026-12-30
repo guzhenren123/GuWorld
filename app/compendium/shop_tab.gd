@@ -46,12 +46,12 @@ static func draw(comp, ui: CanvasItem, paint, th, run: Object, hits: Array, r: R
 	var main_locked: bool = bool(run.cult.get("main_path_locked", false))
 
 	var offer_w: float = (left_w - 30.0) / 4.0
-	var top_h := 208.0
+	var top_h := 242.0
 	for i in range(4):
 		var cr := Rect2(r.position.x + i * (offer_w + 10.0), r.position.y, offer_w, top_h)
 		var offer: Dictionary = run.shop_offers[i] if i < run.shop_offers.size() else {}
 		var locked: bool = i < run.shop_locked.size() and bool(run.shop_locked[i])
-		ui.draw_rect(cr, th.c("bg_card_alt") if locked else th.c("bg_card"))
+		th.panel(ui, cr, "bg_card_alt" if locked else "bg_card", "accent" if locked else "border_warm", 1.5 if locked else 1.0)
 		var bought := bool(offer.get("bought", false)) if not offer.is_empty() else false
 		if not offer.is_empty() and bool(offer.get("featured", false)) and not bought:
 			ui.draw_rect(cr, Color("e6bd62"), false, 1.5)
@@ -71,18 +71,25 @@ static func draw(comp, ui: CanvasItem, paint, th, run: Object, hits: Array, r: R
 			type = str({"control": "控制", "defense": "防御", "movement": "移动"}.get(definition.get("kind"), "攻击"))
 		var name := str(offer.get("name", "")).split("（")[0].split("(")[0]
 		var tint := Color.WHITE if not bought else Color(1, 1, 1, 0.35)
-		paint.draw_file(ui, str(offer.get("icon", "")), cr.position + Vector2(35, 40), Vector2.ONE * 45, tint)
+		var tone: Color = shop_tier_color(run, tier).lerp(run.path_color(path), 0.47)
+		var header := Rect2(cr.position + Vector2.ONE, Vector2(cr.size.x - 2, 82))
+		paint.fade(ui, header, Color(tone, 0.24), Color(tone, 0.03))
+		ui.draw_rect(Rect2(header.position, Vector2(header.size.x, 3)), tone)
+		var center := cr.position + Vector2(40, 43)
+		ui.draw_circle(center, 29, Color(tone, 0.24))
+		ui.draw_arc(center, 30, 0, TAU, 48, Color(th.readable_accent(tone), 0.68), 1.4, true)
+		paint.draw_file(ui, str(offer.get("icon", "")), center, Vector2.ONE * 49, tint)
 		var ink: Color = th.c("ink_muted") if bought else th.c("ink_title")
-		th.txt(ui, "ui_bold", cr.position + Vector2(62, 34), name, 18, ink)
+		th.txt(ui, "ui_bold", cr.position + Vector2(80, 29), th.fit_line(th.font("ui_bold"), name, 17, cr.size.x - 86), 17, ink)
 		var meta := "%s · %s" % [run.path_name(path), type]
 		if is_weapon:
 			meta += " · %d转" % (tier + 1)
 		var meta_color: Color = th.ui_text_color(str(definition.get("kind", "")))
-		th.txt(ui, "ui", cr.position + Vector2(62, 54), meta, 13, th.c("ink_muted") if bought else meta_color)
-		ui.draw_rect(Rect2(cr.position + Vector2(14, 69), Vector2(25, 2)), shop_tier_color(run, tier))
+		th.txt(ui, "ui", cr.position + Vector2(80, 51), meta, 12, th.c("ink_muted") if bought else meta_color)
 		if run.WEAVE.eligible(run, id):
-			th.txt_right(ui, "bold", Vector2(cr.end.x - 10, cr.position.y + 71),
-				run.WEAVE.badge(run, id), 12, th.c("ink_muted") if bought else th.accent_ink())
+			th.txt_right(ui, "bold", Vector2(cr.end.x - 10, cr.position.y + 51),
+				run.WEAVE.badge(run, id), 11, th.c("ink_muted") if bought else th.accent_ink())
+		th.divider(ui, cr.position.x + 12, cr.end.x - 12, cr.position.y + 83, false)
 		if not bought:
 			var badge: Dictionary = run.offer_build_badge(offer)
 			var blabel := str(badge.get("label", ""))
@@ -90,7 +97,7 @@ static func draw(comp, ui: CanvasItem, paint, th, run: Object, hits: Array, r: R
 				var btone := str(badge.get("tone", ""))
 				var bbg := Color("4f3c18") if btone == "gold" else (Color("18453a") if btone == "mint" else Color("1d364d"))
 				var bfg := Color("f7d983") if btone == "gold" else (Color("8cf0d2") if btone == "mint" else Color("9cd2f5"))
-				var br := Rect2(cr.position + Vector2(46, 58), Vector2(minf(cr.size.x - 58.0, 96.0), 16.0))
+				var br := Rect2(cr.position + Vector2(80, 57), Vector2(cr.size.x - 94.0, 19.0))
 				ui.draw_rect(br, bbg)
 				ui.draw_rect(br, Color(bfg, 0.55), false, 1.0)
 				th.txt_center(ui, "ui_bold", br, blabel, 11, bfg)
@@ -105,11 +112,11 @@ static func draw(comp, ui: CanvasItem, paint, th, run: Object, hits: Array, r: R
 			if mode == "replaced":
 				detail_line += (" · " if detail_line != "" else "") + "抵旧%d石" % int(status.get("refund", 0))
 		if detail_line != "":
-			th.txt(ui, "ui_bold", cr.position + Vector2(14, 92), detail_line, 13, th.c("ink_primary"))
+			th.txt(ui, "ui_bold", cr.position + Vector2(14, 104), th.fit_line(th.font("ui_bold"), detail_line, 13, cr.size.x - 28), 13, th.c("ink_primary"))
 		var desc: String = str(offer.get("desc", ""))
 		if not bought and is_km_component(run, id):
 			desc = "杀招材料 · " + desc
-		th.draw_wrapped(ui, "ui", cr.position + Vector2(14, 110), cr.size.x - 28, desc, 13, th.c("ink_primary"), 16.0, 4)
+		th.draw_wrapped(ui, "ui", cr.position + Vector2(14, 126 if detail_line != "" else 106), cr.size.x - 28, desc, 13, th.c("ink_muted") if bought else th.c("ink_primary"), 17.0, 4 if detail_line != "" else 5)
 
 		var can_buy: bool = status["ok"]
 		var buy_label := "购买 %d 元石" % int(offer["price"])
@@ -119,21 +126,21 @@ static func draw(comp, ui: CanvasItem, paint, th, run: Object, hits: Array, r: R
 			buy_label = "合并 %d 元石" % int(offer["price"])
 		elif mode == "replaced":
 			buy_label = "替换 %d 石" % int(status.get("net_price", offer["price"]))
-		th.quiet_btn(ui, hits, "shop_buy:%d" % i, Rect2(cr.position.x + 12, cr.end.y - 39, cr.size.x - 76, 29),
+		th.quiet_btn(ui, hits, "shop_buy:%d" % i, Rect2(cr.position.x + 12, cr.end.y - 46, cr.size.x - 76, 34),
 			buy_label, false, can_buy, can_buy, 15)
 		if not bought:
-			th.quiet_btn(ui, hits, "shop_lock:%d" % i, Rect2(cr.end.x - 58, cr.end.y - 39, 47, 29),
+			th.quiet_btn(ui, hits, "shop_lock:%d" % i, Rect2(cr.end.x - 58, cr.end.y - 46, 47, 34),
 				"已锁" if locked else "锁定", locked, true, false, 13)
 
 	var bar_r := Rect2(r.position.x, r.position.y + top_h + 10, left_w, 40)
 	var rr_cost: int = run.reroll_cost()
 	var rr_lbl := "免费刷新 (%d)" % run.free_rerolls if run.free_rerolls > 0 else "刷新货摊 (%d 元石)" % rr_cost
-	th.quiet_btn(ui, hits, "shop_reroll", Rect2(bar_r.position.x, bar_r.position.y + 1, 160, 35), rr_lbl, false, run.gold >= rr_cost, false, 13)
+	th.btn(ui, hits, "shop_reroll", Rect2(bar_r.position.x, bar_r.position.y + 1, 160, 35), rr_lbl, false, run.gold >= rr_cost, false, 13)
 
 	var shang: Array = run.shang_market_offers()
 	if not shang.is_empty():
 		var sx: float = bar_r.position.x + 180.0
-		th.txt(ui, "bold", Vector2(sx, bar_r.position.y + 24), "商家坊市:", 12, th.c("ink_title"))
+		th.txt(ui, "bold", Vector2(sx, bar_r.position.y + 24), "商家坊市", 12, th.c("ink_title"))
 		sx += 68.0
 		for soff in shang:
 			var label := "%s(%s)" % [str(soff["name"]), "已满" if bool(soff["owned"]) else ("%d元石" % int(soff["price"]) if bool(soff["unlocked"]) else "W%d" % int(soff["wave_req"]))]
@@ -142,7 +149,7 @@ static func draw(comp, ui: CanvasItem, paint, th, run: Object, hits: Array, r: R
 	else:
 		var main_label: String = run.path_name(main_p) if main_p != "" else "未定"
 		th.txt(ui, "body", bar_r.position + Vector2(176, 23),
-			"主修 %s%s   ·   气运 %d" % [main_label, "（锁定）" if main_locked else "", int(st.get("luck", 0))], 12, th.c("ink_muted"))
+			"主修 %s%s   ·   气运 %d" % [main_label, "（锁定）" if main_locked else "", int(st.get("luck", 0))], 14, th.c("ink_muted"))
 
 	var atk_cap: int = run.attack_slot_cap()
 	var atk_slots: Array[int] = run.find_role_slots("attack")
@@ -301,7 +308,7 @@ static func draw(comp, ui: CanvasItem, paint, th, run: Object, hits: Array, r: R
 			info += " · " + ("小光+20%" if int(run.items.get("item_ri_little_light_gu", 0)) > 0 else "可配小光")
 		elif not bool(swd.get("utility", false)):
 			info += " · 暴%.0f%% · 穿%d · 弹%d" % [float(sws["crit_chance"]) * 100.0, int(sws["piercing"]), int(sws["nb_projectiles"])]
-		th.txt(ui, "bold", info_r.position + Vector2(10, 18), info, 10, th.c("ink_primary"))
+		th.txt(ui, "ui", info_r.position + Vector2(10, 19), th.fit_line(th.font("ui"), info, 12, info_r.size.x - 20), 12, th.c("ink_primary"))
 
 	var p_top: float = ws_y + 38.0
 	th.txt(ui, "bold", Vector2(eq_r.position.x + 14, p_top + 10), "辅助蛊囊 %d 种" % run.item_order.size(), 13, th.c("ink_title"))
@@ -360,7 +367,7 @@ static func draw(comp, ui: CanvasItem, paint, th, run: Object, hits: Array, r: R
 		th.txt(ui, "bold", det_r.position + Vector2(46, 17), title, 12, th.c("ink_title"))
 		th.draw_wrapped(ui, "body", det_r.position + Vector2(46, 33), det_r.size.x - (184 if reserve else 56), str(sit.get("description", "")), 11, th.c("ink_muted"), 14.0, 1)
 	else:
-		th.txt_center(ui, "body", det_r, "暂无辅助蛊", 12, th.c("ink_muted"))
+		th.txt_center(ui, "ui", det_r, "购入辅助蛊后，可在蛊囊中查看效果。", 13, th.c("ink_muted"))
 
 	if comp.shop_pillars_open:
 		_draw_pillars(comp, ui, paint, th, run, hits, r, st)
@@ -412,7 +419,7 @@ static func _draw_record(comp, ui: CanvasItem, paint, th, run: Object, hits: Arr
 
 static func _draw_pillars(comp, ui: CanvasItem, paint, th, run, hits: Array, r: Rect2, st: Dictionary) -> void:
 	var stats_panel := Rect2(r.end.x - 306, r.position.y, 306, r.size.y)
-	ui.draw_rect(stats_panel, th.c("bg_card"))
+	th.panel(ui, stats_panel, "bg_card", "border_warm", 1.2)
 	var sx: float = stats_panel.position.x + 14.0
 	var sw: float = stats_panel.size.x - 28.0
 	var sy: float = stats_panel.position.y
@@ -424,25 +431,25 @@ static func _draw_pillars(comp, ui: CanvasItem, paint, th, run, hits: Array, r: 
 	sy += 42.0
 	if not stats_open:
 		var pillars: Array = run.four_pillar_summary(st)
-		var card_h := 70.0
+		var card_h := 80.0
 		var gap := 6.0
 		for pi in range(pillars.size()):
 			var p: Dictionary = pillars[pi]
 			var cr := Rect2(sx, sy, sw, card_h)
 			th.panel(ui, cr, "bg_sidebar", "border_warm", 1.0)
-			th.txt(ui, "ui_bold", cr.position + Vector2(9, 17), str(p["title"]), 12, th.c("ink_title"))
+			th.txt(ui, "ui_bold", cr.position + Vector2(9, 20), str(p["title"]), 14, th.c("ink_title"))
 			var hl := str(p["headline"])
 			var hl_font: Font = th.font("ui_bold")
-			var hl_w: float = hl_font.get_string_size(hl, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-			th.txt(ui, "ui_bold", Vector2(cr.end.x - hl_w - 8, cr.position.y + 17), hl, 11, th.c("accent"))
+			var hl_w: float = hl_font.get_string_size(hl, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+			th.txt(ui, "ui_bold", Vector2(cr.end.x - hl_w - 8, cr.position.y + 20), hl, 12, th.c("accent"))
 			var p_rows: Array = p.get("rows", [])
 			for ri in range(mini(2, p_rows.size())):
 				var row: Array = p_rows[ri]
-				var ry := cr.position.y + 35.0 + float(ri) * 16.0
-				th.txt(ui, "ui", Vector2(cr.position.x + 9, ry), "%s %s" % [str(row[0]), str(row[1])], 10, th.c("ink_primary"))
+				var ry := cr.position.y + 40.0 + float(ri) * 17.0
+				th.txt(ui, "ui", Vector2(cr.position.x + 9, ry), "%s %s" % [str(row[0]), str(row[1])], 12, th.c("ink_primary"))
 				var r_det := str(row[2])
-				var rd_w: float = th.font("body").get_string_size(r_det, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
-				th.txt(ui, "body", Vector2(cr.end.x - rd_w - 8, ry), r_det, 10, th.c("ink_muted"))
+				var rd_w: float = th.font("body").get_string_size(r_det, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+				th.txt(ui, "body", Vector2(cr.end.x - rd_w - 8, ry), r_det, 11, th.c("ink_muted"))
 			if str(p["id"]) == "body" and not run.body_cultivation_entries().is_empty():
 				var det := str(p.get("details", ""))
 				var d_w: float = th.font("body").get_string_size(det, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x
@@ -493,12 +500,15 @@ static func _draw_pillars(comp, ui: CanvasItem, paint, th, run, hits: Array, r: 
 		th.txt(ui, "body", Vector2(sx, sy + 10), "气运作用于顽石/商铺/毛民/截杀（不加伤/暴击）", 9, th.c("ink_muted"))
 		sy += 16.0
 	ui.draw_rect(Rect2(sx, sy, sw, 1.0), th.c("border_warm"))
-	th.txt(ui, "bold", Vector2(sx, sy + 20), "炼蛊精材", 12, th.c("ink_title"))
+	th.txt(ui, "bold", Vector2(sx, sy + 20), "炼蛊精材", 14, th.c("ink_title"))
 	comp._draw_material_stock(ui, paint, th, run.refinement, Rect2(sx, sy + 26, sw, 22))
 	th.txt(ui, "body", Vector2(sx, sy + 62), "道痕精材 %d  ·  蛊胚 %d" % [REFINE.total_dao_materials(run.refinement), (run.refinement.get("embryos", []) as Array).size()], 10, th.c("ink_muted"))
 	sy += 74.0
 	if sy + 62.0 <= stats_panel.end.y:
 		ui.draw_rect(Rect2(sx, sy, sw, 1.0), th.c("border_warm"))
-		th.txt(ui, "body", Vector2(sx, sy + 20), run.essence_stage_label(), 12, th.c("ink_primary"))
-		th.txt(ui, "body", Vector2(sx, sy + 39), "等级 %d  ·  真元 %.0f / %.0f" % [run.level, float(run.cult.get("zhenyuan", 0.0)), float(run.cult.get("zuida_zhenyuan", 440.0))], 11, th.c("ink_muted"))
-		th.txt(ui, "body", Vector2(sx, sy + 57), "本命蛊  %s" % str(run.natal_gu_profile()["name"]), 11, th.c("ink_muted"))
+		th.txt(ui, "body", Vector2(sx, sy + 20), run.essence_stage_label(), 14, th.c("ink_primary"))
+		th.txt(ui, "body", Vector2(sx, sy + 39), "等级 %d  ·  真元 %.0f / %.0f" % [run.level, float(run.cult.get("zhenyuan", 0.0)), float(run.cult.get("zuida_zhenyuan", 440.0))], 12, th.c("ink_muted"))
+		th.txt(ui, "body", Vector2(sx, sy + 57), "本命蛊  %s" % str(run.natal_gu_profile()["name"]), 12, th.c("ink_muted"))
+		sy += 72.0
+		if stats_panel.end.y - sy >= 75.0:
+			paint.landscape(ui, "market", Rect2(sx, sy, sw, stats_panel.end.y - sy - 14))
