@@ -3,6 +3,7 @@ extends RefCounted
 const W = preload("res://rules/brotato/killer_weave.gd")
 const Style = preload("res://app/expedition_style.gd")
 const CUSTOM = preload("res://rules/brotato/custom_km_builder.gd")
+const SWORD_ART = preload("res://app/sword_art.gd")
 const STEP := Vector2(124, 111)
 const PRESETS := [
 	Vector2(0.06, 0.48), Vector2(0.49, 0.10), Vector2(0.49, 0.88),
@@ -189,12 +190,25 @@ func _empty(ui, th, editable: bool, single: bool) -> void:
 	th.txt_center(ui, "body", Rect2(c - Vector2(225, -114), Vector2(450, 28)), info, 16, th.c("ink_primary"))
 
 
+func _draw_gu_token(ui: CanvasItem, paint, th, run, gu_id: String, pos: Vector2, size: float, alpha := 1.0) -> void:
+	var def: Dictionary = W.definition(run, gu_id)
+	var icon := str(def.get("icon", ""))
+	if not icon.is_empty() and paint.draw_file(ui, icon, pos, Vector2.ONE * size, Color(1, 1, 1, alpha)):
+		return
+	if gu_id == SWORD_ART.SWORDS.FLYING:
+		var color: Color = SWORD_ART.VIOLET if SWORD_ART.SWORDS.has_gu(run, "item_ri_sword_pattern") else SWORD_ART.JADE
+		SWORD_ART.draw_blade(ui, pos, Vector2(0.76, -0.65).normalized(), size * 0.92, color, alpha)
+		return
+	var glyph := str(def.get("name", gu_id)).left(1)
+	th.txt_center(ui, "bold", Rect2(pos - Vector2.ONE * size * 0.5, Vector2.ONE * size), glyph, maxi(12, roundi(size * 0.42)), Color(th.c("ink_title"), alpha))
+
+
 func draw(ui, paint, th, run, hits: Array, editor, graph: Dictionary, editable: bool, single: bool, core: String) -> void:
 	_background(ui, th)
 	wires.clear()
 	if graph.ids.is_empty():
 		if editable and editor.drag.begins_with("weave:add:") and area.has_point(ui.pointer):
-			paint.draw_file(ui, W.definition(run, editor.drag.get_slice(":", 2)).icon, ui.pointer, Vector2.ONE * 56)
+			_draw_gu_token(ui, paint, th, run, editor.drag.get_slice(":", 2), ui.pointer, 56.0, 0.9)
 		else:
 			_empty(ui, th, editable, single)
 		return
@@ -207,7 +221,7 @@ func draw(ui, paint, th, run, hits: Array, editor, graph: Dictionary, editable: 
 	if editable and editor.drag != "" and ui.pointer.distance_to(editor.drag_start) > 6.0:
 		var arg: String = editor.drag.get_slice(":", 2)
 		if editor.drag.begins_with("weave:add:"):
-			paint.draw_file(ui, W.definition(run, arg).icon, ui.pointer, Vector2.ONE * 56, Color(1, 1, 1, 0.85))
+			_draw_gu_token(ui, paint, th, run, arg, ui.pointer, 56.0, 0.85)
 		elif editor.drag.begins_with("weave:port:"):
 			source = int(arg)
 		else:
@@ -242,7 +256,7 @@ func draw(ui, paint, th, run, hits: Array, editor, graph: Dictionary, editable: 
 		ui.draw_circle(p, 29, Color(hue, 0.16), true, -1, true)
 		ui.draw_circle(p, 32, ink if active or hot else Color(ink, 0.54), false, 3 if active else 1.3, true)
 		Style.medallion(ui, th, p, 27, ink)
-		paint.draw_file(ui, W.definition(run, id).icon, p, Vector2.ONE * 45, Color(1, 1, 1, 0.4 if missing else 1.0))
+		_draw_gu_token(ui, paint, th, run, id, p, 45.0, 0.4 if missing else 1.0)
 		var seal := p - Vector2(24, 22)
 		ui.draw_circle(seal, 11, Style.primary_fill(th) if active else th.c("ink_primary"), true, -1, true)
 		th.txt_center(ui, "bold", Rect2(seal - Vector2.ONE * 11, Vector2.ONE * 22), str(i + 1), 14, th.c("btn_on_accent") if active else th.c("bg_card"))
@@ -269,4 +283,4 @@ func draw(ui, paint, th, run, hits: Array, editor, graph: Dictionary, editable: 
 			hits.append({"id": "weave:port:%d" % i, "rect": port, "enabled": true})
 	if drag_idx >= 0 and drag_idx < centers.size():
 		ui.draw_dashed_line(centers[drag_idx], ui.pointer, accent, 2, 6)
-		paint.draw_file(ui, W.definition(run, graph.ids[drag_idx]).icon, ui.pointer, Vector2.ONE * 56, Color(1, 1, 1, 0.82))
+		_draw_gu_token(ui, paint, th, run, graph.ids[drag_idx], ui.pointer, 56.0, 0.82)

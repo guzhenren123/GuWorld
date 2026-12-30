@@ -122,8 +122,10 @@ func _run() -> void:
 	game.tick(0.2, Vector2.ONE, true, Vector2.ZERO)
 	check(not ui._battle_active() and game.sim.time_left == time, "the book freezes combat")
 	await frame("battle-stats")
-	for stat in run.STAT_ORDER:
+	for stat in run.CANON_STAT_ORDER:
 		check(not button("study_stat:" + stat).is_empty(), "stat row " + stat)
+	for legacy in run.LEGACY_STAT_KEYS:
+		check(button("study_stat:" + legacy).is_empty(), "legacy stat hidden: " + legacy)
 	click("study_stat:stat_percent_damage")
 	key(KEY_DOWN)
 	check(game.study_stat == "stat_attack_speed", "arrows follow the printed columns")
@@ -417,7 +419,7 @@ func _late_run(run: Object) -> void:
 	for slot in run.find_role_slots("attack"):
 		check(paper.shows(run.defs.weapons_by_id[run.weapons[slot].id].name), "attack name printed in full")
 		check(paper.shows("间隔 %.2f 秒" % run.effective_weapon_stats(slot, stats).cooldown), "individual cooldown printed")
-	for stat in run.STAT_ORDER:
+	for stat in run.CANON_STAT_ORDER:
 		click("study_stat:" + stat)
 		await frame("narrow-" + stat if stat in ["stat_percent_damage", "stat_speed"] else "")
 		check(paper.shows(run.STAT_NAMES[stat]) and paper.shows("属性来源"), "narrow details: " + stat)

@@ -22,6 +22,28 @@ func clear() -> void:
 		graph[key].clear()
 
 
+func recorded(run) -> Dictionary:
+	var out := {"ids": [], "edges": [], "points": [], "roles": []}
+	var list: Array = run.custom_killer_moves
+	if list.is_empty():
+		return out
+	var km: Dictionary = list[clampi(index, 0, list.size() - 1)]
+	var core := str(km.get("core_gu_id", ""))
+	if not core.is_empty():
+		out.ids.append(core)
+	for aux in km.get("aux_list", []):
+		if not aux is Dictionary:
+			continue
+		var gid := str(aux.get("gu_id", ""))
+		if gid.is_empty():
+			continue
+		if not out.ids.is_empty():
+			out.edges.append([out.ids.size(), 0])
+		out.ids.append(gid)
+		out.roles.append(str(aux.get("role", "finisher")))
+	return out
+
+
 func add(run, id: String) -> bool:
 	if graph.ids.is_empty():
 		if not run.defs.weapons_by_id.has(id) or run.is_utility_gu(id):

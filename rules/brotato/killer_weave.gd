@@ -408,7 +408,7 @@ static func build(run, slot: int, recipe: Variant) -> Dictionary:
 		var core := definition(run, id)
 		var base := float(core.tiers[0].get("damage", 0)) if core.has("tiers") else 6.0
 		step.damage = 22.0 + minf(18, base) + 6.0 * sources.size()
-		step.scaling = {"stat_elemental_damage": 1.0}
+		step.scaling = {}
 		if core.has("tiers") and not core.tiers[0].get("scaling", []).is_empty():
 			step.scaling.clear()
 			for pair in core.tiers[0].scaling:

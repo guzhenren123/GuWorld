@@ -198,22 +198,67 @@ static func _victim(sim, blade: Dictionary) -> Dictionary:
 static func sync_slots(sim) -> void:
 	# Two copies can have identical IDs and ranks. A replacement must not
 	# inherit the previous blade's lock, rest timer or sword intent.
+	# If an earlier slot is removed, migrate surviving weapon references atomically
+	# to their new indices instead of dropping their wear/rest/flight state.
 	if sim.sword_owners.is_empty():
 		return
 	var rt: Dictionary = sim.weapon_runtime
-	for slot in sim.sword_owners.keys():
-		if slot < sim.run.weapons.size() and is_same(sim.sword_owners[slot], sim.run.weapons[slot]):
-			continue
-		sim.sword_owners.erase(slot)
-		if rt.has("sword_flights"):
-			rt.sword_flights.erase(slot)
-			if rt.sword_flights.is_empty():
-				rt.erase("sword_flights")
-		for prefix in ["sword_rest_", "sword_wear_", "sword_intent_", "sw_arr_"]:
-			rt.erase(prefix + str(slot))
-		if slot < sim.weapon_cds.size():
+	var weapons: Array = sim.run.weapons
+	var old_owners: Dictionary = sim.sword_owners.duplicate()
+	var old_flights: Dictionary = rt.get("sword_flights", {}).duplicate()
+	var old_prefixes := {}
+	var prefixes: Array[String] = ["sword_rest_", "sword_wear_", "sword_intent_", "sw_arr_"]
+	for prefix: String in prefixes:
+		var bucket := {}
+		for slot in old_owners:
+			var k: String = prefix + str(slot)
+			if rt.has(k):
+				bucket[slot] = rt[k]
+				rt.erase(k)
+		old_prefixes[prefix] = bucket
+	var new_owners := {}
+	var new_flights := {}
+	var relocated := {}
+	var occupied := {}
+	for slot in old_owners:
+		var owner: Variant = old_owners[slot]
+		var target := -1
+		if slot < weapons.size() and is_same(owner, weapons[slot]):
+			target = slot
+		else:
+			for i in weapons.size():
+				if is_same(owner, weapons[i]):
+					target = i
+					break
+		if target >= 0:
+			new_owners[target] = owner
+			occupied[target] = true
+			if target != slot:
+				relocated[slot] = target
+			if old_flights.has(slot):
+				new_flights[target] = old_flights[slot]
+			for prefix in prefixes:
+				if (old_prefixes[prefix] as Dictionary).has(slot):
+					rt[prefix + str(target)] = old_prefixes[prefix][slot]
+	# Shift cooldown arrays only for genuinely in-place replaced indices;
+	# never wipe an unrelated weapon's cooldown when an earlier slot was removed.
+	var old_cds: Array = sim.weapon_cds.duplicate()
+	var old_cd_max: Array = sim.weapon_cd_max.duplicate()
+	var same_size: bool = sim.weapon_cds.size() == weapons.size()
+	for slot in old_owners:
+		if same_size and not new_owners.has(slot) and not occupied.has(slot) and slot < sim.weapon_cds.size():
 			sim.weapon_cds[slot] = 0.0
 			sim.weapon_cd_max[slot] = 0.0
+	for old_slot in relocated:
+		var new_slot: int = relocated[old_slot]
+		if old_slot < old_cds.size() and new_slot < sim.weapon_cds.size():
+			sim.weapon_cds[new_slot] = old_cds[old_slot]
+			sim.weapon_cd_max[new_slot] = old_cd_max[old_slot]
+	sim.sword_owners = new_owners
+	if new_flights.is_empty():
+		rt.erase("sword_flights")
+	else:
+		rt["sword_flights"] = new_flights
 
 
 static func tick(sim, dt: float) -> void:

@@ -576,5 +576,23 @@ func _scene() -> void:
 						check(_has_blade(shot, screen * at, radius, SwordArt.VIOLET), "visible blade and guard at each target, depth=%s" % depth)
 				check(shot.save_png("user://%s-%d.png" % [id, int(depth)]) == OK, "capture " + id)
 	await _hub(desk)
+	var msim := _arena(Sword.BLADE, [])
+	msim.run.soul.value = 100.0
+	check(msim.run.add_weapon(Sword.FLYING, 0) and msim.run.weapons.size() == 2, "equip second flying sword for slot migration")
+	msim.weapon_cds.resize(2)
+	msim.weapon_cd_max.resize(2)
+	msim.sword_owners[1] = msim.run.weapons[1]
+	msim.weapon_runtime["sword_wear_1"] = 5
+	msim.weapon_runtime["sword_rest_1"] = 1.2
+	msim.weapon_cds[1] = 0.7
+	msim.weapon_cd_max[1] = 1.5
+	msim.run.weapons.remove_at(0)
+	msim.run._shift_slot_maps_after_remove(0)
+	Sword.sync_slots(msim)
+	check(int(msim.weapon_runtime.get("sword_wear_0", 0)) == 5
+		and is_equal_approx(float(msim.weapon_runtime.get("sword_rest_0", 0.0)), 1.2)
+		and not msim.weapon_runtime.has("sword_wear_1")
+		and is_equal_approx(float(msim.weapon_cds[0]), 0.7),
+		"removing earlier slot migrates flying sword wear/rest/cooldown")
 	desk.queue_free()
 	await process_frame

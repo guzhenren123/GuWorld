@@ -277,3 +277,13 @@ func _room_clear_motion_and_review_fixes() -> void:
 		"scope": "1", "is_dungeon": true, "rewarded": false, "dir_label": "北方",
 	}
 	check(not Ambush.valid_plan(dummy_amb, est, [], false), "ambush valid_plan rejects elite_room")
+
+	# 6. Pre-PR#6 dungeon saves missing weave keys still load cleanly
+	var legacy_snap: Dictionary = d.snapshot()
+	for opt_key in ["custom_recipes", "weave_mastery", "weave_reserve"]:
+		legacy_snap.current.run.erase(opt_key)
+		if legacy_snap.opener is Dictionary and legacy_snap.opener.has("run"):
+			legacy_snap.opener.run.erase(opt_key)
+	var legacy_loaded = Dungeon.from_snapshot(cat, legacy_snap)
+	check(legacy_loaded != null and legacy_loaded.run.custom_recipes.size() == legacy_loaded.run.WEAVE.SLOTS,
+		"pre-weave dungeon save loads with default weave fields")

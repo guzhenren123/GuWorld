@@ -551,6 +551,9 @@ func _restore_frame(defs, frame: Variant, opener := false) -> Dictionary:
 		schema.erase("dao_mode")
 	elif raw.dao_mode not in ["casual", "hardcore"]:
 		return {}
+	for opt_key in ["custom_recipes", "weave_mastery", "weave_reserve"]:
+		if not raw.has(opt_key):
+			schema.erase(opt_key)
 	if not _compatible_record(schema, raw, true) or not candidate_run.restore(raw, true):
 		return {}
 	candidate_run.game_mode = "dungeon"

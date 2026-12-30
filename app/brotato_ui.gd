@@ -956,7 +956,10 @@ func on_key(ev: InputEventKey) -> String:
 			return on_action("tab:%d" % (kc - KEY_1))
 		if kc in [KEY_LEFT, KEY_RIGHT, KEY_Q, KEY_E]:
 			var direction := -1 if kc in [KEY_LEFT, KEY_Q] else 1
-			return on_action("tab:%d" % posmod(comp_ui.tab + direction, COMPENDIUM_UI.TAB_NAMES.size()))
+			var next_tab := posmod(comp_ui.tab + direction, COMPENDIUM_UI.TAB_NAMES.size())
+			if next_tab == 5:
+				next_tab = posmod(next_tab + direction, COMPENDIUM_UI.TAB_NAMES.size())
+			return on_action("tab:%d" % next_tab)
 		if kc == KEY_N:
 			return on_action("next_wave")
 	elif phase == Phase.SETUP:

@@ -57,7 +57,7 @@ static func draw(ui: CanvasItem, paint, th, run: Object, hits: Array, vp: Vector
 	var path_label := "主修未定" if path == "" else "主修 %s  ·  道痕 %d  ·  心印 %d" % [run.path_name(path), run.marks.get(path, 0), run.insight.get(path, 0)]
 	th.txt(ui, "brush", p + Vector2(0, 41), "%s  ·  %d 级" % [run.char_def.name, run.level], 24, th.c("ink_title"))
 	th.txt(ui, "body", p + Vector2(0, 78), run.essence_stage_label(), 16, th.c("ink_primary"))
-	th.txt(ui, "bold", p + Vector2(288, 39), path_label, 16, th.c("accent"))
+	th.txt(ui, "bold", p + Vector2(288, 39), path_label, 16, th.accent_ink())
 	th.txt(ui, "body", p + Vector2(288, 78), "本命蛊  %s   ·   元石 %d" % [run.natal_gu_profile().name, run.gold], 15, th.c("ink_primary"))
 	if not stats_pick:
 		th.tab_btn(ui, hits, "ins_pick:skip", Rect2(strip.end.x - 388, p.y + 31, 163, 46), "跳过本次", false, true, 15)
@@ -125,6 +125,9 @@ static func _impact(run: Object, stats: Dictionary, after: Dictionary, key: Stri
 			return "%s 射程 +%.1f" % [name, next.range - original.range]
 		if not is_equal_approx(original.crit_chance, next.crit_chance):
 			return "%s 会心 +%.1f%%" % [name, (next.crit_chance - original.crit_chance) * 100]
+		var flaw := float(next.get("flaw_bonus_mult", 1.0)) - float(original.get("flaw_bonus_mult", 1.0))
+		if not is_zero_approx(flaw):
+			return "%s 破绽 %+.0f%%" % [name, flaw * 100.0]
 		var steal := SIM.lifesteal_chance(after, next) - SIM.lifesteal_chance(stats, original)
 		if not is_zero_approx(steal):
 			return "%s 汲血 +%.1f%%" % [name, 100 * steal]
@@ -159,7 +162,7 @@ static func _draw_insight(ui: CanvasItem, paint, th, run: Object, hits: Array, r
 		caption = "开启 %d 心印质变" % threshold if preview.unlocks_milestone else "距 %d 心印质变还差 %d" % [threshold, threshold - preview.after]
 		th.draw_wrapped(ui, "body", pos + Vector2(12, 214), w - 24, desc, 14, th.c("ink_primary"), 19, 3)
 	th.txt_center(ui, "bold", Rect2(pos + Vector2(0, 169), Vector2(w, 22)), caption, 15, th.ui_text_color("health") if preview.unlocks_milestone else th.c("ink_primary"))
-	th.txt_center(ui, "bold", Rect2(pos.x, rect.end.y - 85, w, 23), "新增 %d 悟道点" % points if points else "已有 %d 悟道点可用" % run.dao_talent_points_available(path), 14, th.c("accent"))
+	th.txt_center(ui, "bold", Rect2(pos.x, rect.end.y - 85, w, 23), "新增 %d 悟道点" % points if points else "已有 %d 悟道点可用" % run.dao_talent_points_available(path), 14, th.accent_ink())
 	th.seal_btn(ui, hits, pick_action(run, i), Rect2(cx - 84, rect.end.y - 47, 168, 43), "参悟  [%d]" % (i + 1), true, 16)
 
 
@@ -169,7 +172,7 @@ static func draw_perks(ui: CanvasItem, th, run: Object, hits: Array, vp: Vector2
 	var right: Rect2 = book.right.grow(-10)
 	th.txt(ui, "brush", left.position + Vector2(0, 34), "破境天赋", 30, th.c("ink_title"))
 	th.txt(ui, "body", left.position + Vector2(0, 68), "破境已成，择一刻入空窍。" if picking else "每破一转，可从尚未获得的天赋中选取一项。", 16, th.c("ink_primary"))
-	th.txt(ui, "bold", right.position + Vector2(0, 32), run.essence_stage_label(), 18, th.c("accent"))
+	th.txt(ui, "bold", right.position + Vector2(0, 32), run.essence_stage_label(), 18, th.accent_ink())
 	th.txt(ui, "body", right.position + Vector2(0, 66), "已刻入 %d 项" % run.cult.get("perks", []).size(), 15, th.c("ink_primary"))
 	if picking:
 		th.tab_btn(ui, hits, "shop_stats", Rect2(right.end.x - 145, right.position.y + 8, 145, 44), "蛊师属性 [P]", false, true, 15)
@@ -189,4 +192,4 @@ static func draw_perks(ui: CanvasItem, th, run: Object, hits: Array, vp: Vector2
 		if picking and index >= 0:
 			th.seal_btn(ui, hits, "perk_pick:" + key, Rect2(page.end.x - 128, p.y + 13, 128, 40), "刻入 [%d]" % (index + 1), true, 15)
 		else:
-			th.txt_right(ui, "bold", Vector2(page.end.x, p.y + 37), "已刻入" if index < 0 else "未习得", 15, th.c("accent" if index < 0 else "ink_muted"))
+			th.txt_right(ui, "bold", Vector2(page.end.x, p.y + 37), "已刻入" if index < 0 else "未习得", 15, th.accent_ink() if index < 0 else th.c("ink_muted"))

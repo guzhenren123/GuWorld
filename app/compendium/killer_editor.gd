@@ -507,7 +507,8 @@ func draw(ui, paint, th, game, hits: Array, r: Rect2) -> void:
 	else:
 		_inventory_list(ui, paint, th, run, hits, graph, editable)
 		_toolbar(ui, th, run, hits, graph, center, editable)
-	canvas.draw(ui, paint, th, run, hits, self, graph, editable and mode != "book", mode == "single", plan.get("core_gu_id", ""))
+	var core_id: String = (str(graph.ids[0]) if not graph.ids.is_empty() else "") if mode == "single" else str(plan.get("core_gu_id", ""))
+	canvas.draw(ui, paint, th, run, hits, self, graph, editable and mode != "book", mode == "single", core_id)
 	th.divider(ui, r.position.x, r.end.x, r.end.y - 53, false)
 	if mode == "single":
 		forge.draw(self, ui, th, run, hits, info, r, center, editable)

@@ -7,15 +7,15 @@ const CULT = preload("res://rules/brotato/cultivation_v2.gd")
 const STYLE = preload("res://app/expedition_style.gd")
 const WEAPON_STATS := [
 	"stat_attack_speed", "stat_range", "stat_crit_chance", "stat_lifesteal",
-	"stat_percent_damage", "stat_melee_damage", "stat_ranged_damage", "stat_elemental_damage", "stat_engineering",
+	"stat_percent_damage", "stat_melee_damage",
 ]
 
-# The four sections follow the same reading order on both pages and keyboard.
+# The four sections follow the same reading order on both pages and keyboard (12 canon stats).
 const GROUPS := [
-	["体魄", "stat_max_hp", "stat_hp_regeneration", "stat_lifesteal", "stat_armor"],
-	["攻伐", "stat_percent_damage", "stat_attack_speed", "stat_crit_chance", "stat_range"],
-	["蛊术", "stat_melee_damage", "stat_ranged_damage", "stat_elemental_damage", "stat_engineering"],
-	["身法与机缘", "stat_dodge", "stat_speed", "stat_luck", "stat_harvesting"],
+	["体魄", "stat_max_hp", "stat_hp_regeneration", "stat_lifesteal"],
+	["攻伐", "stat_percent_damage", "stat_attack_speed", "stat_crit_chance"],
+	["肉身与蛊距", "stat_armor", "stat_melee_damage", "stat_range"],
+	["身法与机缘", "stat_dodge", "stat_speed", "stat_luck"],
 ]
 
 
@@ -26,8 +26,8 @@ static func step_stat(key: String, kc: int) -> String:
 			continue
 		if kc in [KEY_LEFT, KEY_RIGHT]:
 			return GROUPS[group ^ 1][i + 1]
-		var row := posmod((group / 2) * 4 + i + (-1 if kc == KEY_UP else 1), 8)
-		return GROUPS[(group % 2) + (row / 4) * 2][1 + row % 4]
+		var row := posmod((group / 2) * 3 + i + (-1 if kc == KEY_UP else 1), 6)
+		return GROUPS[(group % 2) + (row / 3) * 2][1 + row % 3]
 	return "stat_max_hp"
 
 
@@ -66,8 +66,8 @@ static func draw(ui: CanvasItem, paint, game, body: Rect2) -> void:
 	for i in GROUPS.size():
 		var start := left.position + Vector2((i % 2) * (group_w + 32), 140 + (i / 2) * group_h)
 		th.txt(ui, "brush", start + Vector2(6, 24), GROUPS[i][0], 21, th.c("ink_title"))
-		var line_h := (group_h - 46) / 4.0
-		for row in 4:
+		var line_h := (group_h - 46) / 3.0
+		for row in 3:
 			var stat: String = GROUPS[i][row + 1]
 			var r := Rect2(start + Vector2(0, 34 + line_h * row), Vector2(group_w, line_h - 2))
 			stat_row(ui, th, game.hits, run, r, stats, stat, key == stat, 17, true)
@@ -170,7 +170,11 @@ static func _draw_weapons(ui: CanvasItem, paint, game, start: Vector2, width: fl
 		match key:
 			"stat_attack_speed": detail = "间隔 %.2f 秒" % ws.cooldown
 			"stat_range": detail = "射程 %.0f" % ws.range
-			"stat_crit_chance": detail = "会心 %.1f%%" % (ws.crit_chance * 100)
+			"stat_crit_chance":
+				if float(ws.crit_chance) <= 0.0001 and ws.has("flaw_bonus_mult"):
+					detail = "破绽 ×%.2f" % float(ws.flaw_bonus_mult)
+				else:
+					detail = "会心 %.1f%%" % (ws.crit_chance * 100)
 			"stat_lifesteal": detail = "汲血 %.1f%%" % (SIM.lifesteal_chance(stats, ws) * 100)
 			_: detail = "伤害 %.1f" % ws.damage
 		if not run.can_activate_weapon(slot) or run.is_weapon_overcast(slot):
