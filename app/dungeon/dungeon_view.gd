@@ -102,7 +102,7 @@ static func draw_hud(ctrl, ui: CanvasItem, brotato, vp: Vector2, touch_active: b
 	if not st.room_cleared and sim.banner_timer > 0.0 and not str(sim.banner_text).is_empty():
 		notice = str(sim.banner_text)
 	if not notice.is_empty() and st.room_cleared and not ctrl.browsing:
-		y = vp.y - (160 if touch_active else 70)
+		y = 72.0 if touch_active else (vp.y - 70.0)
 	if not notice.is_empty():
 		var w := clampf(notice.length() * 14.0 + 48, 324, 760)
 		if st.room_cleared and ctrl.browsing:

@@ -87,14 +87,12 @@ static func draw_setup(game, ui: CanvasItem, paint, vp: Vector2) -> void:
 		hits.append({"id":"set_wp:%d" % wi, "rect":wr, "enabled":true})
 
 	th.txt(ui, "brush", Vector2(34, 361), "选择秘境", 20, th.c("ink_title"))
-	if not game.setup_lock_notice.is_empty():
-		th.txt(ui, "ui_bold", Vector2(156, 359), game.setup_lock_notice, 13, th.ui_text_color("health"))
 	var right_w := 364.0
 	var aw := (vp.x - right_w - 128) / 4.0
 	for ai in defs.arenas.size():
 		var arena: Dictionary = defs.arenas[ai]
 		var ar := Rect2(34 + (ai % 4) * (aw + 12), 374 + (ai >> 2) * 165, aw, 153)
-		ARENA_CARD.draw(ui, paint, th, arena, meta, ar, ai == setup_arena)
+		ARENA_CARD.draw(ui, paint, th, arena, meta, ar, ai == setup_arena, "set_ar:%d" % ai)
 		hits.append({"id":"set_ar:%d" % ai, "rect":ar, "enabled":true})
 	ARENA_CARD.draw_dao_picker(game, ui, hits, Rect2(34 + 3 * (aw + 12), 539, aw, 153), "set_dao_mode")
 	_draw_difficulty_picker(game, ui, Rect2(34, 705, aw * 4 + 36, 76))
@@ -106,9 +104,9 @@ static func draw_setup(game, ui: CanvasItem, paint, vp: Vector2) -> void:
 	paint.landscape(ui, chosen.id, art_rect)
 	th.txt(ui, "brush", brief.position + Vector2(21, 209), str(chosen.name), 26, th.c("ink_title"))
 	th.divider(ui, brief.position.x + 20, brief.end.x - 20, brief.position.y + 220, false)
-	th.draw_wrapped(ui, "ui", brief.position + Vector2(20, 243), right_w - 40, str(chosen.description), 14, th.c("ink_primary"), 19, 3)
-	th.draw_wrapped(ui, "ui_bold", brief.position + Vector2(20, 302), right_w - 40, str(chosen.event_hint), 13, th.c("accent"), 17, 2)
-	_draw_arena_materials(game, ui, paint, chosen, brief.position + Vector2(20, 332))
+	th.draw_wrapped(ui, "ui", brief.position + Vector2(20, 240), right_w - 40, str(chosen.description), 13, th.c("ink_primary"), 18, 2)
+	th.draw_wrapped(ui, "ui_bold", brief.position + Vector2(20, 281), right_w - 40, str(chosen.event_hint), 13, th.c("accent"), 17, 3)
+	_draw_arena_materials(game, ui, paint, chosen, brief.position + Vector2(20, 334))
 	th.seal_btn(ui, hits, "start_run", Rect2(brief.position.x + 18, brief.end.y - 63, right_w - 36, 47), "踏入仙途  [Enter]", true, 18)
 
 

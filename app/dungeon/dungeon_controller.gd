@@ -21,6 +21,7 @@ var paused := false:
 		paused = value or save_blocked
 		if paused:
 			map_open = false
+			browsing = false
 			clear_input()
 var phase := "play" # "play" | "victory" | "defeat"
 var dsim := DUNGEON_SIM.new()
@@ -174,6 +175,7 @@ func _autosave(desk) -> bool:
 func exit() -> void:
 	active = false
 	map_open = false
+	browsing = false
 	floor_art = ""
 	forge.reset(null)
 	save_blocked = false
@@ -401,6 +403,8 @@ func handle_action(desk, brotato, action: String) -> bool:
 			if not paused and phase == "play":
 				var sr := dsim.buy_chapter1_supply()
 				if bool(sr.get("ok", false)):
+					browsing = not dsim.shrine_action().is_empty()
+					hits.clear()
 					_autosave(desk)
 				elif desk != null and not str(sr.get("reason", "")).is_empty():
 					desk.notice(str(sr["reason"]))

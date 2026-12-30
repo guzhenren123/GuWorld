@@ -411,9 +411,11 @@ func tab_btn(ui: CanvasItem, hits: Array, id: String, r: Rect2, label: String, a
 func _highlighted(ui: CanvasItem, id: String, r: Rect2) -> bool:
 	if "pointer" in ui and r.has_point(ui.pointer):
 		return true
-	if "focus" in ui and "buttons" in ui and ui.focus >= 0 and ui.focus < ui.buttons.size():
-		var entry: Dictionary = ui.buttons[ui.focus]
-		return entry["action"] == id and entry["rect"] == r
+	if "focus" in ui and ui.focus >= 0:
+		var list: Array = ui.buttons if ("buttons" in ui and not ui.buttons.is_empty()) else (ui.focus_buttons if "focus_buttons" in ui else [])
+		if ui.focus < list.size():
+			var entry: Dictionary = list[ui.focus]
+			return entry["action"] == id and entry["rect"] == r
 	return false
 
 

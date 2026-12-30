@@ -123,6 +123,8 @@ func _forge(ctrl, game, guaranteed: bool) -> void:
 func _run() -> void:
 	desk = Main.instantiate()
 	root.add_child(desk)
+	if desk.get_window().focus_exited.is_connected(desk._blur):
+		desk.get_window().focus_exited.disconnect(desk._blur)
 	desk.set_physics_process(false)
 	desk.transition.enabled = false
 	desk.bgm_player.enabled = false

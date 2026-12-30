@@ -34,10 +34,10 @@ void fragment() {
 		// Extend only the painted margin. The gold boundary and game coordinates stay fixed.
 		vec2 nearest = clamp(world, vec2(0.0), arena_size);
 		float overflow = length(world - nearest);
-		world = nearest + (nearest - world) * 0.60;
+		vec2 sample_world = nearest + (nearest - world) * 0.60;
 		// Centered-cover mapping preserves aspect ratio without stretching.
 		// For 1360x960 on 2220x1410, trims ~48 source pixels top and bottom.
-		vec2 uv = world / max(vec2(1.0), arena_size);
+		vec2 uv = sample_world / max(vec2(1.0), arena_size);
 		float arena_aspect = arena_size.x / max(1.0, arena_size.y);
 		float tex_aspect = tex_size.x / max(1.0, tex_size.y);
 		vec2 sample_uv = uv;

@@ -149,6 +149,7 @@ class _DungeonGameAdapter:
 	var show_fx := true
 	var depth_25d := true
 	var mobile_perf_mode := false
+	var indoor := false
 	var _frame_light_wp := Vector2(1110.0, 705.0)
 	var _frame_light_h := 38.0
 	var _frame_light_e := 0.0
@@ -176,6 +177,7 @@ class _DungeonGameAdapter:
 		show_fx = bool(ctrl.show_fx)
 		depth_25d = bool(brotato.depth_25d)
 		mobile_perf_mode = bool(brotato.mobile_perf_mode)
+		indoor = ctrl.dsim.state.room_type in ["shop_room", "forge_room"]
 
 	func copy_cache_from(ctrl) -> void:
 		_frame_light_wp = ctrl._frame_light_wp

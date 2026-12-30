@@ -7,6 +7,8 @@ static func title(ui) -> void:
 	var th = ui.brotato.th
 	var light: bool = th.is_light()
 	var screen := Rect2(Vector2.ZERO, vp)
+	var left := origin.x + 78.0
+	var top := origin.y
 	var illustrated: bool = ui.art.scene(ui, ui.art.COVER, screen)
 	if not illustrated:
 		th.backdrop(ui, vp)
@@ -14,11 +16,11 @@ static func title(ui) -> void:
 	if light:
 		ui.art.fade(ui, Rect2(0, 0, vp.x * 0.56, vp.y), Color(mist, 0.26), Color(mist, 0), true)
 	else:
+		var scrim_solid := maxf(vp.x * 0.27, left + 408.0)
+		var scrim_fade := minf(maxf(vp.x * 0.34, 320.0), maxf(0.0, vp.x - scrim_solid))
 		ui.draw_rect(screen, Color(mist, 0.26))
-		ui.draw_rect(Rect2(0, 0, vp.x * 0.27, vp.y), Color(mist, 0.93))
-		ui.art.fade(ui, Rect2(vp.x * 0.27, 0, vp.x * 0.34, vp.y), Color(mist, 0.93), Color(mist, 0), true)
-	var left := origin.x + 78.0
-	var top := origin.y
+		ui.draw_rect(Rect2(0, 0, scrim_solid, vp.y), Color(mist, 0.93))
+		ui.art.fade(ui, Rect2(scrim_solid, 0, scrim_fade, vp.y), Color(mist, 0.93), Color(mist, 0), true)
 	var ink: Color = th.c("ink_title")
 	var accent: Color = th.c("accent")
 	var gold: Color = th.c("border_gold")
@@ -51,6 +53,8 @@ static func title(ui) -> void:
 	th.txt_center(ui, "bold", Rect2(left + 144, top + 584, 232, 45), progress, 15, ink)
 	if not str(meta.equipped_title).is_empty():
 		th.txt_center(ui, "bold", Rect2(left, top + 633, 376, 30), str(meta.equipped_title), 14, accent)
+	for hit in hits:
+		ui.buttons.append({"rect":hit.rect, "action":hit.id, "enabled":hit.enabled})
 	var footer := Rect2(0, vp.y - 79, vp.x, 79)
 	ui.draw_rect(footer, Color("0a2528ed"))
 	ui.draw_line(footer.position, Vector2(vp.x, footer.position.y), Color("c3a16c"), 1.5)
@@ -63,8 +67,6 @@ static func title(ui) -> void:
 		th.txt_center(ui, "bold", r, actions[i][1], 16, Color("f7cb82") if hot else Color("f8ebd3"))
 		if i > 0:
 			ui.art.diamond(ui, pos + Vector2(-2, 26), 3, Color("cda96c"), true)
-	for hit in hits:
-		ui.buttons.append({"rect":hit.rect, "action":hit.id, "enabled":hit.enabled})
 	ui.brotato.heroes.title_cards(ui, ui.brotato.catalog.characters)
 
 

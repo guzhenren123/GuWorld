@@ -903,6 +903,7 @@ var _loaded_dungeon_floor := ""
 
 
 func _draw() -> void:
+	focus_buttons = buttons.duplicate()
 	if _loaded_dungeon_floor != dungeon.floor_art:
 		_loaded_dungeon_floor = dungeon.floor_art
 		art.trim_dungeon_textures(_loaded_dungeon_floor)

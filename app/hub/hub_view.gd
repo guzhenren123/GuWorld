@@ -169,7 +169,7 @@ static func _draw_survival_portal(ctrl, ui: CanvasItem, brotato, vp: Vector2, th
 	var cw := (box.size.x - 52.0 - 36.0) / 4.0
 	for i in defs.arenas.size():
 		var r := Rect2(box.position + Vector2(26 + (i % 4) * (cw + 12), 90 + (i >> 2) * 166), Vector2(cw, 154))
-		ARENA_CARD.draw(ui, ui.art, th, defs.arenas[i], meta, r, i == brotato.setup_arena)
+		ARENA_CARD.draw(ui, ui.art, th, defs.arenas[i], meta, r, i == brotato.setup_arena, "hub_arena:%d" % i)
 		hits.append({"id":"hub_arena:%d" % i, "rect":r, "enabled":true})
 	var dao := Rect2(box.position + Vector2(26 + 3 * (cw + 12), 256), Vector2(cw, 154))
 	ARENA_CARD.draw_dao_picker(brotato, ui, hits, dao, "hub_dao_mode")

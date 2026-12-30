@@ -261,6 +261,7 @@ static func draw_overlay_fx(ctrl, ui: CanvasItem, paint, vp: Vector2, th) -> voi
 
 	# 若关闭 2.5D（传统 2D 模式），直接绘制完整底图与场景物
 	if not is_25d:
+		ui.draw_rect(view, Color("0d1216"), true)
 		var arect := Rect2(depth_cam.project(sim.arena_rect.position), sim.arena_rect.size * depth_cam.zoom)
 		if not paint.scene(ui, HUB_SIM.HUB_GROUND_TEX, arect, Color.WHITE):
 			ui.draw_rect(arect, Color("203230"), true)

@@ -1,10 +1,10 @@
 extends RefCounted
 
 # Both paths into a battle show the same landscape, lock condition and selection.
-static func draw(ui: CanvasItem, paint, th, arena: Dictionary, meta, rect: Rect2, selected: bool) -> void:
+static func draw(ui: CanvasItem, paint, th, arena: Dictionary, meta, rect: Rect2, selected: bool, action_id: String = "") -> void:
 	var id := str(arena.id)
 	var unlocked: bool = meta.is_arena_unlocked(id)
-	var hover := rect.has_point(ui.get_local_mouse_position())
+	var hover: bool = th._highlighted(ui, action_id, rect) if not action_id.is_empty() else ("pointer" in ui and rect.has_point(ui.pointer))
 	var rim := "accent" if selected or hover else "border_warm"
 	th.panel(ui, rect, "bg_card_alt" if selected else "bg_card", rim, 2.0 if selected else 1.0)
 	var img := Rect2(rect.position + Vector2(5, 5), Vector2(rect.size.x - 10, rect.size.y - 72))

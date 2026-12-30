@@ -278,7 +278,7 @@ static func draw_25d_telegraphs(game, ui: CanvasItem, paint, vp: Vector2) -> voi
 	if game.sim == null or not bool(game.depth_cam.valid):
 		return
 	var view := Rect2(Vector2.ZERO, vp)
-	_draw_ground_events(game, ui, paint, view)
+	_draw_ground_events(game, ui, paint, view, not ("indoor" in game and bool(game.indoor)))
 	_draw_physique_aura(game, ui, paint, game.motion.player)
 	game.battle_art.draw_player_effects(ui, game.sim, game.depth_cam, view)
 	_draw_ground_transients(game, ui, paint, view)
@@ -381,7 +381,7 @@ static func camera_axis(value: float, lo: float, hi: float) -> float:
 	return value
 
 
-static func _draw_ground_events(game, ui: CanvasItem, paint, view: Rect2) -> void:
+static func _draw_ground_events(game, ui: CanvasItem, paint, view: Rect2, allow_scenery := true) -> void:
 	var sim = game.sim
 	var th = game.th
 	var run = game.run
@@ -391,7 +391,7 @@ static func _draw_ground_events(game, ui: CanvasItem, paint, view: Rect2) -> voi
 	var detail: int = int(game.detail)
 	var is_25d: bool = bool(depth_cam.enabled)
 	var pressure := combat_fx_pressure(game)
-	if paint.enabled:
+	if paint.enabled and allow_scenery:
 		SCENERY_FX.draw(game, ui, run.arena_id, pressure)
 	var st: Dictionary = sim.event_state
 	if st.has("spring_pos") and bool(st.get("major_active", false)):
@@ -605,7 +605,7 @@ static func draw_wave(game, ui: CanvasItem, paint, vp: Vector2, floor_override :
 		if detail > 0:
 			paint.fade(ui, Rect2(0, 0, vp.x, 142), Color(0.022, 0.043, 0.052, 0.72), Color.TRANSPARENT)
 			paint.fade(ui, Rect2(0, vp.y - 125, vp.x, 125), Color.TRANSPARENT, Color(0.022, 0.036, 0.043, 0.68))
-		_draw_ground_events(game, ui, paint, view)
+		_draw_ground_events(game, ui, paint, view, floor_override.is_empty() and not ("indoor" in game and bool(game.indoor)))
 		_draw_physique_aura(game, ui, paint, p_world)
 		battle_art.draw_player_effects(ui, sim, depth_cam, view)
 		_draw_ground_transients(game, ui, paint, view)

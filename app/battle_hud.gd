@@ -177,7 +177,8 @@ func _draw_vitals(ui: CanvasItem, paint, game, vp: Vector2, layout: int, rim: Co
 	var status := "补元" if (touch and low_ess_pulse and can_stone) else ("按T补元" if (low_ess_pulse and can_stone) else ("%.1fs" % stone_cd if stone_cd > 0.05 else "%d石" % CULT.stone_absorb_cost(run.cult)))
 	game.th.txt_center(ui, "bold", Rect2(stone.x - 28, stone.y - 9, 56, 18), gold_count, 13, TEXT)
 	var status_w := 55.0 if low_ess_pulse and can_stone else 44.0
-	var stone_label := Rect2(stone.x - status_w * 0.5, stone.y + stone_size.y + 1, status_w, 18)
+	var stone_label_y := (stone.y + stone_size.y + 1.0) if touch else (stone.y - stone_size.y - 22.0)
+	var stone_label := Rect2(stone.x - status_w * 0.5, stone_label_y, status_w, 18)
 	_plate(ui, stone_label, 5.0, Color(rim, 0.48))
 	game.th.txt_center(ui, "ui_bold", stone_label, status, 11, GOLD if (low_ess_pulse and can_stone) else TEXT)
 	if not touch:
