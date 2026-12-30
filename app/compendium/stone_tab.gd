@@ -9,7 +9,7 @@ static func draw(comp, ui: CanvasItem, paint, th, run: Object, hits: Array, r: R
 	var x: float = r.position.x + 25.0
 	var y: float = r.position.y + 38.0
 	th.txt(ui, "brush", Vector2(x, y), "顽石坊", 26, th.c("ink_title"))
-	th.txt(ui, "body", Vector2(x + 120, y), "五等品相 · 每种每波限购一块 · 蛊虫概率仅供游戏参考", 13, th.c("ink_muted"))
+	th.txt(ui, "body", Vector2(x + 120, y), "五等品相   ·   每种每波限购一块", 13, th.c("ink_muted"))
 	var gap := 8.0
 	var card_w: float = (r.size.x - 50.0 - gap * 4.0) / 5.0
 	var top: float = y + 24.0
@@ -18,10 +18,13 @@ static func draw(comp, ui: CanvasItem, paint, th, run: Object, hits: Array, r: R
 		var card := Rect2(x + i * (card_w + gap), top, card_w, 205)
 		th.panel(ui, card, "bg_sidebar", "border_warm", 1.0)
 		var center := card.position + Vector2(card_w * 0.5, 54)
+		var tone := Color(["856d53", "4e826e", "3f7b9e", "775eaf", "b97529"][i])
+		paint.fade(ui, card, Color(tone, 0.25), Color(tone, 0))
+		ui.draw_arc(center, 45, 0, TAU, 56, Color(tone, 0.58), 1.5, true)
 		if not paint.draw_file(ui, str(grade["icon"]), center, Vector2(90, 90)):
 			ui.draw_circle(center, 30, Color("8a6e53"))
-		th.txt_center(ui, "bold", Rect2(card.position + Vector2(0, 103), Vector2(card_w, 24)), str(grade["name"]), 15, th.c("ink_title"))
-		th.txt_center(ui, "body", Rect2(card.position + Vector2(0, 129), Vector2(card_w, 20)), "蛊虫 %d%% · 空石 %d%%" % [grade["gu"], grade["empty"]], 11, th.c("ink_muted"))
+		th.txt_center(ui, "bold", Rect2(card.position + Vector2(0, 103), Vector2(card_w, 24)), str(grade["name"]), 17, th.c("ink_title"))
+		th.txt_center(ui, "body", Rect2(card.position + Vector2(0, 129), Vector2(card_w, 20)), "蛊虫 %d%% · 空石 %d%%" % [grade["gu"], grade["empty"]], 13, th.c("ink_muted"))
 		var sold: bool = int(run.stone_shop_stock.get(grade["id"], -1)) == run.wave or (grade["id"] == "mixed" and run.stone_shop_bought_wave == run.wave)
 		th.btn(ui, hits, "stone_buy:" + str(grade["id"]), Rect2(card.position + Vector2(8, 160), Vector2(card_w - 16, 34)),
 			"已售" if sold else "%d 元石" % grade["price"], false, not sold and run.gold >= int(grade["price"]), true, 13)
@@ -30,12 +33,24 @@ static func draw(comp, ui: CanvasItem, paint, th, run: Object, hits: Array, r: R
 	var stone: Dictionary = run.rough_stones[0] if count > 0 else {}
 	var grade: Dictionary = run.rough_grade(str(stone.get("grade", "mixed")))
 	var sale: int = maxi(5, int(floor(float(grade["price"]) * 0.4)))
-	th.txt(ui, "bold", Vector2(x, bag_y + 18), "石囊  %d 块" % count, 18, th.c("ink_title"))
-	th.txt(ui, "body", Vector2(x, bag_y + 47), "下一块：%s" % str(grade["name"]) if count > 0 else "开矿或购石后，可在此解石", 13, th.c("ink_muted"))
-	th.txt(ui, "body", Vector2(x, bag_y + 72), "依次解石或出售；售出价约为标价的四成。蛊虫满额时转为凡材。", 12, th.c("ink_muted"))
-	var bw := 140.0
-	th.btn(ui, hits, "stone_open", Rect2(r.end.x - 2 * bw - 44, bag_y + 18, bw, 38), "解开一块", false, count > 0, true, 14)
-	th.btn(ui, hits, "stone_sell", Rect2(r.end.x - bw - 25, bag_y + 18, bw, 38), "售出 · %d 元石" % sale, false, count > 0, false, 13)
+	var counter := Rect2(x, bag_y, r.size.x - 50, r.end.y - bag_y - 25.0)
+	var ink := Color("0c2427")
+	ui.draw_rect(counter, ink)
+	paint.landscape(ui, "jade_cutting", counter)
+	paint.fade(ui, counter, Color(ink, 0.98), Color(ink, 0.04), true)
+	ui.draw_rect(counter, th.c("border_gold"), false, 1.3)
+	var inner := counter.position + Vector2(31, counter.size.y * 0.5 - 108)
+	th.txt(ui, "brush", inner + Vector2(0, 29), "石囊", 30, Color("ffe3ab"))
+	th.txt(ui, "ui_bold", inner + Vector2(82, 27), "%d 块" % count, 18, Color("ffe3ab"))
+	var caption := "下一块   %s" % str(grade["name"]) if count > 0 else "开矿或购石后，可在此解石"
+	th.txt(ui, "ui_bold", inner + Vector2(0, 69), caption, 18, Color("fff7e1"))
+	th.txt(ui, "ui", inner + Vector2(0, 100), "按入囊顺序解石或出售，售价约为标价的四成。", 14, Color("fcf1d9"))
+	th.txt(ui, "ui", inner + Vector2(0, 123), "蛊虫满额时，所得转为凡材。", 14, Color("fcf1d9"))
+	if count > 0:
+		paint.draw_file(ui, str(grade["icon"]), inner + Vector2(393, 67), Vector2(108, 108))
+	th.seal_btn(ui, hits, "stone_open", Rect2(inner + Vector2(0, 159), Vector2(162, 45)), "解开一块", count > 0, 16)
+	th.btn(ui, hits, "stone_sell", Rect2(inner + Vector2(177, 159), Vector2(165, 45)),
+		"售出 · %d 元石" % sale if count > 0 else "售出", false, count > 0, false, 15)
 	if bool(comp.stone_anim_active):
 		_draw_stone_reveal(comp, ui, paint, th, run, hits, r)
 

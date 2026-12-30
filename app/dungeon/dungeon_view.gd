@@ -1,6 +1,6 @@
 extends RefCounted
 
-# 南疆问道 · 闯关模式 HUD、门前交互提示、暂停与结算页
+# 南疆问道 · 闯关模式 HUD、沿途交互提示、暂停与结算页
 
 const ART = preload("res://app/dungeon/dungeon_art.gd")
 const DUNGEON_STATE = preload("res://rules/dungeon/dungeon_state.gd")
@@ -101,9 +101,11 @@ static func draw_hud(ctrl, ui: CanvasItem, brotato, vp: Vector2, touch_active: b
 	var notice := str(ds.room_banner) if ds.room_banner_timer > 0.0 else ""
 	if not st.room_cleared and sim.banner_timer > 0.0 and not str(sim.banner_text).is_empty():
 		notice = str(sim.banner_text)
+	if not notice.is_empty() and st.room_cleared and not ctrl.browsing:
+		y = 72.0 if touch_active else (vp.y - 70.0)
 	if not notice.is_empty():
 		var w := clampf(notice.length() * 14.0 + 48, 324, 760)
-		if st.room_cleared:
+		if st.room_cleared and ctrl.browsing:
 			y = vp.y - (321 if touch_active else 289)
 			if not ds.active_event().is_empty():
 				y -= 66.0
@@ -139,37 +141,75 @@ static func draw_hud(ctrl, ui: CanvasItem, brotato, vp: Vector2, touch_active: b
 				_btn(ui, hits, "dg_control", Rect2(vp.x - 134, vp.y - 256, 114, 50), "辅蛊", th, AQUA, false, 15)
 
 
+static func _caption(ui: CanvasItem, th, box: Rect2, title: String, tint: Color, focus: bool) -> void:
+	var size := 18 if focus else 16
+	for delta in [Vector2(0,2),Vector2(-1,0),Vector2(1,0),Vector2(0,-1)]:
+		th.txt_center(ui, "ui_bold", Rect2(box.position + delta, box.size), title, size, Color("101c1c"))
+	th.txt_center(ui, "ui_bold", box, title, size, tint)
+
+
 static func _draw_exits(ctrl, ui: CanvasItem, th, vp: Vector2, touch: bool, y: float) -> void:
 	var ds = ctrl.dsim
-	var near: Dictionary = ds.near_portal()
 	var cx := vp.x * 0.5
 	var hits: Array = ctrl.hits
-	if not near.is_empty():
-		var subtitle: String = near.subtitle if near.is_next_chapter else ART.PURPOSE[near.room_type]
-		var label := ("踏入  " if touch else "[F]  踏入  ") + ART.destination(near) + "    ·    " + subtitle
-		_btn(ui, hits, "dg_enter_portal", Rect2(cx - 245, y, 490, 52), label, th, Color(near.accent), true, 17)
-	elif not ds.state.next_portals.is_empty():
-		var doors: Array = ds.state.next_portals
-		var w := 170.0 if doors.size() > 1 else 256.0
-		var width := 132.0 + doors.size() * w
-		var nav := Rect2(cx - width * 0.5, y, width, 52)
-		_plate(ui, nav, Color(GOLD, 0.75))
-		th.txt(ui, "ui_bold", nav.position + Vector2(18, 32), "北行择门", 17, GOLD)
-		for i in doors.size():
-			var door: Dictionary = doors[i]
-			var x := nav.position.x + 116 + i * w
-			var arrow: Vector2 = ctrl.depth_cam.project(door.pos) - ctrl.depth_cam.project(ds.sim.player_pos)
-			arrow = Vector2.UP if arrow.is_zero_approx() else arrow.normalized()
-			var a := Vector2(x + 15, y + 26)
-			var tint := Color(door.accent)
-			var v := arrow.orthogonal() * 6.0
-			ui.draw_colored_polygon(PackedVector2Array([a + arrow * 10, a + v - arrow * 7, a - arrow * 3, a - v - arrow * 7]), tint)
-			th.txt(ui, "ui_bold", Vector2(x + 33, y + 32), ART.destination(door), 16, tint.lightened(0.28))
+	var cam = ctrl.depth_cam
+	var player: Vector2 = cam.project(ctrl.motion.player)
+	var doors: Array = ds.state.next_portals
+	for i in doors.size():
+		var door: Dictionary = doors[i]
+		var pos: Vector2 = cam.project(door.pos)
+		var near: bool = i == ds.near_portal_idx
+		var title := ART.destination(door)
+		var acc := Color(door.accent).lightened(0.42)
+		var width := 174.0
+		if near:
+			var desc: String = door.subtitle if door.is_next_chapter else ART.PURPOSE[door.room_type]
+			title = ("前往 " if touch else "[F] ") + title + "  ·  " + desc
+			width = maxf(282.0, title.length() * 18.0 + 32)
+		var x := clampf(pos.x, width * 0.5 + 10, vp.x - width * 0.5 - 10)
+		var top := pos.y < 106
+		if top:
+			x = cx + (i - (doors.size()-1) * 0.5) * 202.0
+			title = "↑  " + title
+		elif pos.x < 0 or pos.x > vp.x:
+			continue
+		var box := Rect2(x - width * 0.5, 105 if top else pos.y + 10, width, 48)
+		if box.intersects(Rect2(player - Vector2(44,93),Vector2(88,115))):
+			box.position.y = player.y + 24 if near or pos.y < 170 else pos.y - 70
+		_caption(ui, th, box, title, acc, near)
+		if near:
+			hits.append({"id":"dg_enter_portal", "rect":box.grow(6), "enabled":true})
+			hits.append({"id":"dg_enter_portal", "rect":Rect2(pos - Vector2(36, 30), Vector2(72, 60)), "enabled":true})
+	if ds.shrine_action().is_empty():
+		return
+	var forge: bool = ds.can_refine()
+	var anchor: Vector2 = cam.project(ds.shrine_position())
+	var close: bool = ds.near_shrine()
+	var label: String = ds.shrine_action()
+	if close:
+		if ctrl.browsing:
+			label = "收起"
+		label = ("轻触 · " if touch else ("[G] " if forge else "[F] ")) + label
+	else:
+		var delta := anchor - player
+		var arrow := ("← " if delta.x < 0 else "→ ") if absf(delta.x) > absf(delta.y) else ("↑ " if delta.y < 0 else "↓ ")
+		label = arrow + label
+	var box := Rect2(clampf(anchor.x - 110, 12, vp.x - 232), clampf(anchor.y + 16, 161, y - 56), 220, 48)
+	if box.intersects(Rect2(player - Vector2(44,93),Vector2(88,115))):
+		box.position.y = player.y + 24
+	if ctrl.browsing:
+		box.position = Vector2(cx - 110, y)
+	_caption(ui, th, box, label, GOLD, close)
+	if not close:
+		return
+	hits.append({"id":"dg_forge" if forge else "dg_browse", "rect":box, "enabled":true})
+	if not ctrl.browsing:
+		hits.append({"id":"dg_forge" if forge else "dg_browse", "rect":Rect2(anchor - Vector2(40, 32), Vector2(80, 64)), "enabled":true})
+	if not ctrl.browsing or forge:
+		return
 	var ev: Dictionary = ds.active_event()
 	if not ev.is_empty():
 		_draw_event(ui, th, hits, ev, cx, y - 164)
-	if ds.can_refine():
-		_btn(ui, hits, "dg_forge", Rect2(cx - 153, y - 122, 306, 50), "进入炼蛊台" if touch else "进入炼蛊台   [G]", th, GOLD, true, 18)
 	elif ds.state.room_type == "shop_room":
 		var offers: Array = []
 		for key in ["mortal", "spirit", "rare"]:
@@ -182,9 +222,9 @@ static func _draw_exits(ctrl, ui: CanvasItem, th, vp: Vector2, touch: bool, y: f
 			if left > 0:
 				_btn(ui, hits, "dg_material:" + offers[i], r, "%s  ·  %d 石  余%d购" % [offer.name, offer.gold, left], th, AQUA, true, 15)
 			elif i == 0:
-				var label := Rect2(cx - 120, y - 122, 240, 48)
-				_plate(ui, label, AQUA)
-				th.txt_center(ui, "ui_bold", label, "本房炼材已售罄", 15, MUTED)
+				var sold_out := Rect2(cx - 120, y - 122, 240, 48)
+				_plate(ui, sold_out, AQUA)
+				th.txt_center(ui, "ui_bold", sold_out, "本房炼材已售罄", 15, MUTED)
 	var sup: Dictionary = ds.chapter1_supply()
 	if not sup.is_empty():
 		var txt := "%s   ·   %d 元石" % [sup.name, sup.cost]
@@ -291,12 +331,12 @@ static func _draw_trail(st, ui: CanvasItem, th, frame: Rect2) -> void:
 		th.txt_center(ui, "ui_bold", Rect2(p - Vector2(18, 12), Vector2(36, 24)), str(i), 14, TEXT if current else color)
 		th.txt_center(ui, "ui_bold", Rect2(p + Vector2(-35, 20), Vector2(70, 22)), name, 14, color)
 		p.x += step
-	var msg := "清房后可查看北门去向"
+	var msg := "清房后可查看蝶迹去向"
 	if not st.next_portals.is_empty():
 		var exits := PackedStringArray()
 		for door in st.next_portals:
 			exits.append(ART.destination(door))
-		msg = "北门从左至右     " + "    ·    ".join(exits)
+		msg = "蝶迹从左至右     " + "    ·    ".join(exits)
 	th.txt_center(ui, "ui_bold", Rect2(strip.position + Vector2(0, 112), Vector2(strip.size.x, 32)), msg, 15, GOLD)
 
 
@@ -305,21 +345,18 @@ static func draw_pause(ctrl, ui: CanvasItem, brotato, vp: Vector2) -> void:
 	var st = ctrl.dsim.state
 	var hits: Array = ctrl.hits
 	hits.clear()
-	ui.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.015, 0.025, 0.032, 0.65), true)
-	var box := Rect2((vp - Vector2(360, 318)) * 0.5, Vector2(360, 318))
-	th.panel(ui, box, "bg_card", "border_gold", 1.4)
-	th.txt(ui, "brush", box.position + Vector2(24, 40), "南疆问道 · 暂停", 25, th.c("ink_title"))
-	th.txt(ui, "ui", box.position + Vector2(24, 64),
-		"第 %d/%d 章 · 第 %d/%d 房 · %s" % [st.chapter, DUNGEON_STATE.MAX_CHAPTERS, st.room, DUNGEON_STATE.ROOMS_PER_CHAPTER, str(ctrl.dsim.run.arena.get("name", ""))],
-		12, th.c("ink_muted"))
-	var x := box.position.x + 24.0
-	var y := box.position.y + 88.0
-	th.seal_btn(ui, hits, "dg_resume", Rect2(x, y, 312, 42), "重试保存并继续 [Esc]" if ctrl.save_blocked else "继续闯关 [Esc]", true, 14)
-	th.tab_btn(ui, hits, "dg_to_hub", Rect2(x, y + 54, 150, 38), "返回青茅大厅", false, true, 13)
-	th.tab_btn(ui, hits, "dg_to_title", Rect2(x + 162, y + 54, 150, 38), "返回标题", false, true, 13)
-	th.tab_btn(ui, hits, "save", Rect2(x, y + 104, 150, 38), "保存地牢 [F5]", false, true, 13)
-	th.tab_btn(ui, hits, "load_dungeon", Rect2(x + 162, y + 104, 150, 38), "读取地牢 [F9]", false, true, 13)
-	th.tab_btn(ui, hits, "open_settings", Rect2(x, y + 154, 312, 36), "显示与触控设置 [F10]", false, true, 12)
+	var arena: Dictionary = ctrl.dsim.run.arena
+	var subtitle := "第 %d/%d 章   ·   第 %d/%d 房   ·   %s" % [st.chapter, DUNGEON_STATE.MAX_CHAPTERS, st.room, DUNGEON_STATE.ROOMS_PER_CHAPTER, arena.name]
+	var body: Rect2 = th.pause_panel(ui, vp, 398, arena.id, "南疆问道 · 暂停", subtitle)
+	var x := body.position.x
+	var y := body.position.y
+	var w := (body.size.x - 12) * 0.5
+	th.seal_btn(ui, hits, "dg_resume", Rect2(x, y, body.size.x, 50), "重试保存并继续 [Esc]" if ctrl.save_blocked else "继续闯关  [Esc]", true, 17)
+	th.tab_btn(ui, hits, "dg_to_hub", Rect2(x, y + 66, w, 42), "返回青茅大厅", false, true, 15)
+	th.tab_btn(ui, hits, "dg_to_title", Rect2(x + w + 12, y + 66, w, 42), "返回标题", false, true, 15)
+	th.tab_btn(ui, hits, "save", Rect2(x, y + 120, w, 42), "保存地牢  [F5]", false, true, 15)
+	th.tab_btn(ui, hits, "load_dungeon", Rect2(x + w + 12, y + 120, w, 42), "读取地牢  [F9]", false, true, 15)
+	th.tab_btn(ui, hits, "open_settings", Rect2(x, y + 175, body.size.x, 44), "显示与触控设置  [F10]", false, true, 15)
 
 
 static func draw_end(ctrl, ui: CanvasItem, brotato, vp: Vector2) -> void:
@@ -328,23 +365,20 @@ static func draw_end(ctrl, ui: CanvasItem, brotato, vp: Vector2) -> void:
 	var st = ds.state
 	var hits: Array = ctrl.hits
 	hits.clear()
-	th.backdrop(ui, vp)
-	var box := Rect2((vp - Vector2(640, 360)) * 0.5, Vector2(640, 360))
-	th.panel(ui, box, "bg_card", "border_gold", 1.5)
-	var won: bool = (str(ctrl.phase) == "victory")
-	th.txt_center(ui, "brush", Rect2(box.position.x, box.position.y + 22, box.size.x, 44),
-		"四章尽破 · 问道大成" if won else "身死道消 · 问道折戟", 32, th.c("accent") if won else th.c("cinnabar"))
-	th.divider(ui, box.position.x + 32, box.end.x - 32, box.position.y + 74)
-
+	var won: bool = str(ctrl.phase) == "victory"
+	var title := "四章尽破 · 问道大成" if won else "身死道消 · 问道折戟"
+	var caption := "问道战报     /     %s    ·    %s" % [ds.run.char_def.name, ds.run.arena.name]
+	var box: Rect2 = th.result_scene(ui, ui.art, vp, won, caption, title)
 	var stats_lines := [
-		"抵达进度：第 %d/%d 章 · 第 %d/%d 房（累计清房 %d）" % [st.chapter, DUNGEON_STATE.MAX_CHAPTERS, st.room, DUNGEON_STATE.ROOMS_PER_CHAPTER, st.rooms_cleared],
-		"难度与秘境：%s · %s" % [str(DIFFICULTY.profile(ds.run.difficulty_id)["name"]), str(ds.run.arena.get("name", ""))],
-		"斩妖战绩：击杀 %d 敌 · 持有元石 %d" % [int(ds.run.kills_total), int(ds.run.gold)],
+		["抵达进度", "第 %d/%d 章 · 第 %d/%d 房（累计清房 %d）" % [st.chapter, DUNGEON_STATE.MAX_CHAPTERS, st.room, DUNGEON_STATE.ROOMS_PER_CHAPTER, st.rooms_cleared]],
+		["难度与秘境", "%s · %s" % [str(DIFFICULTY.profile(ds.run.difficulty_id)["name"]), str(ds.run.arena.get("name", ""))]],
+		["斩妖战绩", "击杀 %d 敌 · 持有元石 %d" % [int(ds.run.kills_total), int(ds.run.gold)]],
 	]
 	for i in range(stats_lines.size()):
-		var sr := Rect2(box.position.x + 40, box.position.y + 98 + float(i) * 48, box.size.x - 80, 38)
-		th.panel(ui, sr, "bg_sidebar", "border_warm", 1.0)
-		th.txt_center(ui, "bold", sr, stats_lines[i], 14, th.c("ink_primary"))
+		var sr := Rect2(box.position + Vector2(0, i * 109), Vector2(box.size.x, 94))
+		th.plaque(ui, sr, Color("0a2429e9"), Color("d9bb806a"))
+		th.txt(ui, "ui", sr.position + Vector2(23, 29), stats_lines[i][0], 15, Color("dfca9f"))
+		th.txt(ui, "bold", sr.position + Vector2(23, 67), stats_lines[i][1], 22, Color("fff3d4"))
 
 	var status := str(ds.meta_outbox.get("status", ""))
 	var summary := "局外战绩待保存 · F5 重试"
@@ -354,9 +388,11 @@ static func draw_end(ctrl, ui: CanvasItem, brotato, vp: Vector2) -> void:
 		summary = "旧版历史结局 · 不补记局外战绩"
 	if ctrl.save_blocked:
 		summary = "结算或存档未完成 · 保留当前局 · F5 重试"
-	th.txt_center(ui, "body", Rect2(box.position.x + 40, box.position.y + 246, box.size.x - 80, 30), summary, 13, th.c("accent") if status == "applied" and not ctrl.save_blocked else th.c("ink_muted"))
-	var bw := (box.size.x - 80.0 - 24.0) / 3.0
-	var by := box.end.y - 66.0
-	th.seal_btn(ui, hits, "dg_retry", Rect2(box.position.x + 40, by, bw, 44), "再入问道", true, 14)
-	th.tab_btn(ui, hits, "dg_to_hub", Rect2(box.position.x + 40 + bw + 12, by, bw, 44), "返回青茅大厅", false, true, 13)
-	th.tab_btn(ui, hits, "dg_to_title", Rect2(box.position.x + 40 + (bw + 12) * 2, by, bw, 44), "返回标题", false, true, 13)
+	var state_r := Rect2(box.position + Vector2(0, 338), Vector2(box.size.x, 80))
+	th.panel(ui, state_r, "bg_card", "border_gold", 1.5)
+	th.txt_center(ui, "ui_bold", state_r, summary, 17, th.c("accent") if status == "applied" and not ctrl.save_blocked else th.c("ink_primary"))
+	var bw := (box.size.x - 24.0) / 3.0
+	var by := box.end.y - 52.0
+	th.seal_btn(ui, hits, "dg_retry", Rect2(box.position.x, by, bw, 52), "再入问道", true, 16)
+	th.tab_btn(ui, hits, "dg_to_hub", Rect2(box.position.x + bw + 12, by, bw, 52), "返回青茅大厅", false, true, 16)
+	th.tab_btn(ui, hits, "dg_to_title", Rect2(box.position.x + (bw + 12) * 2, by, bw, 52), "返回标题", false, true, 16)

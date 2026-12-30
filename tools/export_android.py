@@ -10,6 +10,7 @@ compression for large hand-painted assets.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import shutil
@@ -49,6 +50,10 @@ VRAM_STD_PREFIXES = (
 )
 VRAM_HQ_PREFIXES = (
     "art/ui_mcs/",
+    "art/mod/scenery/",
+    "art/mod/hub/",
+    "art/mod/arenas/ink/",
+    "art/mod/dungeon/",
 )
 VRAM_HQ_FILES = (
     "art/mod/enemy_battle_atlas.png",
@@ -189,6 +194,11 @@ def patch_staged_export_presets(release: bool, universal: bool) -> None:
     cfg_path.write_text(text, encoding="utf-8")
 
 
+def arena_grounds() -> list[str]:
+    arenas = json.loads((ROOT / "content/mod/arenas.json").read_text(encoding="utf-8"))
+    return [arena["ground_art"].removeprefix("res://") for arena in arenas]
+
+
 def prepare_stage(release: bool, universal: bool) -> None:
     print(f"[1/4] Preparing isolated staging directory: {STAGE_DIR}")
     if STAGE_DIR.exists():
@@ -209,6 +219,7 @@ def prepare_stage(release: bool, universal: bool) -> None:
             link_or_copy(src, dst)
         linked += 1
 
+    grounds = arena_grounds()
     for rel_dir in RUNTIME_DIRS:
         src_dir = ROOT / rel_dir
         if not src_dir.exists():
@@ -219,10 +230,15 @@ def prepare_stage(release: bool, universal: bool) -> None:
             for fn in filenames:
                 if fn.endswith(".import") or fn == ".gdignore":
                     continue
+                rel_posix = (rel_base / fn).as_posix()
+                # Match tools/package.gd and avoid importing unused legacy backgrounds.
+                if rel_posix == "art/mod/hub/hub_ground.png":
+                    continue
+                if rel_base.as_posix() == "art/mod/arenas" and fn.endswith("_ground_art.png") and rel_posix not in grounds:
+                    continue
                 dst_file = STAGE_DIR / rel_base / fn
                 link_or_copy(dp / fn, dst_file)
                 linked += 1
-                rel_posix = (rel_base / fn).as_posix()
                 prof = vram_profile_for(rel_posix)
                 if prof is not None:
                     write_vram_import_preset(dst_file, rel_posix, high_quality=prof[1])
@@ -320,12 +336,15 @@ def verify_apk(apk_path: Path, apksigner: Path | None) -> None:
         "assets/art/mod/enemy_battle_atlas.json",
         "assets/art/pixel/heroes/profiles.json",
         "assets/art/mod/enemy_battle_atlas.png.import",
-        "assets/art/mod/arenas/qingmao_ground_art.png.import",
+        "assets/art/mod/hub/courtyard.png.import",
+        *(f"assets/art/mod/scenery/{sheet}.png.import" for sheet in
+          ("cover", "south", "north", "journey", "cultivation")),
         "assets/art/mod/fonts/ri_serif_body.otf.import",
         "assets/art/mod/fonts/ri_brush_title.ttf.import",
         "assets/art/ui_mcs/cinnabar_seal.png.import",
         "assets/audio/bgm/qingmao.mp3.import",
     ]
+    required.extend(f"assets/{path}.import" for path in arena_grounds())
     adjusted_missing: list[str] = []
     for spec in required:
         options = spec.split("|")

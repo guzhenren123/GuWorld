@@ -259,7 +259,7 @@ func _draw_recipe(ds, desk: CanvasItem, th, hits: Array, p: Vector2, recipe: Dic
 			parts.append("%d 同道材" % q.dao_count)
 		line = "   ·   ".join(parts) + "      躁动 %d     成率 %.0f%%" % [q.start_agitation, q.current_chance * 100]
 	th.txt(desk, "ui_bold", p + Vector2(2, 231), line, 17, GOLD if q.ok else Color("ffb298"))
-	var hint := str(q.get("worst_risk", "可返回石室补货，或直接前往北门。"))
+	var hint := str(q.get("worst_risk", "可在炉边补货，或循蝶迹北行。"))
 	if q.ok and recipe.category in ["weapon_upgrade", "canon_fusion"] and int(recipe.get("rank", 1)) > int(ds.run.cult.zhuanshu):
 		hint = "成品越阶 · 可贴身搏击，或按 X 强催（耗元 ×2.2，有反噬风险）"
 	if q.get("pity_guaranteed", false):

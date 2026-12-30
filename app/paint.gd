@@ -2,6 +2,27 @@ extends RefCounted
 
 # PNG files are also used in the standalone pack. Read the originals directly
 # so the internal build and a clean checkout need no editor import step.
+const GU_VFX := preload("res://rules/brotato/gu_vfx_atlas.gd")
+# Row boundaries follow the artwork, independent of the final export resolution.
+const STAT_ART := {
+	"stat_max_hp": 0, "stat_hp_regeneration": 1, "stat_lifesteal": 2, "stat_armor": 3,
+	"stat_melee_damage": 4, "stat_dodge": 5, "stat_speed": 6, "stat_percent_damage": 7,
+	"stat_attack_speed": 8, "stat_range": 9, "stat_crit_chance": 10, "stat_luck": 11,
+}
+const STAT_ROW := [0.0, 0.329, 0.645, 1.0]
+
+const COVER := "res://art/mod/scenery/cover.png"
+const VISTAS := {
+	"qingmao": 0, "stone_forest": 1, "huanglong": 2, "white_bone": 3,
+	"shang_arena": 4, "sancha": 5, "hu_immortal": 6, "furnace": 7,
+	"market": 8, "jade_cutting": 9, "victory": 10, "defeat": 11,
+}
+const SOUTH := "res://art/mod/scenery/south.png"
+const NORTH := "res://art/mod/scenery/north.png"
+const CULTIVATION := "res://art/mod/scenery/cultivation.png"
+const JOURNEY := "res://art/mod/scenery/journey.png"
+const LANDSCAPES := [SOUTH, NORTH, JOURNEY]
+
 const ROOT := "res://art/pixel/"
 const ATLAS := ROOT + "atlas.json"
 const MATERIAL_ROOT := "res://art/mod/ui/refinement/"
@@ -179,6 +200,16 @@ func draw_material(ui: CanvasItem, key: String, center: Vector2, size: float) ->
 	return draw_file(ui, MATERIAL_ROOT + "icon_dao_material.png", center, extent)
 
 
+# Reuse each path's in-combat silhouette. Some paths only have an impact frame.
+func path_icon(ui: CanvasItem, path: String, center: Vector2, extent: float) -> bool:
+	var key: String = GU_VFX.resolve_path_proj(path)
+	if path == "sword":
+		key = "sheet:sword_glint"
+	elif path == "bone" or key.ends_with("/vfx_dao_resonance_burst.png"):
+		key = GU_VFX.resolve_path_hit(path)
+	return draw_vfx(ui, key, GU_VFX.SHEET_FRAMES, center, Vector2.ONE * extent)
+
+
 func draw_vfx(ui: CanvasItem, spec_id: String, atlas_map: Dictionary, center: Vector2, extent: Vector2, tint := Color.WHITE, angle := 0.0, mirror := false) -> bool:
 	if spec_id.is_empty():
 		return false
@@ -248,6 +279,36 @@ func icon(ui: CanvasItem, key: String, center: Vector2, extent: Vector2, mirror 
 	if mirror:
 		ui.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 	return true
+
+func stat_icon(ui: CanvasItem, stat: String, square: Rect2) -> bool:
+	if not enabled or not STAT_ART.has(stat):
+		return false
+	var tex := _texture(CULTIVATION)
+	if tex == null:
+		return false
+	var i: int = STAT_ART[stat]
+	var row := i >> 2
+	var src := Rect2(Vector2(0.25 * (i % 4), STAT_ROW[row]) * tex.get_size(),
+		Vector2(0.25, STAT_ROW[row + 1] - STAT_ROW[row]) * tex.get_size())
+	ui.draw_texture_rect_region(tex, square, src.grow(-2.0))
+	return true
+
+
+func landscape(ui: CanvasItem, id: String, frame: Rect2, tint := Color.WHITE) -> bool:
+	if not enabled or not VISTAS.has(id) or not frame.has_area():
+		return false
+	var index: int = VISTAS[id]
+	var tex := _texture(LANDSCAPES[index >> 2])
+	if tex == null:
+		return false
+	var cell := tex.get_size() * 0.5
+	var bounds := Rect2(Vector2(index % 2, (index % 4) >> 1) * cell, cell).grow(-8)
+	var size := frame.size * minf(bounds.size.x / frame.size.x, bounds.size.y / frame.size.y)
+	var focal := 0.32 if id == "qingmao" else 0.50
+	var start := bounds.position + (bounds.size - size) * Vector2(0.5, focal)
+	ui.draw_texture_rect_region(tex, frame, Rect2(start, size), tint)
+	return true
+
 
 func scene(ui: CanvasItem, id: String, frame: Rect2, tint := Color.WHITE, focus := Vector2(0.5,0.5)) -> bool:
 	if not enabled:

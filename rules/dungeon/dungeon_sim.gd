@@ -15,7 +15,7 @@ const SAVE = preload("res://adapters/save.gd")
 const TX = preload("res://rules/brotato/meta_transaction.gd")
 
 const PORTAL_INTERACT_RADIUS := 152.0
-const PORTAL_COLLISION_RADIUS := 54.0
+const SHRINE_RADIUS := 205.0
 
 var run
 var state := DUNGEON_STATE.new()
@@ -120,7 +120,7 @@ func enter_current_room(combat_audio = null) -> void:
 	state.next_portals.clear()
 
 	if spawn_left <= 0 and not boss_pending:
-		_settle_room(true, "安全休整 · 气血已恢复，请往北门按 F 择路")
+		_settle_room(true, "安全休整 · 气血已恢复，循蝶迹北行")
 	else:
 		var opener := mini(spawn_left, 4)
 		for _i in range(opener):
@@ -168,9 +168,10 @@ func step(dt: float, move_vec: Vector2, aim_on: bool, world_aim: Vector2,
 		sim.player_vel = movement * float(sim.cached_stats.get("move_speed", 200.0))
 		if not movement.is_zero_approx():
 			sim.facing_dir = movement.normalized()
-		sim.player_pos += sim.player_vel * sdt
+		sim.player_pos = (sim.player_pos + sim.player_vel * sdt).clamp(
+			Vector2(28, 28), sim.arena_rect.size - Vector2(28, 28))
 		sim._tick_fx(sdt)
-		_update_portal_proximity_and_collision()
+		_update_portal_proximity()
 		return
 	if right_world.is_finite():
 		sim.trigger_right_skill(right_world)
@@ -342,7 +343,7 @@ func buy_chapter1_supply() -> Dictionary:
 func _on_combat_room_cleared() -> void:
 	if sim == null or sim.player_dead or player_dead or state.is_safe_room() or remaining_enemies() != 0 or WILD_GU.has_fleeing(sim):
 		return
-	_settle_room(false, "本房已清 · 走向北侧传送门按 F 择路")
+	_settle_room(false, "本房已清 · 沿蝶迹北行，靠近后择路")
 
 
 func _settle_room(safe: bool, banner_msg: String) -> void:
@@ -387,27 +388,34 @@ func _settle_room(safe: bool, banner_msg: String) -> void:
 	state.roll_next_portals(run.defs, run.rng)
 	room_banner = banner_msg
 	room_banner_timer = 4.0
-	_update_portal_proximity_and_collision()
+	_update_portal_proximity()
 
 
-func _update_portal_proximity_and_collision(push_player := true) -> void:
+func shrine_position() -> Vector2:
+	# 与地绘上炉腹、织锦蝶纹的位置对应。
+	return ARENA_SIM.HALF + Vector2.UP * (136.0 if state.room_type == "shop_room" else 0.0)
+
+
+func shrine_action() -> String:
+	if not state.room_cleared or player_dead or campaign_won or sim == null:
+		return ""
+	if can_refine():
+		return "引火开炉"
+	if state.room_type == "shop_room":
+		return "查看货品"
+	if not active_event().is_empty():
+		return "探查奇遇"
+	return "查看补给" if not chapter1_supply().is_empty() else ""
+
+
+func near_shrine() -> bool:
+	return not shrine_action().is_empty() and sim.player_pos.distance_squared_to(shrine_position()) <= SHRINE_RADIUS * SHRINE_RADIUS
+
+
+func _update_portal_proximity() -> void:
 	near_portal_idx = -1
 	if state.next_portals.is_empty() or sim == null:
 		return
-	var p: Vector2 = sim.player_pos
-	for pt in state.next_portals:
-		var pp: Vector2 = pt["pos"]
-		var min_d := PORTAL_COLLISION_RADIUS + 18.0
-		var diff := p - pp
-		var d2 := diff.length_squared()
-		if d2 < min_d * min_d:
-			var push := diff.normalized() if d2 > 0.01 else Vector2.DOWN
-			p = pp + push * min_d
-	if push_player:
-		sim.player_pos = Vector2(
-			clampf(p.x, 28.0, sim.arena_rect.size.x - 28.0),
-			clampf(p.y, 28.0, sim.arena_rect.size.y - 28.0)
-		)
 	# 严格规则 A：仅记录最近门索引，绝不自动传送！
 	var best_d := 1e18
 	for i in range(state.next_portals.size()):
@@ -753,7 +761,7 @@ static func from_snapshot(defs, raw: Variant):
 	candidate.room_banner = raw.room_banner
 	candidate.room_banner_timer = raw.room_banner_timer
 	if candidate.state.room_cleared:
-		candidate._update_portal_proximity_and_collision(false)
+		candidate._update_portal_proximity()
 	return candidate
 
 

@@ -55,6 +55,12 @@ func _run() -> void:
 	# 1. Resource & font fallback checks
 	check(bt.th.font("body") != null and bt.th.font("bold") != null, "Themes fonts load cleanly")
 	check(bt.th.ui_tex("cinnabar_seal") != null, "App icon / cinnabar_seal texture loads")
+	for path in [desk.art.COVER, desk.art.CULTIVATION, desk.art.SOUTH, desk.art.NORTH, desk.art.JOURNEY, "res://art/mod/hub/courtyard.png"]:
+		var tex: Texture2D = desk.art._texture(path)
+		check(tex != null and tex.get_width() > 0 and tex.get_height() > 0, "Scenery loads: " + path)
+	for arena in bt.catalog.arenas:
+		check(desk.art.VISTAS.has(arena.id) and desk.art.VISTAS[arena.id] < desk.art.LANDSCAPES.size() * 4,
+			"Arena has a selectable vista: " + str(arena.id))
 	check(desk.bgm_player.has_dedicated_track("qingmao"), "BGM track qingmao is detectable")
 	check(desk.bgm_player._load_stream("qingmao") != null, "BGM stream qingmao loads")
 	check(desk.display.is_mobile() == (OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios")),
@@ -229,12 +235,12 @@ func _run() -> void:
 	desk._act("disp_mobile_render:" + prev_rm)
 
 	# Arena texture trimming & BGM stream eviction
-	desk.art.textures["res://art/mod/arenas/qingmao_ground_art.png"] = null
-	desk.art.textures["res://art/mod/arenas/white_bone_ground_art.png"] = null
-	var keep_arenas: Array[String] = ["res://art/mod/arenas/qingmao_ground_art.png"]
+	desk.art.textures["res://art/mod/arenas/ink/qingmao.png"] = null
+	desk.art.textures["res://art/mod/arenas/ink/white_bone.png"] = null
+	var keep_arenas: Array[String] = ["res://art/mod/arenas/ink/qingmao.png"]
 	var trimmed: int = desk.art.trim_arena_textures(keep_arenas)
-	check(trimmed >= 1 and desk.art.textures.has("res://art/mod/arenas/qingmao_ground_art.png")
-		and not desk.art.textures.has("res://art/mod/arenas/white_bone_ground_art.png"),
+	check(trimmed >= 1 and desk.art.textures.has("res://art/mod/arenas/ink/qingmao.png")
+		and not desk.art.textures.has("res://art/mod/arenas/ink/white_bone.png"),
 		"Paint.trim_arena_textures removes unused arenas and keeps active")
 
 	desk.bgm_player.evict_unused_streams = true

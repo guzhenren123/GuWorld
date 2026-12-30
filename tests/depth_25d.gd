@@ -1,6 +1,7 @@
 extends SceneTree
 
 const MAIN_SCENE = preload("res://app/main.tscn")
+const SCENERY_FX = preload("res://app/ui/scenery_fx.gd")
 const DEPTH_CAMERA = preload("res://app/depth_camera.gd")
 const HIT_FEEDBACK = preload("res://rules/brotato/hit_feedback.gd")
 const EVENTS = preload("res://rules/brotato/arena_events.gd")
@@ -44,11 +45,62 @@ func _run() -> void:
 		await _capture_koi_and_warning()
 		await _capture_six_slot_volley()
 		await _capture_shop_choices()
+		await _test_scenery_layers()
 
 	print("DEPTH_25D checks=%d failures=%d" % [checks, failures])
 	ui.queue_free()
 	await process_frame
 	quit(1 if failures > 0 else 0)
+
+
+# Isolate the world overlay so enemy poses, lights and HUD pulses cannot mask
+# a broken FX switch or a clock that keeps running while paused.
+func _test_scenery_layers() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(800, 500)
+	vp.transparent_bg = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(vp)
+	var layer := Node2D.new()
+	vp.add_child(layer)
+	var cam := DEPTH_CAMERA.new()
+	var bounds := Rect2(0, 0, 800, 500)
+	cam.begin_frame(bounds.size, bounds, bounds.get_center(), Vector2.ZERO, false)
+	var scene := {
+		"show_fx": false, "detail": 2, "mobile_perf_mode": false, "depth_cam": cam,
+		"motion": {"time": 0.0, "player": bounds.get_center()}, "id": "qingmao", "pressure": 0.0,
+	}
+	layer.draw.connect(func(): SCENERY_FX.draw(scene, layer, scene.id, scene.pressure))
+	var blank := await _scenery_frame(layer)
+	check(blank.get_used_rect().has_area() == false, "Disabled FX draws no scenery")
+	scene.show_fx = true
+	for key in SCENERY_FX.WINDS:
+		scene.id = key
+		var frame := await _scenery_frame(layer)
+		check(frame.get_used_rect().has_area(), "Visible scenery for " + key)
+		check(not frame.get_region(Rect2i(350, 200, 100, 100)).get_used_rect().has_area(),
+			"Scenery stays clear of player for " + key)
+	var paused := await _scenery_frame(layer)
+	check((await _scenery_frame(layer)).get_data() == paused.get_data(), "Frozen motion clock keeps scenery still")
+	scene.motion.time += 1.5
+	check((await _scenery_frame(layer)).get_data() != paused.get_data(), "Scenery moves with the world clock")
+	scene.detail = 0
+	check((await _scenery_frame(layer)).get_data() == blank.get_data(), "Low detail suppresses scenery")
+	scene.detail = 1
+	scene.mobile_perf_mode = true
+	check((await _scenery_frame(layer)).get_data() == blank.get_data(), "Mobile performance mode suppresses scenery")
+	scene.mobile_perf_mode = false
+	scene.pressure = 0.72
+	check((await _scenery_frame(layer)).get_data() == blank.get_data(), "Packed combat suppresses scenery")
+	vp.queue_free()
+	await process_frame
+
+
+func _scenery_frame(layer: Node2D) -> Image:
+	layer.queue_redraw()
+	await process_frame
+	await RenderingServer.frame_post_draw
+	return layer.get_viewport().get_texture().get_image()
 
 
 func _start_arena(arena_id: String, seed_val: int, wave_num: int = 1) -> void:

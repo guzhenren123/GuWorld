@@ -19,20 +19,20 @@ const DEFAULT_CONFIG := {"preset": DEFAULT_PRESET, "style_revision": STYLE_REVIS
 	"custom_bg": "f3ecdc", "custom_accent": "2d7a64", "custom_border": "9a7b49"}
 const MCS_PRESET := {
 	"label": "觅长生·水墨宣纸",
-	"bg_paper": "#ebe3d0",
-	"bg_card": "#f6efdf",
-	"bg_card_alt": "#ede2ca",
-	"bg_sidebar": "#efe7d3",
+	"bg_paper": "#ece4cf",
+	"bg_card": "#fcf6e7",
+	"bg_card_alt": "#efe6d0",
+	"bg_sidebar": "#f5eedc",
 	"bg_furnace": "#e7dfc9",
-	"border_gold": "#9a7b49",
-	"border_warm": "#c4b28f",
-	"accent": "#2b7862",
-	"accent_hover": "#399177",
+	"border_gold": "#a5844e",
+	"border_warm": "#cbb994",
+	"accent": "#186555",
+	"accent_hover": "#21765f",
 	"accent_pressed": "#1f5b4a",
-	"cinnabar": "#b33a2c",
-	"ink_primary": "#2d241b",
-	"ink_muted": "#6c5f4d",
-	"ink_title": "#1e160f",
+	"cinnabar": "#a43c28",
+	"ink_primary": "#272e2a",
+	"ink_muted": "#61594b",
+	"ink_title": "#173b35",
 	"btn_on_accent": "#fbf6ea",
 	"pill_bg": "#e7ddc7",
 	"progress_track": "#d9cdb4",
@@ -42,16 +42,16 @@ const JADE_PRESET := {
 	"bg_paper": "#0c191c",
 	"bg_card": "#102628",
 	"bg_card_alt": "#183334",
-	"bg_sidebar": "#112a2b",
+	"bg_sidebar": "#132e30",
 	"bg_furnace": "#102322",
 	"border_gold": "#a58b58",
-	"border_warm": "#345450",
+	"border_warm": "#45645f",
 	"accent": "#87cdb0",
 	"accent_hover": "#b1e4c8",
 	"accent_pressed": "#6da98f",
 	"cinnabar": "#c44b3c",
 	"ink_primary": "#dce8dd",
-	"ink_muted": "#a7bdb2",
+	"ink_muted": "#b3cabf",
 	"ink_title": "#e3c993",
 	"btn_on_accent": "#102421",
 	"pill_bg": "#183231",
@@ -257,6 +257,50 @@ func _draw_cover(ui: CanvasItem, tex: Texture2D, target: Rect2, tint := Color.WH
 	ui.draw_texture_rect_region(tex, target, src, tint)
 
 
+# Keep captions on dark ink even when the landscape texture is disabled or missing.
+func landscape_band(ui: CanvasItem, paint, r: Rect2, scene: String, title: String, subtitle := "") -> void:
+	var ink := Color("0c2c30")
+	ui.draw_rect(r, ink)
+	paint.landscape(ui, scene, r)
+	paint.fade(ui, r, Color(ink, 0.99), Color(ink, 0.12), true)
+	paint.fade(ui, r, Color(ink, 0.10), Color(ink, 0.40))
+	ui.draw_line(Vector2(r.position.x, r.end.y), r.end, Color("cda968"), 2)
+	var x := r.position.x + 24.0
+	var y := r.get_center().y
+	txt(ui, "brush", Vector2(x, y + (10 if subtitle.is_empty() else 0)), title, 32, Color("fff0ce"))
+	if not subtitle.is_empty():
+		txt(ui, "ui", Vector2(x + 2, y + 24), subtitle, 13, Color("f9dfab"))
+
+
+# Reserve the right side for the butterfly and keep the report in a quiet, readable area.
+func result_scene(ui: CanvasItem, paint, vp: Vector2, won: bool, heading: String, title: String) -> Rect2:
+	var screen := Rect2(Vector2.ZERO, vp)
+	var ink := Color("0b2b2c") if won else Color("0a1c28")
+	var gold := Color("ffdc96") if won else Color("f7c7ad")
+	ui.draw_rect(screen, ink)
+	paint.landscape(ui, "victory" if won else "defeat", screen)
+	ui.draw_rect(Rect2(0, 0, vp.x * 0.31, vp.y), Color(ink, 0.96))
+	paint.fade(ui, Rect2(vp.x * 0.31, 0, vp.x * 0.40, vp.y), Color(ink, 0.96), Color(ink, 0), true)
+	paint.fade(ui, Rect2(0, vp.y * 0.67, vp.x, vp.y * 0.33), Color(ink, 0), Color(ink, 0.70))
+	var offset := ((vp - Vector2(1280, 800)) * 0.5).floor()
+	var p := offset + Vector2(64, 56)
+	txt(ui, "ui_bold", p + Vector2(3, 20), heading, 18, gold)
+	txt(ui, "brush", p + Vector2(0, 101), title, 56, Color("fff2d2"))
+	var start := p + Vector2(0, 134)
+	ui.draw_line(start, start + Vector2(630, 0), Color(gold, 0.65), 1.2)
+	paint.diamond(ui, start + Vector2(637, 0), 5, gold, true)
+	return Rect2(start + Vector2(0, 25), Vector2(644, 525))
+
+
+func pause_panel(ui: CanvasItem, vp: Vector2, height: float, scene: String, title: String, subtitle: String) -> Rect2:
+	ui.draw_rect(Rect2(Vector2.ZERO, vp), Color("03181b9c"))
+	var size := Vector2(484, height)
+	var box := Rect2(((vp - size) * 0.5).floor(), size)
+	panel(ui, box, "bg_card", "border_gold", 1.5)
+	landscape_band(ui, ui.art, Rect2(box.position, Vector2(size.x, 125)), scene, title, subtitle)
+	return Rect2(box.position + Vector2(24, 148), box.size - Vector2(48, 172))
+
+
 func backdrop(ui: CanvasItem, vp: Vector2) -> void:
 	var paper := c("bg_paper")
 	if is_mcs():
@@ -357,50 +401,79 @@ func draw_jade_slot(ui: CanvasItem, r: Rect2, tint := Color.WHITE) -> void:
 
 
 func seal_btn(ui: CanvasItem, hits: Array, id: String, r: Rect2, label: String, enabled: bool = true, fsize: int = 14) -> void:
-	var highlighted := enabled and "pointer" in ui and r.has_point(ui.pointer)
-	var tex := ui_tex("cinnabar_seal")
-	if is_mcs() and tex != null:
-		var tint := Color(1.08, 1.04, 1.0, 1.0) if highlighted else (Color.WHITE if enabled else Color(0.68, 0.64, 0.60, 0.72))
-		ui.draw_texture_rect(tex, r, false, tint)
-		txt_center(ui, "bold", r, label, fsize, Color("fbf6ea") if enabled else Color("d8cfc2"))
-		hits.append({"id": id, "rect": r, "enabled": enabled})
-		return
-	btn(ui, hits, id, r, label, true, enabled, true, fsize)
+	btn(ui, hits, id, r, label, false, enabled, true, fsize)
 
 
 func tab_btn(ui: CanvasItem, hits: Array, id: String, r: Rect2, label: String, active: bool = false, enabled: bool = true, fsize: int = 13) -> void:
-	var highlighted := enabled and "pointer" in ui and r.has_point(ui.pointer)
-	var tex := ui_tex("jade_tab")
-	if is_mcs() and tex != null:
-		var tint := Color(1.06, 1.05, 1.0, 1.0) if (active or highlighted) else (Color(0.95, 0.93, 0.88, 0.94) if enabled else Color(0.80, 0.78, 0.73, 0.68))
-		if active:
-			ui.draw_rect(Rect2(r.position + Vector2(6, r.size.y - 2), Vector2(r.size.x - 12, 3.0)), Color(c("cinnabar"), 0.85), true)
-		ui.draw_texture_rect(tex, r, false, tint)
-		var tc := c("cinnabar") if active else (c("accent") if highlighted else (c("ink_title") if enabled else c("ink_muted")))
-		txt_center(ui, "bold", r, label, fsize, tc)
-		hits.append({"id": id, "rect": r, "enabled": enabled})
-		return
-	btn(ui, hits, id, r, label, active, enabled, active, fsize)
+	btn(ui, hits, id, r, label, active, enabled, false, fsize)
+
+
+func _highlighted(ui: CanvasItem, id: String, r: Rect2) -> bool:
+	if "pointer" in ui and r.has_point(ui.pointer):
+		return true
+	if "focus" in ui and ui.focus >= 0:
+		var list: Array = ui.buttons if ("buttons" in ui and not ui.buttons.is_empty()) else (ui.focus_buttons if "focus_buttons" in ui else [])
+		if ui.focus < list.size():
+			var entry: Dictionary = list[ui.focus]
+			return entry["action"] == id and entry["rect"] == r
+	return false
 
 
 func quiet_btn(ui: CanvasItem, hits: Array, id: String, r: Rect2, label: String,
 		active := false, enabled := true, primary := false, fsize := 13) -> void:
-	var focused := false
-	if enabled and "focus" in ui and "buttons" in ui and ui.focus >= 0 and ui.focus < ui.buttons.size():
-		var entry: Dictionary = ui.buttons[ui.focus]
-		focused = entry["action"] == id and entry["rect"] == r
-	var highlighted := enabled and "pointer" in ui and r.has_point(ui.pointer)
-	var ink := c("ink_muted") if not enabled else c("ink_primary")
-	if primary and enabled:
-		ui.draw_rect(r, c("accent_hover") if highlighted else c("accent"))
-		ink = c("btn_on_accent")
-	elif active or highlighted:
-		ui.draw_rect(r, c("bg_card_alt"))
-		if active:
-			ui.draw_rect(Rect2(r.position.x + 8, r.end.y - 2, r.size.x - 16, 2), c("accent"))
-	if focused:
-		ui.draw_rect(r, c("ink_title"), false, 1.0)
+	if primary:
+		btn(ui, hits, id, r, label, active, enabled, true, fsize)
+		return
+	var hot := enabled and _highlighted(ui, id, r)
+	var ink := c("ink_primary") if enabled else c("ink_muted")
+	if active or hot:
+		ui.draw_rect(r, c("bg_card").lerp(c("accent"), 0.13 if hot else 0.09))
+		ink = c("accent")
+		var y := r.end.y - 2
+		ui.draw_line(Vector2(r.position.x + 7, y), Vector2(r.end.x - 7, y), ink, 2.0)
 	txt_center(ui, "ui_bold", r, label, fsize, ink)
+	hits.append({"id": id, "rect": r, "enabled": enabled})
+
+
+# A flat centre keeps the grain and gilded edge at a constant thickness on long labels.
+func plaque(ui: CanvasItem, r: Rect2, fill: Color, rim: Color, gilt := false) -> void:
+	var cut := minf(8.0, minf(r.size.y, r.size.x) * 0.16)
+	var pts := _chamfer_points(r, cut)
+	var top := fill.lightened(0.055)
+	var bottom := fill.darkened(0.055)
+	ui.draw_polygon(pts, PackedColorArray([top, top, top, bottom, bottom, bottom, bottom, top]))
+	_stroke_closed(ui, pts, rim)
+	if gilt and r.size.y >= 27 and r.size.x >= 32:
+		_stroke_closed(ui, _chamfer_points(r.grow(-3), cut - 1.5), Color(rim, 0.49))
+
+
+func btn(ui: CanvasItem, hits: Array, id: String, r: Rect2, label: String, active: bool = false, enabled: bool = true, primary: bool = false, fsize: int = 14) -> void:
+	var hot := enabled and _highlighted(ui, id, r)
+	var fill := c("bg_card_alt")
+	var rim := c("border_warm")
+	var ink := c("ink_primary")
+	if not enabled:
+		fill = c("bg_paper").lerp(c("progress_track"), 0.55)
+		ink = c("ink_muted")
+		rim = rim.lerp(fill, 0.4)
+	elif primary or active:
+		fill = c("cinnabar") if primary and is_mcs() else c("accent")
+		ink = Color("fff9e9") if primary and is_mcs() else c("btn_on_accent")
+		rim = fill.lerp(c("border_gold"), 0.58)
+		if hot:
+			fill = fill.lightened(0.07) if is_light() else fill.lightened(0.14)
+		if is_light() and primary:
+			rim = Color("d6ad69")
+	elif hot:
+		rim = c("accent")
+		fill = fill.lerp(rim, 0.13)
+		ink = c("ink_title")
+	plaque(ui, r, fill, rim, primary and enabled)
+	if hot:
+		corner_ticks(ui, r, Color(ink, 0.67), 5.0)
+	var pad := 6.0 if r.size.x >= 48 else 2.0
+	var face := "bold" if fsize >= 15 else "ui_bold"
+	txt_center(ui, face, r.grow_individual(-pad, 0, -pad, 0), label, fsize, ink)
 	hits.append({"id": id, "rect": r, "enabled": enabled})
 
 
@@ -526,43 +599,55 @@ func pill(ui: CanvasItem, r: Rect2, label: String, col: Color, fsize: int = 10) 
 
 
 func panel(ui: CanvasItem, r: Rect2, bg_key: String = "bg_card", border_key: String = "border_gold", lw: float = 2.0) -> void:
-	if is_mcs():
-		var bg_m := c(bg_key)
-		var alpha_m := 0.86 if bg_key in ["bg_card", "bg_card_alt"] else 0.78
-		if r.size.x >= 44.0 and r.size.y >= 32.0:
-			ui.draw_rect(Rect2(r.position + Vector2(1.5, 2.5), r.size), Color(0.22, 0.17, 0.10, 0.08), true)
-		ui.draw_rect(r, Color(bg_m.r, bg_m.g, bg_m.b, alpha_m), true)
-		var brd_c := c(border_key)
-		ui.draw_rect(r, Color(brd_c.r, brd_c.g, brd_c.b, 0.65), false, minf(lw, 1.4))
-		# Delicate corner dots instead of heavy industrial boxes
-		if r.size.x >= 60.0 and r.size.y >= 40.0:
-			var dot_c := Color(c("border_gold"), 0.55)
-			ui.draw_rect(Rect2(r.position + Vector2(3, 3), Vector2(2.5, 2.5)), dot_c)
-			ui.draw_rect(Rect2(Vector2(r.end.x - 5.5, r.position.y + 3), Vector2(2.5, 2.5)), dot_c)
-			ui.draw_rect(Rect2(Vector2(r.position.x + 3, r.end.y - 5.5), Vector2(2.5, 2.5)), dot_c)
-			ui.draw_rect(Rect2(r.end - Vector2(5.5, 5.5), Vector2(2.5, 2.5)), dot_c)
-		return
-	if r.size.x >= 44.0 and r.size.y >= 32.0:
-		var sh_col := Color(0.24, 0.18, 0.08, 0.09) if is_light() else Color(0.006, 0.018, 0.022, 0.44)
-		ui.draw_rect(Rect2(r.position + Vector2(0, 2.5), r.size), sh_col, true)
 	var bg := c(bg_key)
-	ui.draw_rect(r, bg, true)
-	# Subtle top-edge sheen for layered jade/parchment depth
-	if r.size.y >= 26.0:
-		var sheen := Color(1.0, 0.98, 0.92, 0.055 if not is_light() else 0.35)
-		ui.draw_line(r.position + Vector2(2, 1.5), Vector2(r.end.x - 2, r.position.y + 1.5), sheen, 1.0)
-	ui.draw_rect(r, c(border_key), false, lw)
+	var rim := c(border_key)
+	var large := r.size.x >= 320 and r.size.y >= 140
+	if r.size.x >= 68 and r.size.y >= 44:
+		var shadow := Color("422e1818") if is_light() else Color("030f164d")
+		ui.draw_rect(Rect2(r.position + Vector2(0, 3 if large else 2), r.size), shadow)
+	var top := bg.lightened(0.055)
+	var bottom := bg.lerp(c("bg_paper"), 0.30)
+	ui.draw_polygon(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]),
+		PackedColorArray([top, top, bottom, bottom]))
+	ui.draw_rect(r, rim, false, lw)
+	if large and border_key == "border_gold":
+		corner_ticks(ui, r.grow(-1.5), Color(rim, 0.75), 15.0)
 
 
 func txt(ui: CanvasItem, kind: String, pos: Vector2, s: String, fsize: int, col: Color) -> void:
 	ui.draw_string(font(kind), pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, col)
 
 
-func txt_center(ui: CanvasItem, kind: String, r: Rect2, s: String, fsize: int, col: Color) -> void:
+func txt_center(ui: CanvasItem, kind: String, r: Rect2, s: String, fsize: int, col: Color, outline: Color = Color.TRANSPARENT) -> void:
+	if s.is_empty() or not r.has_area():
+		return
 	var fnt := font(kind)
-	var sz := fnt.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize)
-	var pos := Vector2(r.position.x + (r.size.x - sz.x) * 0.5, r.position.y + r.size.y * 0.5 + float(fsize) * 0.35)
-	ui.draw_string(fnt, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, col)
+	var size := fsize
+	var width := fnt.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	if width > r.size.x:
+		size = maxi(mini(10, fsize), floori(size * r.size.x / width))
+		width = fnt.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		if width > r.size.x:
+			s = fit_line(fnt, s, size, r.size.x)
+			width = fnt.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var pos := r.get_center() + Vector2(-width * 0.5, size * 0.35)
+	if outline.a > 0.0:
+		ui.draw_string_outline(fnt, pos.round(), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 3, outline)
+	ui.draw_string(fnt, pos.round(), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
+
+
+func fit_line(fnt: Font, s: String, size: int, limit: float) -> String:
+	if fnt.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x <= limit:
+		return s
+	var lo := 0
+	var hi := s.length()
+	while lo < hi:
+		var mid := (lo + hi + 1) >> 1
+		if fnt.get_string_size(s.left(mid) + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, size).x <= limit:
+			lo = mid
+		else:
+			hi = mid - 1
+	return s.left(lo) + "…"
 
 
 func _tokenize_wrap(para: String) -> Array[String]:
@@ -592,7 +677,9 @@ func draw_wrapped(ui: CanvasItem, kind: String, pos: Vector2, max_w: float, text
 	var fnt := font(kind)
 	var y := pos.y
 	var drawn := 0
-	for para in text_str.split("\n"):
+	var paragraphs := text_str.split("\n")
+	for pi in paragraphs.size():
+		var para := paragraphs[pi]
 		if para == "":
 			y += line_h * 0.65
 			continue
@@ -603,7 +690,7 @@ func draw_wrapped(ui: CanvasItem, kind: String, pos: Vector2, max_w: float, text
 			var test := line + tok
 			if line != "" and fnt.get_string_size(test, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x > max_w:
 				if drawn + 1 >= max_lines:
-					ui.draw_string(fnt, Vector2(pos.x, y), line + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, col)
+					ui.draw_string(fnt, Vector2(pos.x, y), fit_line(fnt, line + "…", fsize, max_w), HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, col)
 					return y + line_h
 				ui.draw_string(fnt, Vector2(pos.x, y), line, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, col)
 				y += line_h
@@ -612,8 +699,8 @@ func draw_wrapped(ui: CanvasItem, kind: String, pos: Vector2, max_w: float, text
 			else:
 				line = test
 		if line != "":
-			if drawn + 1 >= max_lines and para != text_str.split("\n")[-1]:
-				ui.draw_string(fnt, Vector2(pos.x, y), line + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, col)
+			if drawn + 1 >= max_lines and pi + 1 < paragraphs.size():
+				ui.draw_string(fnt, Vector2(pos.x, y), fit_line(fnt, line + "…", fsize, max_w), HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, col)
 				return y + line_h
 			ui.draw_string(fnt, Vector2(pos.x, y), line, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, col)
 			y += line_h
@@ -621,88 +708,6 @@ func draw_wrapped(ui: CanvasItem, kind: String, pos: Vector2, max_w: float, text
 			if drawn >= max_lines:
 				return y
 	return y
-
-
-func btn(ui: CanvasItem, hits: Array, id: String, r: Rect2, label: String, active: bool = false, enabled: bool = true, primary: bool = false, fsize: int = 14) -> void:
-	var highlighted := false
-	if enabled and "pointer" in ui and "focus" in ui and "buttons" in ui:
-		highlighted = r.has_point(ui.pointer)
-		if ui.focus >= 0 and ui.focus < ui.buttons.size():
-			var entry: Dictionary = ui.buttons[ui.focus]
-			highlighted = highlighted or (entry["action"] == id and entry["rect"] == r)
-	var selected := enabled and (primary or active)
-	if is_mcs():
-		# Organic Mi Chang Sheng button language: cinnabar seal for primary CTAs, carved jade/wood slips for tabs/options
-		if primary and enabled and r.size.y >= 32.0:
-			var s_tex := ui_tex("cinnabar_seal") if r.size.x <= r.size.y * 4.5 else ui_tex("jade_tab")
-			if s_tex != null and r.size.x <= r.size.y * 4.5:
-				var st := Color(1.08, 1.04, 1.0, 1.0) if highlighted else Color.WHITE
-				ui.draw_texture_rect(s_tex, r, false, st)
-				txt_center(ui, "bold", r, label, fsize, Color("fbf6ea"))
-				hits.append({"id": id, "rect": r, "enabled": enabled})
-				return
-			var cin := c("cinnabar").lightened(0.08) if highlighted else c("cinnabar")
-			ui.draw_rect(Rect2(r.position + Vector2(1, 2), r.size), Color(0.20, 0.09, 0.06, 0.18), true)
-			ui.draw_rect(r, cin, true)
-			ui.draw_rect(r.grow(-2.5), Color(Color("f5e5c0"), 0.58), false, 1.0)
-			txt_center(ui, "bold", r, label, fsize, Color("fbf6ea"))
-			hits.append({"id": id, "rect": r, "enabled": enabled})
-			return
-		var j_tex := ui_tex("jade_tab")
-		if j_tex != null and r.size.y >= 28.0 and r.size.x >= 72.0 and r.size.x >= r.size.y * 2.1:
-			var jt := Color(1.04, 1.03, 0.99, 1.0) if (active or highlighted) else (Color(0.96, 0.94, 0.89, 0.94) if enabled else Color(0.84, 0.80, 0.74, 0.65))
-			ui.draw_texture_rect(j_tex, r, false, jt)
-			if active:
-				ui.draw_rect(Rect2(r.position.x + r.size.x * 0.18, r.end.y - 3.0, r.size.x * 0.64, 2.0), c("cinnabar"), true)
-			var lcol := c("cinnabar") if active else (c("accent") if highlighted else (c("ink_primary") if enabled else c("ink_muted")))
-			txt_center(ui, "bold", r, label, fsize, lcol)
-			hits.append({"id": id, "rect": r, "enabled": enabled})
-			return
-		# Delicate translucent Xuan paper slip button (non-heavy!)
-		var p_fill := Color(0.17, 0.47, 0.38, 0.18) if active else (Color(0.96, 0.93, 0.86, 0.88) if enabled else Color(0.86, 0.82, 0.73, 0.55))
-		if highlighted and enabled:
-			p_fill = p_fill.lerp(c("accent"), 0.14)
-		ui.draw_rect(r, p_fill, true)
-		var p_brd := c("accent") if (active or highlighted) else c("border_warm")
-		ui.draw_rect(r, Color(p_brd.r, p_brd.g, p_brd.b, 0.78), false, 1.3 if (active or highlighted) else 1.0)
-		if active:
-			ui.draw_rect(Rect2(r.position.x + 2, r.position.y + 4, 3.0, r.size.y - 8), c("cinnabar"), true)
-		var ptc := c("accent") if active else (c("ink_primary") if enabled else c("ink_muted"))
-		txt_center(ui, "bold", r, label, fsize, ptc)
-		hits.append({"id": id, "rect": r, "enabled": enabled})
-		return
-	var fill := c("accent") if selected else c("pill_bg")
-	if not enabled:
-		fill = c("progress_track")
-	elif selected and (highlighted or (primary and active)):
-		fill = c("accent_hover")
-	elif highlighted:
-		fill = fill.lerp(c("accent"), 0.15)
-	var border := c("accent") if highlighted and not selected else c("border_gold" if selected else "border_warm")
-	var tcol := c("btn_on_accent") if selected else c("ink_primary" if enabled else "ink_muted")
-	if is_jade():
-		if selected:
-			fill = Color("2c5448") if highlighted else Color("214239")
-			tcol = c("ink_title") if primary else c("accent")
-		elif highlighted:
-			fill = c("bg_card_alt").lerp(c("accent"), 0.13)
-		elif not enabled:
-			fill = c("bg_paper")
-			tcol = c("ink_muted").lerp(fill, 0.22)
-		ui.draw_rect(Rect2(r.position + Vector2(0, 2), r.size), Color(0.007, 0.021, 0.023, 0.46))
-	ui.draw_rect(r, fill, true)
-	if enabled and r.size.y >= 22.0:
-		ui.draw_line(r.position + Vector2(2, 1.5), Vector2(r.end.x - 2, r.position.y + 1.5),
-			Color(1.0, 0.98, 0.92, 0.11 if selected else 0.06), 1.0)
-	ui.draw_rect(r, border, false, 1.5 if selected or highlighted else 1.0)
-	if selected and is_jade():
-		ui.draw_rect(Rect2(r.position + Vector2(2, 4), Vector2(2, r.size.y - 8)), c("ink_title"))
-		if primary and r.size.x >= 96.0:
-			ui.draw_rect(Rect2(r.end.x - 4, r.position.y + 4, 2, r.size.y - 8), Color(c("ink_title"), 0.55))
-	elif primary and enabled:
-		ui.draw_rect(Rect2(r.position + Vector2(2, 4), Vector2(2.5, r.size.y - 8)), c("border_gold"))
-	txt_center(ui, "bold", r, label, fsize, tcol)
-	hits.append({"id": id, "rect": r, "enabled": enabled})
 
 
 func bar(ui: CanvasItem, r: Rect2, ratio: float, fill_col: Color, label: String = "", fsize: int = 12) -> void:
@@ -714,6 +719,5 @@ func bar(ui: CanvasItem, r: Rect2, ratio: float, fill_col: Color, label: String 
 			ui.draw_rect(Rect2(r.position, Vector2(w, r.size.y * 0.42)), Color(1.0, 1.0, 1.0, 0.13), true)
 	ui.draw_rect(r, c("border_warm"), false, 1.15)
 	if label != "":
-		var fill_bright := _lum(fill_col) >= 0.56 and ratio >= 0.45
-		var tcol := c("btn_on_accent") if fill_bright else (Color("faf6ec") if not is_light() else (Color.WHITE if _lum(fill_col) < 0.45 and ratio > 0.35 else c("ink_primary")))
-		txt_center(ui, "bold", r, label, fsize, tcol)
+		# 文字可能横跨进度与底槽，使用相同的墨色描边，避免进度变化时突然翻色。
+		txt_center(ui, "bold", r, label, fsize, Color("fff9ed"), Color("15231fe0"))

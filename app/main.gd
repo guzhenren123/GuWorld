@@ -207,6 +207,8 @@ func _draw_ground_layer() -> void:
 	var vp: Vector2 = _ground_draw_info.get("vp", vp_size())
 	if tex != null:
 		_ground_layer.draw_texture_rect(tex, Rect2(Vector2.ZERO, vp), false)
+	else:
+		_ground_layer.draw_rect(Rect2(Vector2.ZERO, vp), Color.WHITE)
 
 
 func _draw_telegraph_layer() -> void:
@@ -552,7 +554,7 @@ func _input(event: InputEvent) -> void:
 		art.enabled = not art.enabled
 		focus = -1
 		buttons.clear()
-		notice("像素美术视图" if art.enabled else "精简几何视图")
+		notice("场景美术视图" if art.enabled else "精简几何视图")
 		return
 	if k == KEY_F4:
 		_act("graphics")
@@ -901,6 +903,7 @@ var _loaded_dungeon_floor := ""
 
 
 func _draw() -> void:
+	focus_buttons = buttons.duplicate()
 	if _loaded_dungeon_floor != dungeon.floor_art:
 		_loaded_dungeon_floor = dungeon.floor_art
 		art.trim_dungeon_textures(_loaded_dungeon_floor)

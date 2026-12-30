@@ -708,8 +708,12 @@ func draw_arena_prop_ui(ui: CanvasItem, paint, th, world_pos: Vector2, pillar: D
 	ui.draw_rect(Rect2(bar.position, Vector2(bar_width * ratio, bar.size.y)), color)
 	var label := Rect2(Vector2(position.x - 70.0, rect.position.y - 19.0), Vector2(140.0, 17.0))
 	var name := str(pillar["name"])
-	th.txt_center(ui, "bold", Rect2(label.position + Vector2(1, 1), label.size), name, 12, Color("172824"))
-	th.txt_center(ui, "bold", label, name, 12, Color("f8dfad") if ore else Color("eee5cb"))
+	var font: Font = th.font("ui_bold")
+	var title: String = th.fit_line(font, name, 13, label.size.x)
+	var width := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+	var baseline := (label.get_center() + Vector2(-width * 0.5, 4)).round()
+	ui.draw_string_outline(font, baseline, title, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color("0b211fde"))
+	ui.draw_string(font, baseline, title, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("ffdf95") if ore else Color("fff0cd"))
 
 
 func prop_screen_rect(world_pos: Vector2, pillar: Dictionary, arena: Dictionary, cam) -> Rect2:

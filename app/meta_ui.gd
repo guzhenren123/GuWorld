@@ -109,43 +109,23 @@ func render(ui: CanvasItem, paint, th, meta, defs, heroes, hits: Array, vp: Vect
 	if not opened:
 		return
 	th.backdrop(ui, vp)
-	var mcs: bool = th.is_mcs()
-	var outer := Rect2(24, 18, vp.x - 48, vp.y - 36)
-	var box: Rect2
-	if mcs:
-		box = th.draw_scroll_h(ui, outer)
-	else:
-		box = outer
-		th.panel(ui, box, "bg_card", "border_gold", 1.2)
-		th.frame(ui, box)
-
-	var pad := 16.0
-	var x0 := box.position.x + pad
-	var inner_w := box.size.x - pad * 2.0
-	var y := box.position.y + 10.0
-
-	# Header
-	th.txt(ui, "brush", Vector2(x0, y + 26), "蛊界志 · 传承与图鉴", 26, th.c("ink_title"))
-	var subtitle := "纯记录与解锁系统 · 不增加任何永久战斗数值"
+	var box := Rect2(24, 18, vp.x - 48, vp.y - 36)
+	th.panel(ui, box, "bg_card", "border_gold", 1.5)
+	var x0 := box.position.x + 20.0
+	var inner_w := box.size.x - 40.0
+	var subtitle := "记录征途与解锁进度，称号仅供展示。"
 	if not str(meta.equipped_title).is_empty():
-		subtitle = "当前称号：【%s】 · 纯记录与解锁，不加数值" % str(meta.equipped_title)
-	th.txt(ui, "body", Vector2(x0 + 258, y + 24), subtitle, 12, th.c("accent"))
-	th.seal_btn(ui, hits, "meta_close", Rect2(box.end.x - pad - 118, y, 118, 36), "返回 [Esc]", true, 13)
-
-	# Tabs
-	y += 46.0
+		subtitle = "当前称号   %s   ·   称号仅供展示" % str(meta.equipped_title)
+	var scenes := ["qingmao", "sancha", "hu_immortal", "stone_forest"]
+	th.landscape_band(ui, paint, Rect2(box.position, Vector2(box.size.x, 78)), scenes[tab], "蛊界志", subtitle)
+	th.seal_btn(ui, hits, "meta_close", Rect2(box.end.x - 155, box.position.y + 19, 135, 40), "返回 [Esc]", true, 15)
+	var y := box.position.y + 92.0
 	var tw := (inner_w - 24.0) / float(TAB_NAMES.size())
-	for i in range(TAB_NAMES.size()):
-		var tr := Rect2(x0 + float(i) * (tw + 8.0), y, tw, 38.0)
-		var active := (i == tab)
-		if mcs:
-			th.tab_btn(ui, hits, "meta_tab:%d" % i, tr, TAB_NAMES[i], active, true, 14)
-		else:
-			th.btn(ui, hits, "meta_tab:%d" % i, tr, TAB_NAMES[i], active, true, active, 14)
-	y += 46.0
-	th.divider(ui, x0, box.end.x - pad, y - 4.0)
-
-	var content_r := Rect2(x0, y + 6.0, inner_w, box.end.y - y - 16.0)
+	for i in TAB_NAMES.size():
+		var tr := Rect2(x0 + i * (tw + 8.0), y, tw, 38.0)
+		th.tab_btn(ui, hits, "meta_tab:%d" % i, tr, TAB_NAMES[i], i == tab, true, 16)
+	y += 52.0
+	var content_r := Rect2(x0, y, inner_w, box.end.y - y - 18.0)
 	match tab:
 		0: _draw_overview(ui, paint, th, meta, defs, heroes, hits, content_r)
 		1: _draw_achievements(ui, th, meta, hits, content_r)
@@ -153,7 +133,7 @@ func render(ui: CanvasItem, paint, th, meta, defs, heroes, hits: Array, vp: Vect
 		3: _draw_km_physiques(ui, paint, th, meta, defs, hits, content_r)
 
 
-func _draw_overview(ui: CanvasItem, _paint, th, meta, defs, heroes, hits: Array, area: Rect2) -> void:
+func _draw_overview(ui: CanvasItem, paint, th, meta, defs, heroes, hits: Array, area: Rect2) -> void:
 	var x := area.position.x
 	var y := area.position.y
 	var w := area.size.x
@@ -173,19 +153,19 @@ func _draw_overview(ui: CanvasItem, _paint, th, meta, defs, heroes, hits: Array,
 	var cw := (w - 30.0) / 4.0
 	for i in range(stat_items.size()):
 		var item: Array = stat_items[i]
-		var cr := Rect2(x + float(i % 4) * (cw + 10.0), y + float(int(i / 4)) * 74.0, cw, 64.0)
+		var cr := Rect2(x + float(i % 4) * (cw + 10.0), y + float(int(i / 4)) * 84.0, cw, 74.0)
 		th.panel(ui, cr, "bg_sidebar", "border_warm", 1.1)
-		th.txt(ui, "body", cr.position + Vector2(12, 18), str(item[0]), 11, th.c("ink_muted"))
-		th.txt(ui, "bold", cr.position + Vector2(12, 40), str(item[1]), 17, th.c("ink_title"))
-		th.txt(ui, "body", cr.position + Vector2(12, 57), str(item[2]), 10, th.c("accent"))
-	y += 150.0
+		th.txt(ui, "ui_bold", cr.position + Vector2(16, 25), str(item[0]), 14, th.c("ink_muted"))
+		th.txt(ui, "bold", cr.position + Vector2(16, 55), str(item[1]), 22, th.c("ink_title"))
+		th.txt_center(ui, "ui", Rect2(cr.end.x - 151, cr.position.y + 10, 145, 20), str(item[2]), 12, th.c("accent"))
+	y += 170.0
 	var dg: Dictionary = meta.dungeon_stats
-	th.txt(ui, "bold", Vector2(x, y + 14), "南疆问道：%d 局 · 通关 %d 局 · 累计清房 %d · 击杀 %d · 最佳 %d 房" % [dg.runs_played, dg.runs_won, dg.total_rooms_cleared, dg.total_kills, dg.best_room], 12, th.c("accent"))
-	y += 22.0
+	th.txt(ui, "bold", Vector2(x, y + 14), "南疆问道：%d 局 · 通关 %d 局 · 累计清房 %d · 击杀 %d · 最佳 %d 房" % [dg.runs_played, dg.runs_won, dg.total_rooms_cleared, dg.total_kills, dg.best_room], 14, th.c("accent"))
+	y += 30.0
 
 	# 2. Three Hero Clear Badges
-	th.txt(ui, "bold", Vector2(x, y + 14), "三位蛊师守擂战绩", 14, th.c("ink_title"))
-	y += 22.0
+	th.txt(ui, "bold", Vector2(x, y + 14), "三位蛊师守擂战绩", 17, th.c("ink_title"))
+	y += 30.0
 	var hw := (w - 20.0) / 3.0
 	for hi in range(mini(3, defs.characters.size())):
 		var ch: Dictionary = defs.characters[hi]
@@ -194,47 +174,50 @@ func _draw_overview(ui: CanvasItem, _paint, th, meta, defs, heroes, hits: Array,
 		var wins: int = meta.char_wins(cid)
 		th.panel(ui, hr, "bg_card_alt" if wins > 0 else "bg_sidebar", "border_gold" if wins > 0 else "border_warm", 1.2)
 		var form: Dictionary = heroes.current(ch)
-		heroes.face(ui, ch, form, hr.position + Vector2(40, 41), Vector2(52, 52))
-		th.txt(ui, "bold", hr.position + Vector2(78, 28), str(ch["name"]), 16, th.c("ink_title"))
+		heroes.medallion(ui, ch, form, hr.position + Vector2(45, 41), 29)
+		th.txt(ui, "bold", hr.position + Vector2(96, 27), str(ch["name"]), 18, th.c("ink_title"))
 		var status := "通关 %d 次 · 最高第 %d 波" % [wins, meta.char_best_wave(cid)]
-		th.txt(ui, "body", hr.position + Vector2(78, 49), status, 11, th.c("accent") if wins > 0 else th.c("ink_muted"))
+		th.txt(ui, "body", hr.position + Vector2(96, 48), status, 13, th.c("accent") if wins > 0 else th.c("ink_muted"))
 		var diffs: Array = meta.char_cleared_difficulties(cid)
 		var dlabels: PackedStringArray = PackedStringArray()
 		for did in DIFFICULTY.ORDER:
 			if diffs.has(did):
 				dlabels.append(str(DIFFICULTY.profile(did)["name"]))
 		var dtxt := "已征服：" + " / ".join(dlabels) if not dlabels.is_empty() else "尚未通关"
-		th.txt(ui, "body", hr.position + Vector2(78, 69), dtxt, 10, th.c("ink_muted"))
-	y += 94.0
+		th.txt(ui, "body", hr.position + Vector2(96, 69), dtxt, 12, th.c("ink_muted"))
+	y += 102.0
 
 	# 3. Seven Arenas Status Grid
-	th.txt(ui, "bold", Vector2(x, y + 14), "七大秘境解锁与通关徽章", 14, th.c("ink_title"))
-	y += 22.0
+	th.txt(ui, "bold", Vector2(x, y + 14), "七大秘境解锁与通关徽章", 17, th.c("ink_title"))
+	y += 30.0
 	var aw := (w - 30.0) / 4.0
 	for ai in range(defs.arenas.size()):
 		var ar: Dictionary = defs.arenas[ai]
 		var aid := str(ar["id"])
 		var unlocked: bool = meta.is_arena_unlocked(aid)
 		var wins: int = meta.arena_wins(aid)
-		var r := Rect2(x + float(ai % 4) * (aw + 10.0), y + float(int(ai / 4)) * 78.0, aw, 68.0)
+		var r := Rect2(x + float(ai % 4) * (aw + 10.0), y + float(int(ai / 4)) * 86.0, aw, 76.0)
 		th.panel(ui, r, "bg_card_alt" if wins > 0 else "bg_sidebar", "accent" if wins > 0 else ("border_gold" if unlocked else "border_warm"), 1.2)
-		th.txt(ui, "bold", r.position + Vector2(12, 23), str(ar["name"]), 13, th.c("ink_title") if unlocked else th.c("ink_muted"))
+		var inset := 12.0
+		if paint.landscape(ui, aid, Rect2(r.position + Vector2(4, 4), Vector2(74, 68)), Color.WHITE if unlocked else Color("b5b6b7")):
+			inset = 89.0
+		th.txt(ui, "bold", r.position + Vector2(inset, 24), str(ar["name"]), 15, th.c("ink_title") if unlocked else th.c("ink_muted"))
 		if unlocked:
 			var hi_diff: String = meta.arena_highest_diff_label(aid)
 			var info := "通关 %d 次 · 最高 %s" % [wins, hi_diff] if wins > 0 else "已解锁 · 最高第 %d 波" % meta.arena_best_wave(aid)
-			th.txt(ui, "body", r.position + Vector2(12, 44), info, 11, th.c("accent") if wins > 0 else th.c("ink_primary"))
+			th.txt(ui, "body", r.position + Vector2(inset, 50), info, 12, th.c("accent") if wins > 0 else th.c("ink_primary"))
 			if wins > 0:
 				th.pill(ui, Rect2(r.end.x - 56, r.position.y + 8, 48, 18), "已破", th.c("cinnabar"), 10)
 		else:
-			th.draw_wrapped(ui, "body", r.position + Vector2(12, 42), r.size.x - 24, "未解锁：" + meta.arena_lock_hint(aid), 10, th.c("ink_muted"), 13.0, 2)
+			th.draw_wrapped(ui, "ui", r.position + Vector2(inset, 45), r.size.x - inset - 8, meta.arena_lock_hint(aid), 12, th.c("ink_muted"), 17.0, 2)
 
 	# 4. Bottom controls: Unlock-All toggle & Safe Reset
 	var by := area.end.y - 44.0
 	th.divider(ui, x, area.end.x, by - 10.0, false)
 	var ua_on: bool = bool(meta.unlock_all)
-	th.btn(ui, hits, "meta_toggle_unlock_all", Rect2(x, by, 280, 40),
+	th.btn(ui, hits, "meta_toggle_unlock_all", Rect2(x, by, 328, 40),
 		"自由全解锁模式：" + ("已开启（点击恢复递进）" if ua_on else "已关闭（按原著解锁）"),
-		ua_on, true, ua_on, 12)
+		ua_on, true, ua_on, 14)
 	if not reset_armed:
 		th.btn(ui, hits, "meta_reset_arm", Rect2(area.end.x - 168, by, 168, 40), "重置局外记录", false, true, false, 12)
 	else:
@@ -255,7 +238,7 @@ func _draw_achievements(ui: CanvasItem, th, meta, hits: Array, area: Rect2) -> v
 	var start := ach_page * ACH_PER_PAGE
 	var end := mini(total, start + ACH_PER_PAGE)
 	var cw := (w - 16.0) * 0.5
-	var ch := 102.0
+	var ch := floorf((area.size.y - 128.0) / 4.0)
 	for idx in range(start, end):
 		var local := idx - start
 		var ach: Dictionary = meta.ACHIEVEMENTS[idx]
@@ -265,11 +248,11 @@ func _draw_achievements(ui: CanvasItem, th, meta, hits: Array, area: Rect2) -> v
 		th.panel(ui, cr, "bg_card_alt" if got else "bg_sidebar", "border_gold" if got else "border_warm", 1.5 if got else 1.0)
 		if got:
 			ui.draw_rect(Rect2(cr.position.x, cr.position.y, 4.0, cr.size.y), th.c("cinnabar"), true)
-		th.pill(ui, Rect2(cr.position + Vector2(12, 10), Vector2(54, 20)), "已达成" if got else "未达成",
-			th.c("cinnabar") if got else th.c("ink_muted"), 10)
-		th.txt(ui, "bold", cr.position + Vector2(76, 25), str(ach["name"]), 16, th.c("ink_title") if got else th.c("ink_muted"))
-		th.txt(ui, "body", cr.position + Vector2(14, 52), "条件：" + str(ach["desc"]), 12, th.c("ink_primary") if got else th.c("ink_muted"))
-		th.txt(ui, "bold", cr.position + Vector2(14, 78), "收获：" + str(ach["unlock"]), 11, th.c("accent") if got else th.c("ink_muted"))
+		th.pill(ui, Rect2(cr.position + Vector2(12, 10), Vector2(54, 24)), "已达成" if got else "未达成",
+			th.c("cinnabar") if got else th.c("ink_muted"), 12)
+		th.txt(ui, "bold", cr.position + Vector2(76, 29), str(ach["name"]), 18, th.c("ink_title") if got else th.c("ink_muted"))
+		th.txt(ui, "ui", cr.position + Vector2(15, 61), "条件  " + str(ach["desc"]), 14, th.c("ink_primary") if got else th.c("ink_muted"))
+		th.txt(ui, "bold", cr.position + Vector2(15, 91), "收获  " + str(ach["unlock"]), 13, th.c("accent") if got else th.c("ink_muted"))
 		var title := str(ach.get("title", ""))
 		if got and not title.is_empty():
 			var equipped: bool = (str(meta.equipped_title) == title)
@@ -299,7 +282,7 @@ func _draw_gu_codex(ui: CanvasItem, paint, th, meta, defs, hits: Array, area: Re
 	var cols := 6
 	var gap := 8.0
 	var cw := (w - gap * float(cols - 1)) / float(cols)
-	var ch := 124.0
+	var ch := floorf((area.size.y - 120.0) / 3.0)
 	var gmap: Dictionary = meta.codex["gu"]
 	for idx in range(start, end):
 		var local := idx - start
@@ -309,18 +292,18 @@ func _draw_gu_codex(ui: CanvasItem, paint, th, meta, defs, hits: Array, area: Re
 		var seen := not entry.is_empty()
 		var cr := Rect2(x + float(local % cols) * (cw + gap), y + float(int(local / cols)) * (ch + gap), cw, ch)
 		th.panel(ui, cr, "bg_card_alt" if seen else "bg_sidebar", "border_gold" if (seen and int(entry.get("wins", 0)) > 0) else "border_warm", 1.2)
-		var ic_r := Rect2(cr.position.x + (cw - 48.0) * 0.5, cr.position.y + 10, 48, 48)
+		var ic_r := Rect2(cr.position.x + (cw - 66.0) * 0.5, cr.position.y + 10, 66, 66)
 		th.draw_jade_slot(ui, ic_r, Color.WHITE if seen else Color(0.55, 0.55, 0.55, 0.55))
-		paint.draw_file(ui, str(wd.get("icon", "")), ic_r.get_center(), Vector2(36, 36),
+		paint.draw_file(ui, str(wd.get("icon", "")), ic_r.get_center(), Vector2(50, 50),
 			Color.WHITE if seen else Color(0.18, 0.18, 0.18, 0.55))
 		var gname := str(wd.get("name", wid)).split("（")[0] if seen else "未收录"
-		th.txt_center(ui, "bold", Rect2(cr.position.x + 4, cr.position.y + 66, cw - 8, 20), gname, 12,
+		th.txt_center(ui, "bold", Rect2(cr.position.x + 4, cr.position.y + 82, cw - 8, 21), gname, 16,
 			th.c("ink_title") if seen else th.c("ink_muted"))
 		var p_id := str(wd.get("path", ""))
 		var p_name := str(defs.paths.get("names", {}).get(p_id, p_id))
-		th.txt_center(ui, "body", Rect2(cr.position.x + 4, cr.position.y + 86, cw - 8, 16), p_name, 10, th.c("ink_muted"))
+		th.txt_center(ui, "body", Rect2(cr.position.x + 4, cr.position.y + 107, cw - 8, 17), p_name, 13, th.c("ink_muted"))
 		var sub := "最高%d转 · 胜%d" % [int(entry.get("max_rank", 1)), int(entry.get("wins", 0))] if seen else "局内获得记入"
-		th.txt_center(ui, "body", Rect2(cr.position.x + 4, cr.position.y + 104, cw - 8, 16), sub, 10,
+		th.txt_center(ui, "body", Rect2(cr.position.x + 4, cr.position.y + 130, cw - 8, 18), sub, 13,
 			th.c("accent") if seen else th.c("ink_muted"))
 
 	var last_p := maxi(0, ceili(float(list.size()) / float(GU_PER_PAGE)) - 1)
@@ -339,7 +322,7 @@ func _draw_km_physiques(ui: CanvasItem, paint, th, meta, defs, hits: Array, area
 	var cols := 4
 	var gap := 10.0
 	var cw := (w - gap * float(cols - 1)) / float(cols)
-	var ch := 88.0
+	var ch := 107.0
 	for idx in range(start, end):
 		var local := idx - start
 		var km: Dictionary = defs.killer_moves[idx]
@@ -348,25 +331,25 @@ func _draw_km_physiques(ui: CanvasItem, paint, th, meta, defs, hits: Array, area
 		var seen := not entry.is_empty()
 		var cr := Rect2(x + float(local % cols) * (cw + gap), y + float(int(local / cols)) * (ch + gap), cw, ch)
 		th.panel(ui, cr, "bg_card_alt" if seen else "bg_sidebar", "border_gold" if seen else "border_warm", 1.2)
-		var ic_r := Rect2(cr.position + Vector2(10, 18), Vector2(52, 52))
+		var ic_r := Rect2(cr.position + Vector2(13, 21), Vector2(64, 64))
 		th.draw_jade_slot(ui, ic_r, Color.WHITE if seen else Color(0.55, 0.55, 0.55, 0.55))
-		paint.draw_file(ui, str(km.get("icon", "")), ic_r.get_center(), Vector2(38, 38),
+		paint.draw_file(ui, str(km.get("icon", "")), ic_r.get_center(), Vector2(48, 48),
 			Color.WHITE if seen else Color(0.18, 0.18, 0.18, 0.55))
-		th.txt(ui, "bold", cr.position + Vector2(72, 32), str(km.get("name", "")) if seen else "未领悟杀招", 13,
+		th.txt(ui, "bold", cr.position + Vector2(94, 44), str(km.get("name", "")) if seen else "未领悟杀招", 16,
 			th.c("ink_title") if seen else th.c("ink_muted"))
 		var p_id := str(km.get("path", ""))
 		var p_name := str(defs.paths.get("names", {}).get(p_id, p_id))
 		var info := "%s · 通关 %d 次" % [p_name, int(entry.get("wins", 0))] if seen else ("%s · 集齐配方解锁" % p_name)
-		th.txt(ui, "body", cr.position + Vector2(72, 56), info, 11, th.c("accent") if seen else th.c("ink_muted"))
+		th.txt(ui, "body", cr.position + Vector2(94, 73), info, 13, th.c("accent") if seen else th.c("ink_muted"))
 
 	var last_k := maxi(0, ceili(float(defs.killer_moves.size()) / float(KM_PER_PAGE)) - 1)
-	var py := y + 190.0
+	var py := y + 236.0
 	th.btn(ui, hits, "meta_km_page:-1", Rect2(x, py, 108, 32), "← 上一页", false, km_page > 0, false, 12)
 	th.txt_center(ui, "bold", Rect2(x + 116, py, 100, 32), "%d / %d" % [km_page + 1, last_k + 1], 12, th.c("ink_primary"))
 	th.btn(ui, hits, "meta_km_page:1", Rect2(x + 224, py, 108, 32), "下一页 →", false, km_page < last_k, false, 12)
 
 	# Eight Extreme Physiques
-	var ey := py + 56.0
+	var ey := py + 74.0
 	if _ext_cache == null:
 		_ext_cache = load("res://rules/brotato/mod_catalog_ext.gd").new()
 		_ext_cache.ensure_loaded()
@@ -380,14 +363,14 @@ func _draw_km_physiques(ui: CanvasItem, paint, th, meta, defs, hits: Array, area
 		var pkey := str(b["key"])
 		var entry: Dictionary = pmap.get(pkey, {})
 		var seen := not entry.is_empty()
-		var er := Rect2(x + float(i % 4) * (ew + 10.0), ey + float(int(i / 4)) * 96.0, ew, 84.0)
+		var er := Rect2(x + float(i % 4) * (ew + 10.0), ey + float(int(i / 4)) * 115.0, ew, 104.0)
 		th.panel(ui, er, "bg_card_alt" if seen else "bg_sidebar", "border_gold" if seen else "border_warm", 1.2)
-		var ip := Rect2(er.position + Vector2(10, 14), Vector2(56, 56))
+		var ip := Rect2(er.position + Vector2(13, 20), Vector2(64, 64))
 		th.draw_jade_slot(ui, ip, Color.WHITE if seen else Color(0.55, 0.55, 0.55, 0.55))
-		EXTREME_ART.emblem(ui, paint, pkey, ip.get_center(), 44.0)
-		th.txt(ui, "bold", er.position + Vector2(76, 32), str(b["name"]), 13, th.c("ink_title") if seen else th.c("ink_muted"))
+		EXTREME_ART.emblem(ui, paint, pkey, ip.get_center(), 52.0)
+		th.txt(ui, "bold", er.position + Vector2(94, 43), str(b["name"]), 16, th.c("ink_title") if seen else th.c("ink_muted"))
 		var status := "已体验 · 通关 %d 次" % int(entry.get("wins", 0)) if seen else "尚未觉醒过此体质"
-		th.txt(ui, "body", er.position + Vector2(76, 56), status, 11, th.c("accent") if seen else th.c("ink_muted"))
+		th.txt(ui, "body", er.position + Vector2(94, 73), status, 13, th.c("accent") if seen else th.c("ink_muted"))
 
 
 func _draw_pager(ui: CanvasItem, th, hits: Array, area: Rect2, action_prefix: String, page: int, last_page: int) -> void:

@@ -712,11 +712,12 @@ def extract_arenas() -> list[dict]:
     return [
         {
             "id": "qingmao", "zone_id": 7310, "name": "青茅山狼潮", "terrain": "bamboo",
-            "ground_art": "res://art/mod/arenas/qingmao_ground_art.png",
+            "prop_art": "res://art/mod/props/qingmao.png", "prop_size": 86,
+            "ground_art": "res://art/mod/arenas/ink/qingmao.png",
             "dao_materials": ["lightning", "moon"],
             "opening": {"rank": 1, "stage": 1, "grade": "bing", "capacity": 440},
             "event_title": "天雷狼啸", "event_waves": [5, 10, 15],
-            "event_hint": "引狼群入雷区反杀 · 站入中央灵泉回血得元石",
+            "event_hint": "引狼群入雷区反杀 · 站入中央灵泉回复生命得元石",
             "sub_event": "",
             "prop_name": "青茅灵竹", "prop_icon": "",
             "enemies": [
@@ -731,7 +732,8 @@ def extract_arenas() -> list[dict]:
         },
         {
             "id": "stone_forest", "zone_id": 7311, "name": "石林秘洞", "terrain": "ravine",
-            "ground_art": "res://art/mod/arenas/stone_forest_ground_art.png",
+            "prop_art": "res://art/mod/props/stone_forest.png", "prop_size": 82,
+            "ground_art": "res://art/mod/arenas/ink/stone_forest.png",
             "dao_materials": ["earth", "shadow", "moon"],
             "opening": {"rank": 2, "stage": 2, "grade": "bing", "capacity": 440},
             "event_title": "地动落石雨", "event_waves": [6, 12, 16],
@@ -741,7 +743,7 @@ def extract_arenas() -> list[dict]:
             "enemies": [
                 {"name": "石猴", "icon": "res://art/mod/enemies/stone_monkey.png", "kind": "rush", "hp": 26, "speed": 112},
                 {"name": "守柱石猴", "icon": "res://art/mod/enemies/pillar_watch_monkey.png", "kind": "shooter", "hp": 38, "speed": 84, "attacks": ["fan"]},
-                {"name": "石林守卫", "icon": "res://art/mod/enemies/stone_forest_guardian.png", "kind": "tank", "hp": 72, "speed": 72},
+                {"name": "石林守卫", "icon": "res://art/mod/enemies/stone_forest_guardian.png", "kind": "tank", "hp": 68, "speed": 72},
             ],
             "boss": "玉眼石猴王", "boss_icon": "res://art/mod/enemies/stone_monkey_king.png", "accent": "#e9bb70",
             "boss_attacks": ["slam", "stomp", "ring"],
@@ -749,7 +751,8 @@ def extract_arenas() -> list[dict]:
         },
         {
             "id": "huanglong", "zone_id": 7313, "name": "黄龙江畔", "terrain": "courtyard",
-            "ground_art": "res://art/mod/arenas/huanglong_river_ground_art.png",
+            "prop_art": "res://art/mod/props/huanglong.png", "prop_size": 77,
+            "ground_art": "res://art/mod/arenas/ink/huanglong.png",
             "dao_materials": ["water", "flame", "wood"],
             "opening": {"rank": 1, "stage": 1, "grade": "jia", "capacity": 900},
             "event_title": "江潮夺宝竹筏", "event_waves": [6, 11, 16],
@@ -759,9 +762,9 @@ def extract_arenas() -> list[dict]:
             "enemies": [
                 {"name": "毒针蜂", "icon": "res://art/mod/enemies/needle_bee.png", "kind": "rush", "hp": 22, "speed": 135},
                 {"name": "白猿", "icon": "res://art/mod/enemies/white_ape.png", "kind": "charger", "hp": 42, "speed": 124},
-                {"name": "六足鳄", "icon": "res://art/mod/enemies/six_legged_crocodile.png", "kind": "tank", "hp": 68, "speed": 76},
+                {"name": "六足鳄", "icon": "res://art/mod/enemies/six_legged_crocodile.png", "kind": "tank", "hp": 64, "speed": 76},
                 {"name": "百宝鳄", "icon": "res://art/mod/enemies/six_legged_crocodile_chest.png", "kind": "elite", "hp": 110, "speed": 88, "attacks": ["stomp"]},
-                {"name": "轩辕神鸡", "icon": "res://art/mod/enemies/xuanyuan_divine_chicken.png", "kind": "shooter", "hp": 54, "speed": 102},
+                {"name": "轩辕神鸡", "icon": "res://art/mod/enemies/xuanyuan_divine_chicken.png", "kind": "shooter", "hp": 46, "speed": 102},
             ],
             "boss": "熔岩鳄王", "boss_icon": "res://art/mod/enemies/magma_crocodile_king.png", "accent": "#6ce3d5",
             "boss_attacks": ["slam", "fan", "stomp"],
@@ -769,7 +772,8 @@ def extract_arenas() -> list[dict]:
         },
         {
             "id": "white_bone", "zone_id": 7314, "name": "白骨山脉", "terrain": "ravine",
-            "ground_art": "res://art/mod/arenas/white_bone_ground_art.png",
+            "prop_art": "res://art/mod/props/white_bone.png", "prop_size": 76,
+            "ground_art": "res://art/mod/arenas/ink/white_bone.png",
             "dao_materials": ["bone", "dark", "blood"],
             "opening": {"rank": 1, "stage": 3, "grade": "jia", "capacity": 900},
             "event_title": "灰骨喷涌", "event_waves": [7, 13, 17],
@@ -778,9 +782,9 @@ def extract_arenas() -> list[dict]:
             "prop_name": "白骨晶簇", "prop_icon": "",
             "enemies": [
                 {"name": "灰骨鸵", "icon": "res://art/mod/enemies/grey_bone_ostrich.png", "kind": "charger", "hp": 36, "speed": 134},
-                {"name": "白骨兽", "icon": "res://art/mod/enemies/bone_beast.png", "kind": "rush", "hp": 30, "speed": 110},
-                {"name": "骨刺兽", "icon": "res://art/mod/enemies/bone_spike_beast.png", "kind": "shooter", "hp": 44, "speed": 88, "attacks": ["fan"]},
-                {"name": "披甲骨兽", "icon": "res://art/mod/enemies/armored_bone_beast.png", "kind": "tank", "hp": 84, "speed": 72},
+                {"name": "白骨兽", "icon": "res://art/mod/enemies/bone_beast.png", "kind": "rush", "hp": 27, "speed": 110},
+                {"name": "骨刺兽", "icon": "res://art/mod/enemies/bone_spike_beast.png", "kind": "shooter", "hp": 39, "speed": 88, "attacks": ["fan"]},
+                {"name": "披甲骨兽", "icon": "res://art/mod/enemies/armored_bone_beast.png", "kind": "tank", "hp": 73, "speed": 72},
                 {"name": "百家追兵", "icon": "res://art/mod/enemies/bai_clan_pursuer.png", "kind": "elite", "hp": 118, "speed": 110, "attacks": ["lunge", "fan"]},
             ],
             "boss": "百战温", "boss_icon": "res://art/mod/enemies/bai_zhan_wen.png", "accent": "#a6f6e5",
@@ -789,11 +793,12 @@ def extract_arenas() -> list[dict]:
         },
         {
             "id": "shang_arena", "zone_id": 7315, "name": "商家城演武场", "terrain": "courtyard",
-            "ground_art": "res://art/mod/arenas/shang_arena_ground_art.png",
+            "prop_art": "res://art/mod/props/shang_arena.png", "prop_size": 80,
+            "ground_art": "res://art/mod/arenas/ink/shang_arena.png",
             "dao_materials": ["strength", "metal", "qi"],
             "opening": {"rank": 3, "stage": 1, "grade": "jia", "capacity": 900},
             "event_title": "赏金死斗擂台", "event_waves": [5, 10, 15],
-            "event_hint": "第6/10/14/18波于场心报名，12秒擂台圈内击杀5敌领15金 · 坊市开放赌石解石与力道奇蛊",
+            "event_hint": "第6/10/14/18波于场心报名，12秒擂台圈内击杀5敌领15元石 · 坊市开放赌石解石与力道奇蛊",
             "sub_event": "商家坊市（第6波后）：星辰石切石 + 自力更生蛊/苦力蛊/风气蛊专属售卖",
             "prop_name": "演武木桩", "prop_icon": "",
             "enemies": [
@@ -809,18 +814,19 @@ def extract_arenas() -> list[dict]:
         },
         {
             "id": "sancha", "zone_id": 7312, "name": "三叉山传承", "terrain": "bamboo",
-            "ground_art": "res://art/mod/arenas/sancha_trial_ground_art.png",
+            "prop_art": "res://art/mod/props/sancha.png", "prop_size": 87,
+            "ground_art": "res://art/mod/arenas/ink/sancha.png",
             "dao_materials": ["enslavement", "lightning", "strength"],
             "opening": {"rank": 4, "stage": 1, "grade": "jia", "capacity": 900},
             "event_title": "三王传承光柱", "event_waves": [6, 11, 16],
-            "event_hint": "踏入古石传承光柱 1.5 秒夺王级祝福 · 靠近血量低于45%的犬兽停留0.55秒即可驯服助战！",
-            "sub_event": "受伤犬兽驯服（贴近<45%血量犬兽 0.55秒收服为战宠8秒）",
+            "event_hint": "踏入古石传承光柱 1.5 秒夺王级祝福 · 靠近生命低于45%的犬兽停留0.55秒即可驯服助战！",
+            "sub_event": "受伤犬兽驯服（贴近<45%生命犬兽 0.55秒收服为战宠8秒）",
             "prop_name": "三王传承碑", "prop_icon": "",
             "enemies": [
-                {"name": "秋天狗", "icon": "res://art/mod/enemies/autumn_dog.png", "kind": "hound", "hp": 38, "speed": 122},
-                {"name": "电文狗", "icon": "res://art/mod/enemies/lightning_dog.png", "kind": "hound_shooter", "hp": 46, "speed": 102},
-                {"name": "铁甲狗", "icon": "res://art/mod/enemies/ironclad_dog.png", "kind": "hound_tank", "hp": 74, "speed": 84},
-                {"name": "豪猪狗", "icon": "res://art/mod/enemies/hedgehog_dog.png", "kind": "hound", "hp": 52, "speed": 116},
+                {"name": "秋天狗", "icon": "res://art/mod/enemies/autumn_dog.png", "kind": "hound", "hp": 34, "speed": 122},
+                {"name": "电文狗", "icon": "res://art/mod/enemies/lightning_dog.png", "kind": "hound_shooter", "hp": 42, "speed": 102},
+                {"name": "铁甲狗", "icon": "res://art/mod/enemies/ironclad_dog.png", "kind": "hound_tank", "hp": 68, "speed": 84},
+                {"name": "豪猪狗", "icon": "res://art/mod/enemies/hedgehog_dog.png", "kind": "hound", "hp": 47, "speed": 116},
                 {"name": "大铁甲狗", "icon": "res://art/mod/enemies/large_ironclad_dog.png", "kind": "elite", "hp": 140, "speed": 88, "attacks": ["stomp"]},
             ],
             "boss": "大电文狗王", "boss_icon": "res://art/mod/enemies/large_lightning_dog.png", "accent": "#ffad5c",
@@ -829,7 +835,8 @@ def extract_arenas() -> list[dict]:
         },
         {
             "id": "hu_immortal", "zone_id": 7316, "name": "狐仙福地", "terrain": "ravine",
-            "ground_art": "res://art/mod/arenas/hu_immortal_ground_art.png",
+            "prop_art": "res://art/mod/props/hu_immortal.png", "prop_size": 73,
+            "ground_art": "res://art/mod/arenas/ink/hu_immortal.png",
             "dao_materials": ["soul", "wood", "star"],
             "opening": {"rank": 4, "stage": 3, "grade": "jia", "capacity": 900},
             "event_title": "荡魂钟鸣", "event_waves": [6, 10, 14, 18, 20],
@@ -837,10 +844,10 @@ def extract_arenas() -> list[dict]:
             "sub_event": "荡魂山坪震波 + 胆石(第6/10/14/18波) + 双倍魂魄底蕴沉淀",
             "prop_name": "胆识结晶石", "prop_icon": "",
             "enemies": [
-                {"name": "轻 swift蟹", "icon": "res://art/mod/enemies/crab_swift.png", "kind": "rush", "hp": 42, "speed": 124},
-                {"name": "针刺蟹", "icon": "res://art/mod/enemies/crab_needle.png", "kind": "shooter", "hp": 52, "speed": 96, "attacks": ["fan"]},
-                {"name": "重甲蟹", "icon": "res://art/mod/enemies/crab_heavy.png", "kind": "tank", "hp": 90, "speed": 74},
-                {"name": "魅蓝电影", "icon": "res://art/mod/enemies/blue_lightning_shadow.png", "kind": "charger", "hp": 115, "speed": 146},
+                {"name": "轻 swift蟹", "icon": "res://art/mod/enemies/crab_swift.png", "kind": "rush", "hp": 36, "speed": 124},
+                {"name": "针刺蟹", "icon": "res://art/mod/enemies/crab_needle.png", "kind": "shooter", "hp": 46, "speed": 96, "attacks": ["fan"]},
+                {"name": "重甲蟹", "icon": "res://art/mod/enemies/crab_heavy.png", "kind": "tank", "hp": 78, "speed": 74},
+                {"name": "魅蓝电影", "icon": "res://art/mod/enemies/blue_lightning_shadow.png", "kind": "charger", "hp": 77, "speed": 146},
             ],
             "boss": "荒兽泥沼蟹", "boss_icon": "res://art/mod/enemies/mud_swamp_crab.png", "accent": "#f0a0c0",
             "boss_attacks": ["ring", "stomp", "slam", "ring"],
@@ -1006,14 +1013,14 @@ def extract_tutorial() -> list[dict]:
         },
         {
             "id": "controls_coop", "nav": "7. 配色与快捷键", "title": "护眼宣纸配色与操作快捷键速查",
-            "subtitle": "三种护眼宣纸主题实时切换，自动保存偏好",
-            "summary": "支持「护眼宣纸黄」「竹青护眼」「玄墨鎏金」三套主题，减少长时间构筑与炼蛊的视觉疲劳。",
+            "subtitle": "五套主题即时预览，自动保存偏好",
+            "summary": "可选择「觅长生·水墨宣纸」「墨玉鎏金」「护眼宣纸黄」「竹青护眼」或「玄墨鎏金」。",
             "sections": [
-                {"heading": "界面配色切换", "body": "在顶栏或宝鉴界面点选「配色」可随时一键在宣纸黄、竹青、玄墨鎏金间平滑切换，所有面板、字体与描边自适应明暗对比。"},
-                {"heading": "全键位速查", "body": "· 移动：WASD / 方向键\n· 切换手动瞄准：M 或按住鼠标左键\n· 碎石回元：R（或开启自动碎石）\n· 主动杀招：Space（优先可用）或 数字键 1~4\n· 圆环炼蛊投料：Space / Enter / 点击投入 · 暂停存档：F5"},
+                {"heading": "界面配色切换", "body": "从标题或蛊师宝鉴进入「配色」，点选画面下方的主题即可切换。也可在 F10 设置中调整画质、触控和战斗界面。"},
+                {"heading": "全键位速查", "body": "WASD 或方向键移动，空格或 Shift 腾挪。左键催蛊，M 切换自发御蛊，右键或 1–4 催招。Q 护体，E 或 C 控敌，F 炼化野蛊。R 元海潮涌，T 碎石，X 越阶强催。Esc 暂停，F5 保存，F9 读取。"},
             ],
             "controls": "F1 随时唤出/关闭教程 · ESC 关闭弹窗/返回",
-            "tip": "祝道友在这方天地开窍破境、炼成无上五转奇蛊！"
+            "tip": "F6 切换战斗界面，F7 切换 2D 与 2.5D。守擂与问道分别存档，Ctrl+F9 可读取问道进度。"
         },
     ]
 

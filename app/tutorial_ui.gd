@@ -42,122 +42,86 @@ func handle_action(act: String, th, ext) -> bool:
 func draw_tutorial(ui: CanvasItem, th, ext, hits: Array, vp: Vector2) -> void:
 	if not tutorial_open:
 		return
-	var chs: Array = ext.tutorial
-	if chs.is_empty():
+	var chapters: Array = ext.tutorial
+	if chapters.is_empty():
 		return
-	chapter_idx = clampi(chapter_idx, 0, chs.size() - 1)
-	ui.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.06, 0.05, 0.04, 0.56), true)
-	var mcs: bool = th.is_mcs()
-	var box: Rect2
-	var side: Rect2
-	var body_r: Rect2
-	if mcs:
-		var outer_b := Rect2(maxf(44.0, (vp.x - 1180.0) * 0.5), 44.0, minf(1180.0, vp.x - 88.0), vp.y - 88.0)
-		var bk: Dictionary = th.draw_book_folio(ui, outer_b)
-		box = bk["full"]
-		var lp: Rect2 = bk["left"]
-		var rp: Rect2 = bk["right"]
-		th.txt(ui, "brush", lp.position + Vector2(12, 32), "蛊师修行手册", 28, th.c("ink_title"))
-		th.txt(ui, "body", lp.position + Vector2(12, 54), "七章凡道修行总纲 · 点选左页章节翻阅", 12, th.c("ink_muted"))
-		th.divider(ui, lp.position.x + 8, lp.end.x - 8, lp.position.y + 68)
-		for i in range(chs.size()):
-			var cdict: Dictionary = chs[i]
-			var r := Rect2(lp.position.x + 12, lp.position.y + 82 + float(i) * 58.0, lp.size.x - 24, 46)
-			th.tab_btn(ui, hits, "tut_ch:%d" % i, r, str(cdict.get("nav", "章 %d" % (i + 1))), i == chapter_idx, true, 14)
-		th.seal_btn(ui, hits, "tut_close", Rect2(rp.end.x - 106, rp.position.y + 4, 98, 34), "合卷 [Esc]", true, 13)
-		body_r = Rect2(rp.position.x + 4, rp.position.y + 42, rp.size.x - 8, rp.size.y - 46)
-	else:
-		box = Rect2(100, 68, vp.x - 200, vp.y - 136)
-		th.panel(ui, box, "bg_card", "border_gold", 1.2)
-		th.frame(ui, box)
-		th.txt(ui, "brush", box.position + Vector2(24, 38), "蛊师修行手册", 26, th.c("ink_title"))
-		th.btn(ui, hits, "tut_close", Rect2(box.position.x + box.size.x - 108, box.position.y + 14, 90, 32), "关闭 [Esc]", false, true, true, 13)
-		th.divider(ui, box.position.x + 20, box.end.x - 20, box.position.y + 50, false)
-		side = Rect2(box.position.x + 18, box.position.y + 56, 198, box.size.y - 74)
-		th.panel(ui, side, "bg_sidebar", "border_warm", 1.2)
-		for i in range(chs.size()):
-			var cdict: Dictionary = chs[i]
-			var r := Rect2(side.position.x + 8, side.position.y + 10 + float(i) * 50.0, side.size.x - 16, 42)
-			th.btn(ui, hits, "tut_ch:%d" % i, r, str(cdict.get("nav", "章 %d" % (i + 1))), i == chapter_idx, true, i == chapter_idx, 13)
-		body_r = Rect2(side.position.x + side.size.x + 14, side.position.y, box.size.x - side.size.x - 50, side.size.y)
-		th.panel(ui, body_r, "bg_card", "border_warm", 1.4)
-	var ch: Dictionary = chs[chapter_idx]
-	var x := body_r.position.x + 22.0
-	var y := body_r.position.y + 34.0
-	var max_w := body_r.size.x - 44.0
+	chapter_idx = clampi(chapter_idx, 0, chapters.size() - 1)
+	var chapter: Dictionary = chapters[chapter_idx]
+	ui.draw_rect(Rect2(Vector2.ZERO, vp), Color("021719af"))
+	var size := Vector2(minf(1240, vp.x - 28), minf(768, vp.y - 22))
+	var book: Dictionary = th.draw_book_folio(ui, Rect2((vp - size) * 0.5, size))
+	var left: Rect2 = book.left
+	var right: Rect2 = book.right
+	var scenes := ["qingmao", "white_bone", "furnace", "hu_immortal", "sancha", "huanglong", "market"]
+	var banner := Rect2(left.position + Vector2(10, 5), Vector2(left.size.x - 20, 110))
+	th.landscape_band(ui, ui.art, banner, scenes[chapter_idx % scenes.size()], "蛊师修行手册", "点选章节翻阅   ·   F1 或 Esc 合卷")
+	var step := (left.size.y - 292) / chapters.size()
+	for i in chapters.size():
+		var row := Rect2(banner.position.x, banner.end.y + 15 + step * i, banner.size.x, step - 7)
+		th.tab_btn(ui, hits, "tut_ch:%d" % i, row, chapters[i].nav, i == chapter_idx, true, 15)
+	var notes := [["操作", chapter.controls], ["贴士", chapter.tip]]
+	for i in notes.size():
+		var note := Rect2(banner.position.x, left.end.y - 153 + i * 76, banner.size.x, 69)
+		th.panel(ui, note, "bg_sidebar", "border_warm", 1.0)
+		th.txt(ui, "ui_bold", note.position + Vector2(12, 25), notes[i][0], 14, th.c("accent"))
+		th.draw_wrapped(ui, "ui", note.position + Vector2(58, 23), note.size.x - 70, notes[i][1], 13, th.c("ink_primary"), 18, 3)
 
-	var f_body := 12 if mcs else 13
-	var lh_body := 16.0 if mcs else 19.0
-	th.txt(ui, "bold", Vector2(x, y), str(ch.get("title", "")), 19 if mcs else 20, th.c("ink_title"))
-	y += 22.0 if mcs else 24.0
-	th.txt(ui, "body", Vector2(x, y), str(ch.get("subtitle", "")), f_body, th.c("accent"))
-	y += 19.0 if mcs else 22.0
-	y = th.draw_wrapped(ui, "body", Vector2(x, y), max_w, str(ch.get("summary", "")), f_body, th.c("ink_primary"), lh_body, 4)
-	y += 4.0 if mcs else 6.0
-
-	for sec in ch.get("sections", []):
-		if y > body_r.position.y + body_r.size.y - (116.0 if mcs else 95.0):
-			break
-		th.txt(ui, "bold", Vector2(x, y), "◆ " + str(sec.get("heading", "")), 14 if mcs else 15, th.c("ink_title"))
-		y += 18.0 if mcs else 20.0
-		y = th.draw_wrapped(ui, "body", Vector2(x + 10, y), max_w - 10, str(sec.get("body", "")), f_body, th.c("ink_primary"), lh_body, 5 if mcs else 6)
-		y += 6.0 if mcs else 8.0
-
-	# Bottom Controls & Tip strip
-	var ctrl_r := Rect2(x, body_r.position.y + body_r.size.y - 84, max_w, 34)
-	th.panel(ui, ctrl_r, "bg_card_alt", "border_warm", 1.0)
-	th.draw_wrapped(ui, "bold", ctrl_r.position + Vector2(10, 21), max_w - 20, "操作：" + str(ch.get("controls", "")), 12, th.c("accent"), 15.0, 2)
-	var tip_r := Rect2(x, body_r.position.y + body_r.size.y - 44, max_w, 34)
-	th.panel(ui, tip_r, "pill_bg", "border_gold", 1.0)
-	th.draw_wrapped(ui, "body", tip_r.position + Vector2(10, 21), max_w - 20, "贴士：" + str(ch.get("tip", "")), 12, th.c("ink_title"), 15.0, 2)
+	var x := right.position.x + 15
+	var width := right.size.x - 30
+	th.txt(ui, "ui_bold", Vector2(x, right.position.y + 28), "第 %d 章    /    共 %d 章" % [chapter_idx + 1, chapters.size()], 14, th.c("accent"))
+	th.seal_btn(ui, hits, "tut_close", Rect2(right.end.x - 128, right.position.y + 3, 115, 36), "合卷 [Esc]", true, 14)
+	th.txt(ui, "brush", Vector2(x, right.position.y + 77), chapter.title, 23, th.c("ink_title"))
+	th.txt(ui, "ui_bold", Vector2(x, right.position.y + 103), chapter.subtitle, 14, th.c("accent"))
+	th.divider(ui, x, x + width, right.position.y + 119, false)
+	var y: float = th.draw_wrapped(ui, "ui", Vector2(x, right.position.y + 146), width, chapter.summary, 14, th.c("ink_primary"), 19)
+	for section in chapter.sections:
+		y += 13.0
+		ui.art.diamond(ui, Vector2(x + 6, y - 5), 4.5, th.c("accent"), true)
+		th.txt(ui, "bold", Vector2(x + 20, y), section.heading, 16, th.c("ink_title"))
+		y = th.draw_wrapped(ui, "ui", Vector2(x, y + 23), width, section.body, 14, th.c("ink_primary"), 19)
 
 
 func draw_theme_picker(ui: CanvasItem, th, hits: Array, vp: Vector2) -> void:
 	if not theme_picker_open:
 		return
-	ui.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.05, 0.04, 0.03, 0.52), true)
-	var mcs: bool = th.is_mcs()
-	var box: Rect2
-	if mcs:
-		box = th.draw_scroll_h(ui, Rect2((vp.x - 1060.0) * 0.5, (vp.y - 410.0) * 0.5, 1060.0, 410.0))
-	else:
-		box = Rect2((vp.x - 860.0) * 0.5, (vp.y - 300.0) * 0.5, 860.0, 300.0)
-		th.panel(ui, box, "bg_card", "border_gold", 1.2)
-		th.frame(ui, box)
-	th.txt(ui, "brush", box.position + Vector2(18, 36), "界面配色", 26, th.c("ink_title"))
-	th.txt(ui, "body", box.position + Vector2(138, 34), "五套典藏仙侠主题 · 实时切换持久生效", 12, th.c("ink_muted"))
-	th.divider(ui, box.position.x + 18, box.end.x - 18, box.position.y + 50)
-
+	ui.draw_rect(Rect2(Vector2.ZERO, vp), Color("061d23ac"))
+	var size := Vector2(1100, 412)
+	var box := Rect2(((vp - size) * 0.5).floor(), size)
+	th.panel(ui, box, "bg_card", "border_gold", 1.5)
+	th.landscape_band(ui, ui.art, Rect2(box.position, Vector2(box.size.x, 87)),
+		"huanglong", "界面配色", "选择下方样式，立即预览并保存。")
 	var cur_p: String = str(th.config.get("preset", th.DEFAULT_PRESET))
-	var px := box.position.x + 18.0
-	var count: int = maxi(1, th.order.size())
-	var bw := (box.size.x - 36.0 - 10.0 * (count - 1)) / count
-	for i in range(th.order.size()):
-		var pid: String = str(th.order[i])
-		var r := Rect2(px + float(i) * (bw + 10.0), box.position.y + 64.0, bw, 138.0)
-		var pinfo: Dictionary = th.presets.get(pid, {})
-		var bg_c := Color.html(str(pinfo.get("bg_paper", "#f3ecdc")))
-		var card_c := Color.html(str(pinfo.get("bg_card", "#faf6ec")))
-		var gold_c := Color.html(str(pinfo.get("border_gold", "#b59049")))
-		var acc_c := Color.html(str(pinfo.get("accent", "#2f8f6e")))
-		var ink_c := Color.html(str(pinfo.get("ink_primary", "#2b2318")))
-		var is_cur := (pid == cur_p)
-		ui.draw_rect(r, bg_c, true)
-		ui.draw_rect(Rect2(r.position.x + 8, r.position.y + 8, r.size.x - 16, 44), card_c, true)
-		ui.draw_rect(Rect2(r.position.x + 8, r.position.y + 8, r.size.x - 16, 44), gold_c, false, 1.0)
-		ui.draw_rect(Rect2(r.position.x + 14, r.position.y + 14, r.size.x - 28, 9), acc_c, true)
-		ui.draw_rect(Rect2(r.position.x + 14, r.position.y + 29, (r.size.x - 28) * 0.58, 6), Color(ink_c, 0.55), true)
-		ui.draw_rect(Rect2(r.position.x + 14, r.position.y + 40, (r.size.x - 28) * 0.36, 5), Color(gold_c, 0.78), true)
-		ui.draw_rect(r, th.c("cinnabar") if (is_cur and mcs) else (th.c("accent") if is_cur else gold_c), false, 2.5 if is_cur else 1.4)
-		if is_cur:
-			th.corner_ticks(ui, r, gold_c, 6.0)
-		th.txt(ui, "bold", r.position + Vector2(10, 82), str(pinfo.get("label", pid)), 13, ink_c)
-		th.txt(ui, "body", r.position + Vector2(10, 108), "★ 当前启用" if is_cur else "点击切换", 11, acc_c)
+	var count := maxi(1, th.order.size())
+	var bw := (box.size.x - 48.0 - 12.0 * (count - 1)) / count
+	for i in th.order.size():
+		var pid := str(th.order[i])
+		var r := Rect2(box.position + Vector2(24 + i * (bw + 12), 112), Vector2(bw, 210))
+		var info: Dictionary = th.presets.get(pid, {})
+		var paper := Color.html(str(info.get("bg_paper", "#f3ecdc")))
+		var card := Color.html(str(info.get("bg_card", "#faf6ec")))
+		var gold := Color.html(str(info.get("border_gold", "#b59049")))
+		var accent := Color.html(str(info.get("accent", "#2f8f6e")))
+		var ink := Color.html(str(info.get("ink_primary", "#2b2318")))
+		var selected := pid == cur_p
+		var hot := "pointer" in ui and r.has_point(ui.pointer)
+		var edge := accent if selected or hot else gold
+		ui.draw_rect(r, paper)
+		ui.draw_rect(r, edge, false, 3.0 if selected else 1.5)
+		var sample := Rect2(r.position + Vector2(10, 10), Vector2(bw - 20, 106))
+		ui.draw_rect(sample, card)
+		ui.art.landscape(ui, "qingmao", sample)
+		ui.art.fade(ui, sample, Color(paper, 0.04), Color(paper, 0.95))
+		ui.draw_rect(sample, gold, false, 1)
+		th.txt_center(ui, "brush", Rect2(r.position + Vector2(6, 119), Vector2(bw - 12, 36)),
+			str(info.get("label", pid)), 19, ink)
+		var button := Rect2(r.position + Vector2(20, 160), Vector2(bw - 40, 34))
+		th.plaque(ui, button, accent if selected or hot else card, edge)
+		var on_accent := Color("142220") if accent.get_luminance() > 0.38 else Color("fff8e9")
+		th.txt_center(ui, "ui_bold", button, "当前启用" if selected else "选用", 14, on_accent if selected or hot else ink)
 		hits.append({"id": "theme_preset:%s" % pid, "rect": r, "enabled": true})
-
-	var fy_t := box.end.y - 46.0
-	th.tab_btn(ui, hits, "theme_reset", Rect2(box.position.x + 18, fy_t, 150, 38), "恢复默认", false, true, 13)
-	th.seal_btn(ui, hits, "theme_close", Rect2(box.end.x - 154, fy_t, 136, 38), "完成 [Esc]", true, 14)
+	var fy := box.end.y - 63.0
+	th.tab_btn(ui, hits, "theme_reset", Rect2(box.position.x + 24, fy, 150, 40), "恢复默认", false, true, 14)
+	th.seal_btn(ui, hits, "theme_close", Rect2(box.end.x - 174, fy, 150, 40), "完成 [Esc]", true, 15)
 
 
 func draw_settings(ui: CanvasItem, th, disp, detail: int, detail_names: Array, show_fx: bool,
@@ -165,34 +129,20 @@ func draw_settings(ui: CanvasItem, th, disp, detail: int, detail_names: Array, s
 	if not settings_open or disp == null:
 		return
 	ui.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.05, 0.04, 0.03, 0.58), true)
-	var mcs: bool = th.is_mcs()
-	var box: Rect2
-	var pad := 16.0 if mcs else 32.0
-	if mcs:
-		var sw_s := minf(1140.0, vp.x - 36.0)
-		var sh_s := minf(752.0, vp.y - 24.0)
-		box = th.draw_scroll_h(ui, Rect2((vp.x - sw_s) * 0.5, (vp.y - sh_s) * 0.5, sw_s, sh_s))
-	else:
-		var bw := minf(920.0, vp.x - 48.0)
-		var bh := minf(604.0, vp.y - 44.0)
-		box = Rect2((vp.x - bw) * 0.5, (vp.y - bh) * 0.5, bw, bh)
-		th.panel(ui, box, "bg_card", "border_gold", 1.2)
-		th.frame(ui, box)
-
+	var size := Vector2(minf(1116.0, vp.x - 44.0), minf(718.0, vp.y - 24.0))
+	var box := Rect2(((vp - size) * 0.5).floor(), size)
+	th.panel(ui, box, "bg_card", "border_gold", 1.5)
+	var pad := 25.0
 	var inner_w := box.size.x - pad * 2.0
 	var x0 := box.position.x + pad
-	var y := box.position.y + (10.0 if mcs else 22.0)
-
-	# Header
-	th.txt(ui, "brush", Vector2(x0, y + 20), "画面与显示设置", 28, th.c("ink_title"))
-	var root_win: Window = ui.get_window() if ui.has_method("get_window") else null
+	var y := box.position.y + 106.0
+	var root_win: Window = ui.get_window()
 	var scr: Vector2i = disp.screen_size(root_win)
 	var cur_sz: Vector2i = disp.current_render_size(root_win)
 	var rec_sz: Vector2i = disp.recommended_resolution(root_win)
-	var info_pill := Rect2(x0 + 216, y + 2, 370, 24)
-	th.pill(ui, info_pill, "显示器 %d×%d · 当前渲染 %d×%d" % [scr.x, scr.y, cur_sz.x, cur_sz.y], th.c("accent"), 11)
-	th.btn(ui, hits, "settings_close", Rect2(box.end.x - pad - 102, y - 2, 102, 32), "关闭 [Esc]", false, true, false, 12)
-	th.divider(ui, x0, box.end.x - pad, y + 40)
+	var info := "显示器 %d × %d    ·    当前渲染 %d × %d" % [scr.x, scr.y, cur_sz.x, cur_sz.y]
+	th.landscape_band(ui, ui.art, Rect2(box.position, Vector2(box.size.x, 84)), "white_bone", "画面与显示设置", info)
+	th.btn(ui, hits, "settings_close", Rect2(box.end.x - pad - 130, box.position.y + 22, 130, 40), "关闭 [Esc]", false, true, false, 14)
 
 	var is_mob: bool = disp.is_mobile()
 	var touch_mode := "auto"
@@ -202,12 +152,11 @@ func draw_settings(ui: CanvasItem, th, disp, detail: int, detail_names: Array, s
 
 	if is_mob:
 		# Mobile: Replace desktop Window Mode & Resolution grid with Touch & Control card
-		y += 54.0
 		var mc := Rect2(x0, y, inner_w, 248.0)
 		th.panel(ui, mc, "bg_sidebar", "border_gold", 1.2)
 		ui.draw_rect(Rect2(mc.position.x + 1, mc.position.y + 1, mc.size.x - 2, 3.0), th.c("accent"), true)
 		th.txt(ui, "bold", mc.position + Vector2(18, 28), "安卓触控与操控设置", 15, th.c("ink_title"))
-		th.txt(ui, "body", mc.position + Vector2(18, 52), "系统返回键可关闭弹窗 / 暂停战斗；切后台时自动暂停并保存当前进度。", 12, th.c("ink_muted"))
+		th.txt(ui, "ui", mc.position + Vector2(18, 52), "系统返回键可关闭弹窗 / 暂停战斗；切后台时自动暂停并保存当前进度。", 12, th.c("ink_muted"))
 		var mx0 := mc.position.x + 18.0
 		var mw_in := mc.size.x - 36.0
 		var my := mc.position.y + 72.0
@@ -218,30 +167,29 @@ func draw_settings(ui: CanvasItem, th, disp, detail: int, detail_names: Array, s
 			var tid := str(tm_opts[ti][0])
 			var tsel := (touch_mode == tid)
 			th.btn(ui, hits, "set_touch_mode:%s" % tid, Rect2(mx0 + 92.0 + float(ti) * (tm_w + 8.0), my, tm_w, 40.0),
-				str(tm_opts[ti][1]), tsel, true, tsel, 12)
+				str(tm_opts[ti][1]), tsel, true, tsel, 13)
 		my += 58.0
 		th.txt(ui, "bold", Vector2(mx0, my + 24), "默认御蛊", 13, th.c("ink_primary"))
 		var aim_w := (mw_in - 92.0 - 12.0) * 0.5
 		th.btn(ui, hits, "hud_aim", Rect2(mx0 + 92.0, my, aim_w, 40.0),
-			"自发御蛊（推荐触控）" + ("  ✓" if not aim_guigu else ""), not aim_guigu, true, not aim_guigu, 12)
+			"自发御蛊（推荐触控）" + ("  ✓" if not aim_guigu else ""), not aim_guigu, true, not aim_guigu, 13)
 		th.btn(ui, hits, "hud_aim", Rect2(mx0 + 92.0 + aim_w + 12.0, my, aim_w, 40.0),
-			"心念御蛊（右半屏瞄准）" + ("  ✓" if aim_guigu else ""), aim_guigu, true, aim_guigu, 12)
+			"心念御蛊（右半屏瞄准）" + ("  ✓" if aim_guigu else ""), aim_guigu, true, aim_guigu, 13)
 		my += 52.0
 		th.txt(ui, "bold", Vector2(mx0, my + 24), "渲染模式", 13, th.c("ink_primary"))
 		var r_sel_vp: bool = (str(disp.mobile_render_mode) == "viewport")
 		th.btn(ui, hits, "disp_mobile_render:viewport", Rect2(mx0 + 92.0, my, aim_w, 38.0),
-			"性能 800p（省电稳帧）" + ("  ✓" if r_sel_vp else ""), r_sel_vp, true, r_sel_vp, 12)
+			"性能 800p（省电稳帧）" + ("  ✓" if r_sel_vp else ""), r_sel_vp, true, r_sel_vp, 13)
 		th.btn(ui, hits, "disp_mobile_render:native", Rect2(mx0 + 92.0 + aim_w + 12.0, my, aim_w, 38.0),
-			"原生高分（画面更锐）" + ("  ✓" if not r_sel_vp else ""), not r_sel_vp, true, not r_sel_vp, 12)
+			"原生高分（画面更锐）" + ("  ✓" if not r_sel_vp else ""), not r_sel_vp, true, not r_sel_vp, 13)
 		my += 48.0
-		th.txt(ui, "body", Vector2(mx0, my + 10), "提示：非战斗界面全部支持单指点选；战斗中左手拖动摇杆走位，右手点击技能与炼化。", 11, th.c("ink_muted"))
+		th.txt(ui, "ui", Vector2(mx0, my + 10), "提示：非战斗界面全部支持单指点选；战斗中左手拖动摇杆走位，右手点击技能与炼化。", 13, th.c("ink_muted"))
 		y += 248.0 + 16.0
 	else:
 		# Section 1: Window Mode
-		y += 54.0
 		th.txt(ui, "bold", Vector2(x0, y + 12), "显示模式", 14, th.c("ink_title"))
-		th.txt(ui, "body", Vector2(x0 + 78, y + 12), "快捷键 F11 或 Alt+Enter 可在任意界面一键切换全屏 / 窗口", 11, th.c("ink_muted"))
-		y += 22.0
+		th.txt(ui, "ui", Vector2(x0 + 78, y + 12), "快捷键 F11 或 Alt+Enter 可在任意界面一键切换全屏 / 窗口", 13, th.c("ink_muted"))
+		y += 26.0
 		var m_gap := 12.0
 		var m_w := (inner_w - m_gap * 2.0) / 3.0
 		for mi in range(disp.WINDOW_MODES.size()):
@@ -254,14 +202,14 @@ func draw_settings(ui: CanvasItem, th, disp, detail: int, detail_names: Array, s
 				th.corner_ticks(ui, mr, th.c("border_gold"), 6.0)
 
 		# Section 2: Resolution Presets (2 x 5 Grid)
-		y += 58.0
+		y += 64.0
 		th.txt(ui, "bold", Vector2(x0, y + 12), "窗口分辨率", 14, th.c("ink_title"))
-		th.txt(ui, "body", Vector2(x0 + 92, y + 12), "点击预设即时切换并居中 · 支持自由拖拽窗口边缘缩放 · 全屏时自动原生高清渲染", 11, th.c("ink_muted"))
-		y += 22.0
+		th.txt(ui, "ui", Vector2(x0 + 92, y + 12), "点击预设即时切换并居中 · 支持自由拖拽窗口边缘缩放 · 全屏时自动原生高清渲染", 13, th.c("ink_muted"))
+		y += 26.0
 		var cols := 5
 		var r_gap := 10.0
 		var r_w := (inner_w - r_gap * float(cols - 1)) / float(cols)
-		var r_h := 56.0
+		var r_h := 62.0
 		for ri in range(disp.RESOLUTIONS.size()):
 			var res_item: Dictionary = disp.RESOLUTIONS[ri]
 			var rw := int(res_item["w"])
@@ -289,7 +237,7 @@ func draw_settings(ui: CanvasItem, th, disp, detail: int, detail_names: Array, s
 				tag_s = "推荐窗口 · " + tag_s.split(" ")[0]
 			elif exceeds:
 				tag_s = "高于本屏"
-			th.txt(ui, "body", rr.position + Vector2(12, 44), tag_s, 10,
+			th.txt(ui, "ui", rr.position + Vector2(12, 44), tag_s, 12,
 				th.c("accent") if (is_sel or is_native or is_rec) else th.c("ink_muted"))
 			hits.append({"id": "disp_res:%dx%d" % [rw, rh], "rect": rr, "enabled": true})
 
@@ -297,7 +245,7 @@ func draw_settings(ui: CanvasItem, th, disp, detail: int, detail_names: Array, s
 		y += r_h * 2.0 + 26.0
 	var card_gap := 16.0
 	var card_w := (inner_w - card_gap) * 0.5
-	var card_h := 214.0 if not is_mob else 204.0
+	var card_h := 250.0 if not is_mob else 230.0
 
 	# Left Card: Aspect Ratio, VSync, FPS Cap
 	var lc := Rect2(x0, y, card_w, card_h)
@@ -313,35 +261,35 @@ func draw_settings(ui: CanvasItem, th, disp, detail: int, detail_names: Array, s
 		var a_item: Dictionary = disp.ASPECT_MODES[ai]
 		var aid := str(a_item["id"])
 		var a_sel: bool = (str(disp.aspect_mode) == aid)
-		th.btn(ui, hits, "disp_aspect:%s" % aid, Rect2(lx + float(ai) * (aw + 8.0), ly, aw, 34), str(a_item["label"]), a_sel, true, a_sel, 12)
+		th.btn(ui, hits, "disp_aspect:%s" % aid, Rect2(lx + float(ai) * (aw + 8.0), ly, aw, 34), str(a_item["label"]), a_sel, true, a_sel, 13)
 
-	ly += 46.0
-	th.btn(ui, hits, "disp_vsync", Rect2(lx, ly, lw_in, 34), "垂直同步 (VSync)：" + ("已开启（防撕裂）" if disp.vsync else "已关闭（低延迟）"), disp.vsync, true, false, 12)
+	ly += 51.0
+	th.btn(ui, hits, "disp_vsync", Rect2(lx, ly, lw_in, 34), "垂直同步 (VSync)：" + ("已开启（防撕裂）" if disp.vsync else "已关闭（低延迟）"), disp.vsync, true, false, 13)
 
-	ly += 46.0
-	th.txt(ui, "body", Vector2(lx, ly + 10), "帧率上限", 11, th.c("ink_muted"))
+	ly += 51.0
+	th.txt(ui, "ui", Vector2(lx, ly + 10), "帧率上限", 13, th.c("ink_muted"))
 	var fw := (lw_in - 62.0 - 18.0) / 4.0
 	for fi in range(disp.FPS_CAPS.size()):
 		var fv: int = int(disp.FPS_CAPS[fi])
 		var flbl := "%d" % fv if fv > 0 else "不限"
 		var f_sel: bool = (int(disp.fps_cap) == fv)
-		th.btn(ui, hits, "disp_fps:%d" % fv, Rect2(lx + 62.0 + float(fi) * (fw + 6.0), ly - 6, fw, 32), flbl, f_sel, true, f_sel, 12)
+		th.btn(ui, hits, "disp_fps:%d" % fv, Rect2(lx + 62.0 + float(fi) * (fw + 6.0), ly - 6, fw, 32), flbl, f_sel, true, f_sel, 13)
 
 	var hud_names := preload("res://app/battle_hud.gd").LABELS
-	ly += 33.0
-	th.txt(ui, "body", Vector2(lx, ly + 19), "战斗 HUD", 11, th.c("ink_muted"))
+	ly += 40.0
+	th.txt(ui, "ui", Vector2(lx, ly + 19), "战斗界面", 13, th.c("ink_muted"))
 	var hud_width := (lw_in - 68.0 - 12.0) / float(hud_names.size())
 	for i in hud_names.size():
 		var active := i == hud_layout
 		th.btn(ui, hits, "set_hud_layout:%d" % i,
-			Rect2(lx + 68.0 + i * (hud_width + 6.0), ly, hud_width, 29),
-			hud_names[i], active, true, active, 11)
+			Rect2(lx + 68.0 + i * (hud_width + 6.0), ly, hud_width, 34),
+			hud_names[i], active, true, active, 13)
 
 	# Right Card: Battle Detail, FX, Audio/BGM, Theme Shortcut
 	var rc := Rect2(x0 + card_w + card_gap, y, card_w, card_h)
 	th.panel(ui, rc, "bg_sidebar", "border_warm", 1.2)
 	ui.draw_rect(Rect2(rc.position.x + 1, rc.position.y + 1, rc.size.x - 2, 3.0), th.c("border_gold"), true)
-	th.txt(ui, "bold", rc.position + Vector2(16, 24), "画质、声乐与主题", 14, th.c("ink_title"))
+	th.txt(ui, "bold", rc.position + Vector2(16, 24), "画质、声音与主题", 14, th.c("ink_title"))
 
 	var rx := rc.position.x + 16.0
 	var rw_in := rc.size.x - 32.0
@@ -350,44 +298,44 @@ func draw_settings(ui: CanvasItem, th, disp, detail: int, detail_names: Array, s
 	var dw := (rw_in - float(d_cnt - 1) * 8.0) / float(d_cnt)
 	for di in range(d_cnt):
 		var d_sel := (detail == di)
-		th.btn(ui, hits, "set_detail:%d" % di, Rect2(rx + float(di) * (dw + 8.0), ry, dw, 32), "画质 · " + str(detail_names[di]), d_sel, true, d_sel, 12)
+		th.btn(ui, hits, "set_detail:%d" % di, Rect2(rx + float(di) * (dw + 8.0), ry, dw, 32), "画质 · " + str(detail_names[di]), d_sel, true, d_sel, 13)
 
-	ry += 38.0
+	ry += 42.0
 	var tri_w := (rw_in - 12.0) / 3.0
 	var sound_on: bool = ui.combat_audio.enabled if "combat_audio" in ui else true
 	var depth_on: bool = ui.brotato.depth_25d if ("brotato" in ui and ui.brotato != null) else true
-	th.btn(ui, hits, "toggle_fx", Rect2(rx, ry, tri_w, 32), "特效 [V] · " + ("开" if show_fx else "关"), show_fx, true, false, 11)
-	th.btn(ui, hits, "toggle_audio", Rect2(rx + tri_w + 6.0, ry, tri_w, 32), "音效 [B] · " + ("开" if sound_on else "关"), sound_on, true, false, 11)
-	th.btn(ui, hits, "toggle_25d", Rect2(rx + (tri_w + 6.0) * 2.0, ry, tri_w, 32), "2.5D [F7] · " + ("开" if depth_on else "关"), depth_on, true, depth_on, 11)
+	th.btn(ui, hits, "toggle_fx", Rect2(rx, ry, tri_w, 32), "特效 [V] · " + ("开" if show_fx else "关"), show_fx, true, false, 13)
+	th.btn(ui, hits, "toggle_audio", Rect2(rx + tri_w + 6.0, ry, tri_w, 32), "音效 [B] · " + ("开" if sound_on else "关"), sound_on, true, false, 13)
+	th.btn(ui, hits, "toggle_25d", Rect2(rx + (tri_w + 6.0) * 2.0, ry, tri_w, 32), "2.5D [F7] · " + ("开" if depth_on else "关"), depth_on, true, depth_on, 13)
 
-	ry += 38.0
+	ry += 42.0
 	var bgm_on: bool = ui.bgm_player.enabled if ("bgm_player" in ui and ui.bgm_player != null) else true
 	var bgm_vol: int = ui.bgm_player.volume_percent if ("bgm_player" in ui and ui.bgm_player != null) else 60
 	var bgm_btn_w := 124.0
-	th.btn(ui, hits, "toggle_bgm", Rect2(rx, ry, bgm_btn_w, 32), "音乐 [F8] · " + ("开" if bgm_on else "关"), bgm_on, true, false, 11)
+	th.btn(ui, hits, "toggle_bgm", Rect2(rx, ry, bgm_btn_w, 32), "音乐 [F8] · " + ("开" if bgm_on else "关"), bgm_on, true, false, 13)
 	var vol_steps: Array[int] = [20, 40, 60, 80, 100]
 	var vx0 := rx + bgm_btn_w + 6.0
 	var vw := (rw_in - bgm_btn_w - 6.0 - float(vol_steps.size() - 1) * 4.0) / float(vol_steps.size())
 	for vi in range(vol_steps.size()):
 		var vv: int = vol_steps[vi]
 		var v_sel: bool = bgm_on and (bgm_vol == vv)
-		th.btn(ui, hits, "bgm_vol:%d" % vv, Rect2(vx0 + float(vi) * (vw + 4.0), ry, vw, 32), "%d%%" % vv, v_sel, true, v_sel, 11)
+		th.btn(ui, hits, "bgm_vol:%d" % vv, Rect2(vx0 + float(vi) * (vw + 4.0), ry, vw, 32), "%d%%" % vv, v_sel, true, v_sel, 13)
 
-	ry += 38.0
+	ry += 42.0
 	var cur_theme_lbl: String = th.preset_label(str(th.config.get("preset", th.DEFAULT_PRESET)))
-	th.btn(ui, hits, "open_theme_from_settings", Rect2(rx, ry, rw_in, 30 if not is_mob else 34), "界面主题配色（当前：%s） →" % cur_theme_lbl, false, true, false, 12)
+	th.btn(ui, hits, "open_theme_from_settings", Rect2(rx, ry, rw_in, 30 if not is_mob else 34), "界面主题配色（当前：%s） →" % cur_theme_lbl, false, true, false, 13)
 
 	if not is_mob:
-		ry += 35.0
-		th.txt(ui, "body", Vector2(rx, ry + 17), "触控摇杆", 11, th.c("ink_muted"))
+		ry += 41.0
+		th.txt(ui, "ui", Vector2(rx, ry + 17), "触控摇杆", 13, th.c("ink_muted"))
 		var tm_items := [["auto", "自动"], ["on", "开启"], ["off", "关闭"]]
 		var t_w := (rw_in - 64.0 - 12.0) / 3.0
 		for ti in range(tm_items.size()):
 			var tid := str(tm_items[ti][0])
 			var t_sel := (touch_mode == tid)
 			th.btn(ui, hits, "set_touch_mode:%s" % tid,
-				Rect2(rx + 64.0 + float(ti) * (t_w + 6.0), ry, t_w, 25),
-				str(tm_items[ti][1]), t_sel, true, t_sel, 11)
+				Rect2(rx + 64.0 + float(ti) * (t_w + 6.0), ry, t_w, 30),
+				str(tm_items[ti][1]), t_sel, true, t_sel, 13)
 
 	# Footer Actions
 	var fy := box.end.y - 54.0
@@ -397,5 +345,5 @@ func draw_settings(ui: CanvasItem, th, disp, detail: int, detail_names: Array, s
 	var bgm_lbl: String = ui.bgm_player.current_label() if ("bgm_player" in ui and ui.bgm_player != null) else "无配乐"
 	var pill_x := x0 + 332.0
 	var pill_w := maxf(160.0, (box.end.x - pad - 154.0) - pill_x - 10.0)
-	th.pill(ui, Rect2(pill_x, fy + 6.0, pill_w, 26.0), "♪ 配乐：" + bgm_lbl, th.c("accent") if bgm_on else th.c("ink_muted"), 11)
+	th.pill(ui, Rect2(pill_x, fy + 6.0, pill_w, 26.0), "♪ 配乐：" + bgm_lbl, th.c("accent") if bgm_on else th.c("ink_muted"), 13)
 	th.btn(ui, hits, "settings_close", Rect2(box.end.x - pad - 150, fy, 150, 38), "完成 [Esc]", true, true, true, 14)

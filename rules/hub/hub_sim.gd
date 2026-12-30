@@ -7,7 +7,7 @@ const RUN_STATE = preload("res://rules/brotato/run_state.gd")
 const ARENA_SIM = preload("res://rules/brotato/arena_sim.gd")
 
 const HUB_SIZE := Vector2(1920.0, 1080.0)
-const HUB_GROUND_TEX := "res://art/mod/hub/hub_ground.png"
+const HUB_GROUND_TEX := "res://art/mod/hub/courtyard.png"
 const HUB_DUMMY_TEX := "res://art/mod/hub/hub_training_dummy.png"
 const DPS_WINDOW_SEC := 5.0
 const DUMMY_CENTER := Vector2(960.0, 724.0)
@@ -27,7 +27,7 @@ const STATION_DEFS := [
 	{
 		"id": "portal_survival",
 		"title": "秘境守擂门",
-		"subtitle": "土豆兄弟 · 20 波限时生存",
+		"subtitle": "二十波限时生存",
 		"pos": Vector2(632.0, 232.0),
 		"tex": "res://art/mod/hub/hub_portal_survival.png",
 		"draw_w": 248.0,
@@ -39,7 +39,7 @@ const STATION_DEFS := [
 	{
 		"id": "portal_dungeon",
 		"title": "问道闯关门",
-		"subtitle": "南疆问道 · 即将开启",
+		"subtitle": "南疆问道 · 四章四十房",
 		"pos": Vector2(1288.0, 232.0),
 		"tex": "res://art/mod/hub/hub_portal_dungeon.png",
 		"draw_w": 252.0,
