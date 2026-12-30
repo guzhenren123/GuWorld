@@ -335,6 +335,47 @@ func draw_scroll_h(ui: CanvasItem, r: Rect2, tint := Color.WHITE) -> Rect2:
 	return r.grow(-20.0)
 
 
+# The expedition scroll has the same writing area in every palette. Keep the
+# wooden rollers separate so a taller sheet doesn't stretch the decorations.
+func draw_expedition_scroll(ui: CanvasItem, vp: Vector2) -> Rect2:
+	var extent := vp.min(Vector2(1440, 900))
+	var origin := (vp - extent) * 0.5
+	return draw_scroll_sheet(ui, Rect2(origin, extent))
+
+
+func draw_scroll_sheet(ui: CanvasItem, bounds: Rect2) -> Rect2:
+	var extent := bounds.size
+	var origin := bounds.position
+	var paper := Rect2(origin + Vector2(48, 30), extent - Vector2(96, 60))
+	var texture := ui_tex("scroll_horizontal")
+	var base := c("bg_card")
+	ui.draw_rect(paper.grow(5), Color(0.03, 0.02, 0.01, 0.28))
+	ui.draw_rect(paper, base)
+	if texture != null:
+		var size := texture.get_size()
+		var src := Rect2(size * Vector2(0.1, 0.22), size * Vector2(0.8, 0.56))
+		ui.draw_texture_rect_region(texture, paper, src, Color(1, 1, 1, 0.6 if is_mcs() else 0.04))
+		var roller := Rect2(4, origin.y, 54, extent.y)
+		for side in 2:
+			roller.position.x = origin.x + (4 if side == 0 else extent.x - 58)
+			var strip := Rect2(size.x * 0.9525 * side, 0, size.x * 0.0475, size.y)
+			ui.draw_texture_rect_region(texture, roller, strip)
+	var mountains := ui_tex("bg_ink_mountain")
+	if mountains != null:
+		var wash := paper.grow_individual(-10, -paper.size.y * 0.5, -10, 0)
+		var tint := Color(1, 1, 1, 0.36 if is_mcs() else 0.18) if is_light() else Color(c("accent"), 0.065)
+		var clear := Color(tint, 0)
+		ui.draw_polygon(PackedVector2Array([wash.position, Vector2(wash.end.x, wash.position.y),
+				wash.end, Vector2(wash.position.x, wash.end.y)]),
+			PackedColorArray([clear, clear, tint, tint]),
+			PackedVector2Array([Vector2(0, 0.4), Vector2(1, 0.4), Vector2.ONE, Vector2(0, 1)]), mountains)
+	var edge := paper.grow_individual(-16, -12, -16, -12)
+	ui.draw_rect(edge, Color(c("border_gold"), 0.72), false, 1)
+	ui.draw_rect(edge.grow(4), Color(c("border_gold"), 0.35), false, 1)
+	corner_ticks(ui, edge, c("border_gold"), 17)
+	return edge.grow_individual(-18, -11, -18, -14)
+
+
 func draw_scroll_v(ui: CanvasItem, r: Rect2, tint := Color.WHITE) -> Rect2:
 	var tex := ui_tex("scroll_vertical")
 	if is_mcs() and tex != null:
@@ -523,6 +564,18 @@ func ui_text_color(role: String) -> Color:
 	return c("ink_primary") if pair.is_empty() else pair[0 if is_light() else 1]
 
 
+func accent_ink() -> Color:
+	# The button fill can be dark even on a dark theme (e.g. obsidian gold).
+	var ink := c("accent_pressed" if is_light() else "accent")
+	var paper := c("bg_card").srgb_to_linear().get_luminance() + 0.05
+	for i in 4:
+		var lum := ink.srgb_to_linear().get_luminance() + 0.05
+		if maxf(lum, paper) >= 4.5 * minf(lum, paper):
+			return ink
+		ink = ink.lerp(c("ink_primary"), 0.3)
+	return c("ink_primary")
+
+
 func readable_accent(col: Color) -> Color:
 	if is_light():
 		var l := _lum(col)
@@ -618,6 +671,11 @@ func txt(ui: CanvasItem, kind: String, pos: Vector2, s: String, fsize: int, col:
 	ui.draw_string(font(kind), pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, col)
 
 
+func txt_right(ui: CanvasItem, kind: String, end: Vector2, s: String, fsize: int, col: Color) -> void:
+	var width := font(kind).get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x
+	txt(ui, kind, end - Vector2(width, 0), s, fsize, col)
+
+
 func txt_center(ui: CanvasItem, kind: String, r: Rect2, s: String, fsize: int, col: Color, outline: Color = Color.TRANSPARENT) -> void:
 	if s.is_empty() or not r.has_area():
 		return
@@ -630,10 +688,10 @@ func txt_center(ui: CanvasItem, kind: String, r: Rect2, s: String, fsize: int, c
 		if width > r.size.x:
 			s = fit_line(fnt, s, size, r.size.x)
 			width = fnt.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-	var pos := r.get_center() + Vector2(-width * 0.5, size * 0.35)
+	var pos := (r.get_center() + Vector2(-width * 0.5, size * 0.35)).round()
 	if outline.a > 0.0:
-		ui.draw_string_outline(fnt, pos.round(), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 3, outline)
-	ui.draw_string(fnt, pos.round(), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
+		ui.draw_string_outline(fnt, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 3, outline)
+	txt(ui, kind, pos, s, size, col)
 
 
 func fit_line(fnt: Font, s: String, size: int, limit: float) -> String:
@@ -690,9 +748,9 @@ func draw_wrapped(ui: CanvasItem, kind: String, pos: Vector2, max_w: float, text
 			var test := line + tok
 			if line != "" and fnt.get_string_size(test, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x > max_w:
 				if drawn + 1 >= max_lines:
-					ui.draw_string(fnt, Vector2(pos.x, y), fit_line(fnt, line + "…", fsize, max_w), HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, col)
+					txt(ui, kind, Vector2(pos.x, y), fit_line(fnt, line + "…", fsize, max_w), fsize, col)
 					return y + line_h
-				ui.draw_string(fnt, Vector2(pos.x, y), line, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, col)
+				txt(ui, kind, Vector2(pos.x, y), line, fsize, col)
 				y += line_h
 				drawn += 1
 				line = tok
@@ -700,9 +758,9 @@ func draw_wrapped(ui: CanvasItem, kind: String, pos: Vector2, max_w: float, text
 				line = test
 		if line != "":
 			if drawn + 1 >= max_lines and pi + 1 < paragraphs.size():
-				ui.draw_string(fnt, Vector2(pos.x, y), fit_line(fnt, line + "…", fsize, max_w), HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, col)
+				txt(ui, kind, Vector2(pos.x, y), fit_line(fnt, line + "…", fsize, max_w), fsize, col)
 				return y + line_h
-			ui.draw_string(fnt, Vector2(pos.x, y), line, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, col)
+			txt(ui, kind, Vector2(pos.x, y), line, fsize, col)
 			y += line_h
 			drawn += 1
 			if drawn >= max_lines:

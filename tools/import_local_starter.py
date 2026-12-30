@@ -312,6 +312,7 @@ def extract_weapons(w_path_map: dict[str, str], e_weights: dict[str, float], onl
         "weapon_ri_moon_blade": "月刃直线穿敌，小光蛊增伤两成，同类不叠加。右键连发两刃，蛊意六成时连发三刃。月道心得达 100 时普攻齐发四刃。",
         "weapon_ri_white_boar_gu": "每波近身命中六次，贴身攻伐永久 +1。本局最多 +3，换蛊仍保留。每两击显出兽影，持全力以赴蛊则每击必现。",
         "weapon_ri_ice_blade": "贴身旋扫并减速敌群，右键扩大冰刃范围。集齐狂风蛊、旋踵蛊可领悟冰刃风暴。",
+        "weapon_ri_sword_gu": "近身化剑挥斩，远处放出 1~4 柄回剑。右键散手御剑定点弧斩。兼持砺锋蛊、归鞘蛊，每三击施展「万剑归宗」。",
     }
 
     result = []

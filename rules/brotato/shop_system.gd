@@ -4,6 +4,7 @@ const DIFFICULTY = preload("res://rules/brotato/difficulty.gd")
 const CULT_V2 = preload("res://rules/brotato/cultivation_v2.gd")
 const DAO_TALENT = preload("res://rules/brotato/dao_talent_tree.gd")
 const REFINE = preload("res://rules/brotato/refinement_system.gd")
+const SWORDS = preload("res://rules/brotato/sword_gu.gd")
 
 
 static func missing_killer_move_components(run) -> Dictionary:
@@ -16,7 +17,14 @@ static func missing_killer_move_components(run) -> Dictionary:
 		unlocked[str(km["id"])] = true
 	var finish_one := {}
 	var progress := {}
-	for km in run.defs.killer_moves:
+	var moves: Array = run.defs.killer_moves.duplicate()
+	for i in run.custom_recipes.size():
+		if run.custom_recipes[i].is_empty() or unlocked.has("woven_%d" % i):
+			continue
+		var plan: Dictionary = run.WEAVE.build(run, i, run.custom_recipes[i])
+		if plan.error == "":
+			moves.push_front(plan)
+	for km in moves:
 		var kid := str(km["id"])
 		if unlocked.has(kid):
 			continue
@@ -458,6 +466,33 @@ static func shop_offer_status(run, off: Dictionary) -> Dictionary:
 	return result
 
 
+static func shop_attack_warning(run, off: Dictionary, status: Dictionary = {}) -> Dictionary:
+	if off.is_empty() or str(off.get("kind", "")) != "weapon":
+		return {}
+	var resolved := status if not status.is_empty() else shop_offer_status(run, off)
+	if not bool(resolved.get("ok", false)):
+		return {}
+	var mode := str(resolved.get("mode", ""))
+	if mode not in ["combined", "replaced"]:
+		return {}
+	var predicted: Array = run.weapons.duplicate(true)
+	var target := int(resolved.get("weapon_slot", -1))
+	if target < 0 or target >= predicted.size():
+		return {}
+	var new_weapon: Dictionary = run._new_weapon_entry(str(off["id"]), int(off["tier"]))
+	if mode == "combined":
+		predicted[target]["tier"] = int(off["tier"]) + 1
+	else:
+		predicted[target] = new_weapon
+	var weapon_name := str(off.get("name", "此蛊")).split("（")[0].split("(")[0]
+	var operation := "合并后" if mode == "combined" else "替换后"
+	var result: Dictionary = run.attack_loss_warning(predicted, operation, "%s为%d转" % [weapon_name, int(predicted[target]["tier"]) + 1])
+	if not result.is_empty():
+		result["mode"] = mode
+		result["slot"] = target
+	return result
+
+
 static func shop_weapon_timing(run, off: Dictionary, status: Dictionary, stats: Dictionary) -> Dictionary:
 	var mode: String = str(status["mode"])
 	if mode not in ["equipped", "combined", "replaced", "full"]:
@@ -480,6 +515,8 @@ static func shop_weapon_timing(run, off: Dictionary, status: Dictionary, stats: 
 	var rank: int = int(run.get_weapon_gu_rank(weapon))
 	var frames: float = float(run._weapon_cooldown_frames(rank, run.weapon_tier_data(weapon)))
 	var is_attack := not bool(run.is_utility_gu(str(weapon["id"])))
+	if is_attack and w_path == "sword":
+		SWORDS.apply_haste(run, str(weapon.id), mods)
 	var cd: float = float(run._effective_weapon_cooldown(frames, stats, mods, 24.0 if not is_attack else 3.2))
 	return {
 		"essence": float(run._weapon_essence_cost(weapon, frames, float(mods.get("essence_save_pct", 0.0)), cultivation, slot if mode == "combined" else -1)),

@@ -8,7 +8,6 @@ const DIFFICULTY = RUN_STATE.DIFFICULTY
 const ARENA_SIM = preload("res://rules/brotato/arena_sim.gd")
 const ARENA_SNAPSHOT = preload("res://rules/brotato/arena_snapshot.gd")
 const CULT_V2 = preload("res://rules/brotato/cultivation_v2.gd")
-const DAO = preload("res://rules/brotato/dao_traits.gd")
 const EXTREME = preload("res://rules/brotato/extreme_system.gd")
 const SOUL = preload("res://rules/brotato/soul_system.gd")
 const REFINE = preload("res://rules/brotato/refinement_system.gd")
@@ -36,6 +35,9 @@ const WAVE_OUTRO = preload("res://app/wave_outro.gd")
 const SETUP_AWAKEN_VIEW = preload("res://app/ui/setup_awaken_view.gd")
 const LEVELUP_END_VIEW = preload("res://app/ui/levelup_end_view.gd")
 const BATTLE_RENDERER = preload("res://app/ui/battle_renderer.gd")
+const CHARACTER_BOOK = preload("res://app/compendium/character_book.gd")
+const REWARDS = preload("res://app/compendium/rewards.gd")
+const EXPEDITION_UI = preload("res://app/expedition_ui.gd")
 
 const PICKUP_ATLAS := BATTLE_RENDERER.PICKUP_ATLAS
 const PICKUP_GRADES := BATTLE_RENDERER.PICKUP_GRADES
@@ -72,6 +74,9 @@ var last_run_meta_report: Dictionary = {}
 var setup_lock_notice := ""
 var disp: DISPLAY_SETTINGS
 var heroes := HEROES.new()
+var study_page := ""
+var study_stat := "stat_max_hp"
+var expedition := EXPEDITION_UI.new()
 var battle_art := BATTLE_ART.new()
 var battle_hud := BATTLE_HUD.new()
 var hud_layout := BATTLE_HUD.DEFAULT_LAYOUT
@@ -490,7 +495,8 @@ func render(desk) -> void:
 	draw_ui(desk, desk.art, vp)
 	desk.buttons.clear()
 	# Add full-canvas orbit drop area at lowest click priority when Orbit Stage is active
-	if phase == Phase.SHOP and ref_ui.is_open() and str(ref_ui.session.get("phase", "")) == "orbiting":
+	if phase == Phase.SHOP and ref_ui.is_open() and str(ref_ui.session.get("phase", "")) == "orbiting" \
+			and not (tut_ui.settings_open or tut_ui.tutorial_open or tut_ui.theme_picker_open):
 		hits.push_front({"id": "orb_drop", "rect": Rect2(20, 70, vp.x - 390, vp.y - 90), "enabled": true})
 	# Reverse hits so foreground overlays/buttons win clicks before background rects
 	for i in range(hits.size() - 1, -1, -1):
@@ -550,8 +556,24 @@ func _ensure_valid_setup_selection() -> void:
 					break
 
 
+func has_study_overlay() -> bool:
+	return study_page != ""
+
+
+func _can_study() -> bool:
+	if run == null or wave_outro != null or heroes.opened or save_blocked or (meta_ui != null and meta_ui.opened):
+		return false
+	if tut_ui.tutorial_open or tut_ui.settings_open or tut_ui.theme_picker_open:
+		return false
+	if phase == Phase.SHOP:
+		return not ref_ui.is_open() and comp_ui.pending_safety.is_empty() and not comp_ui.stone_anim_active
+	return phase in [Phase.WAVE, Phase.LEVELUP, Phase.VICTORY, Phase.DEFEAT]
+
+
 func start_setup() -> void:
 	ensure_loaded()
+	study_page = ""
+	expedition.reset()
 	comp_ui.reset_stone_animation()
 	meta_ui.close()
 	phase = Phase.SETUP
@@ -648,6 +670,9 @@ func open_save(raw: Variant, path := "") -> bool:
 				return false
 			candidate.discovery_pending = false
 	# Commit only after all saved sections have been checked against the candidate run.
+	study_page = ""
+	study_stat = "stat_max_hp"
+	expedition.reset()
 	run = tmp_run
 	setup_char = maxi(0, defs.characters.find(run.char_def))
 	setup_arena = maxi(0, defs.arenas.find(run.arena))
@@ -673,6 +698,9 @@ func open_save(raw: Variant, path := "") -> bool:
 	guigu_mode = bool(raw.get("guigu_mode", guigu_mode))
 	comp_ui = COMPENDIUM_UI.new()
 	comp_ui.tab = clampi(int(raw.get("shop_tab", 0)), 0, COMPENDIUM_UI.TAB_NAMES.size() - 1)
+	if comp_ui.tab == 5:
+		comp_ui.tab = 0
+	comp_ui.focus_main_path(run)
 	comp_ui.sel_weapon = clampi(int(raw.get("selected_weapon", 0)), 0, run.weapons.size() - 1)
 	sim = next_sim
 	ref_ui.close()
@@ -704,7 +732,10 @@ func snapshot() -> Variant:
 
 func start_new_run(char_idx: int = -1, weapon_idx: int = -1, arena_idx: int = -1, seed_val: int = -1) -> void:
 	ensure_loaded()
-	comp_ui.reset_stone_animation()
+	study_page = ""
+	study_stat = "stat_max_hp"
+	expedition.reset()
+	comp_ui = COMPENDIUM_UI.new()
 	if char_idx >= 0: setup_char = clampi(char_idx, 0, maxi(0, defs.characters.size() - 1))
 	if arena_idx >= 0: setup_arena = clampi(arena_idx, 0, maxi(0, defs.arenas.size() - 1))
 	var ch: Dictionary = defs.characters[setup_char]
@@ -720,6 +751,7 @@ func start_new_run(char_idx: int = -1, weapon_idx: int = -1, arena_idx: int = -1
 	save_blocked = false
 	last_run_meta_report = {}
 	meta_ui.close()
+	comp_ui.focus_main_path(run)
 	ref_ui.close()
 	comp_ui.tab = 0
 	if run.awakening_pending:
@@ -749,6 +781,8 @@ func _settle_run_meta(won: bool) -> void:
 
 func _begin_wave() -> void:
 	run.awakening_pending = false
+	comp_ui.notice = ""
+	comp_ui.soul_preview = -1
 	sim = ARENA_SIM.new(run)
 	sim.combat_mode = "guigu" if guigu_mode else "auto"
 	sim.km_channel_enabled = true
@@ -757,6 +791,8 @@ func _begin_wave() -> void:
 
 func tick(dt: float, move_vec: Vector2, lmb_held: bool, mouse_screen: Vector2, dash_pressed: bool = false, right_screen: Vector2 = Vector2.INF) -> String:
 	ensure_loaded()
+	if has_study_overlay():
+		return ""
 	if save_blocked or tut_ui.tutorial_open or tut_ui.theme_picker_open or tut_ui.settings_open:
 		return ""
 	if phase == Phase.SHOP:
@@ -830,12 +866,55 @@ func on_key(ev: InputEventKey) -> String:
 			return on_action("theme_close")
 		if tut_ui.tutorial_open:
 			return on_action("tut_close")
+		if has_study_overlay():
+			if study_page == "killer":
+				return on_action(expedition.killer.back_action())
+			return on_action("study_close")
+		if phase == Phase.SHOP and not comp_ui.pending_safety.is_empty():
+			return on_action("gu_warning_cancel")
 		if phase == Phase.SHOP and ref_ui.is_open():
 			return on_action("orb_back")
+		if phase == Phase.SHOP and comp_ui.stone_anim_active:
+			return on_action("stone_reveal_close")
+		if phase == Phase.SHOP and comp_ui.tab != 0:
+			return on_action("tab:0")
 		if phase == Phase.SETUP:
 			return on_action("back_title")
 		return ""
 	if tut_ui.tutorial_open or tut_ui.theme_picker_open or tut_ui.settings_open:
+		return ""
+
+	if has_study_overlay():
+		if kc == KEY_P:
+			return on_action("study_close" if study_page == "stats" else "exp_tab:0")
+		if kc == KEY_I:
+			return on_action("study_close" if study_page == "inventory" else "exp_tab:1")
+		if kc == KEY_U:
+			return on_action("study_close" if study_page == "cultivation" else "exp_tab:2")
+		if kc == KEY_K:
+			return on_action("study_close" if study_page == "killer" else "exp_tab:3")
+		if study_page == "killer" and kc in [KEY_DELETE, KEY_BACKSPACE]:
+			return on_action("weave:remove")
+		if kc in [KEY_Q, KEY_E]:
+			if study_page != "perks":
+				return on_action("exp_tab:%d" % posmod(expedition.page + (-1 if kc == KEY_Q else 1), EXPEDITION_UI.PAGE_IDS.size()))
+		if study_page == "stats" and kc in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]:
+			study_stat = CHARACTER_BOOK.step_stat(study_stat, kc)
+		elif study_page in ["inventory", "cultivation"] and kc in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]:
+			expedition.step_selection(run, kc)
+		return "ui"
+	if kc == KEY_P and _can_study():
+		return on_action("shop_stats")
+	if kc == KEY_I and _can_study():
+		return on_action("exp_inventory")
+	if kc == KEY_U and _can_study():
+		return on_action("exp_cultivation")
+	if kc == KEY_K and _can_study():
+		return on_action("exp_killer")
+
+	if phase == Phase.SHOP and not comp_ui.pending_safety.is_empty():
+		if kc == KEY_ENTER or kc == KEY_SPACE:
+			return on_action("gu_warning_confirm")
 		return ""
 
 	if phase == Phase.SHOP and ref_ui.is_open():
@@ -869,8 +948,20 @@ func on_key(ev: InputEventKey) -> String:
 		if kc >= KEY_1 and kc <= KEY_4:
 			return on_action("hud_km:%d" % (kc - KEY_1))
 	elif phase == Phase.LEVELUP:
-		if kc >= KEY_1 and kc <= KEY_4:
-			return on_action("lvl_pick:%d" % (kc - KEY_1))
+		if kc >= KEY_1 and kc <= KEY_8:
+			var pick := REWARDS.pick_action(run, kc - KEY_1)
+			return on_action(pick) if pick != "" else ""
+	elif phase == Phase.SHOP and not comp_ui.stone_anim_active:
+		if kc >= KEY_1 and kc <= KEY_7:
+			return on_action("tab:%d" % (kc - KEY_1))
+		if kc in [KEY_LEFT, KEY_RIGHT, KEY_Q, KEY_E]:
+			var direction := -1 if kc in [KEY_LEFT, KEY_Q] else 1
+			var next_tab := posmod(comp_ui.tab + direction, COMPENDIUM_UI.TAB_NAMES.size())
+			if next_tab == 5:
+				next_tab = posmod(next_tab + direction, COMPENDIUM_UI.TAB_NAMES.size())
+			return on_action("tab:%d" % next_tab)
+		if kc == KEY_N:
+			return on_action("next_wave")
 	elif phase == Phase.SETUP:
 		if kc == KEY_ENTER or kc == KEY_SPACE:
 			return on_action("start_run")
@@ -913,6 +1004,82 @@ func on_click(pos: Vector2) -> String:
 func on_action(act: String) -> String:
 	if tut_ui.handle_action(act, th, run.ext if run != null else _ext_fallback()):
 		return "ui"
+	if act == "tab:5" and phase == Phase.SHOP and not has_study_overlay():
+		act = "exp_killer"
+	if act in ["shop_stats", "exp_inventory", "exp_cultivation", "exp_killer"] or act == "study_perks" or act.begins_with("study_stat:"):
+		if not _can_study():
+			return ""
+		clear_input()
+		if act == "exp_killer":
+			study_page = "killer"
+			expedition.set_page(3)
+			comp_ui.mark_killer_seen(run)
+		elif act == "exp_inventory":
+			study_page = "inventory"
+			expedition.set_page(1)
+		elif act == "exp_cultivation":
+			study_page = "cultivation"
+			expedition.set_page(2)
+		else:
+			study_page = "perks" if act == "study_perks" else "stats"
+			if study_page == "stats":
+				expedition.set_page(0)
+		var key := act.get_slice(":", 1)
+		if key in run.STAT_ORDER:
+			study_stat = key
+		return "ui"
+	if has_study_overlay():
+		if act in ["study_close", "exp_close"]:
+			study_page = ""
+			expedition.killer.leave()
+			expedition.return_context.clear()
+			return "ui"
+		if act.begins_with("exp_tab:") and _can_study():
+			var target := clampi(int(act.get_slice(":", 1)), 0, EXPEDITION_UI.PAGE_IDS.size() - 1)
+			expedition.set_page(target)
+			study_page = EXPEDITION_UI.PAGE_IDS[target]
+			if study_page == "killer":
+				comp_ui.mark_killer_seen(run)
+			return "ui"
+		if study_page == "killer" and act.begins_with("weave:") and _can_study():
+			var result := expedition.killer.handle(act, self)
+			if result == "save":
+				comp_ui.mark_killer_seen(run)
+			return result
+		if act.begins_with("study_tab:") and phase == Phase.SHOP and _can_study():
+			study_page = ""
+			var target := int(act.get_slice(":", 1))
+			if target == 3:
+				comp_ui.focus_main_path(run)
+			return on_action("tab:%d" % target)
+		if act.begins_with("exp_soul:") or act.begins_with("soul_"):
+			if study_page != "cultivation" or expedition.practice_mode != "soul" or not _can_study():
+				return "ui"
+			return expedition.soul_page.handle_action(act, self)
+		if act.begins_with("exp_"):
+			if not _can_study() or study_page == "perks":
+				return ""
+			var inventory_res := expedition.handle_action(act, self, comp_ui)
+			if inventory_res != "none":
+				# A locked-slot jump changes the visible page and its input route together.
+				study_page = EXPEDITION_UI.PAGE_IDS[expedition.page]
+				return inventory_res
+		if study_page == "cultivation" and expedition.practice_mode == "aperture" and \
+				act in ["apt_push", "apt_ess", "apt_invest", "apt_break"]:
+			if phase != Phase.SHOP or run.pending_perk_pick or not _can_study():
+				return "ui"
+			var practice_res := comp_ui.handle_action(act, run, ref_ui, tut_ui)
+			if act == "apt_break" and run.pending_perk_pick:
+				study_page = ""
+				expedition.return_context.clear()
+				phase = Phase.LEVELUP
+				return "save"
+			if practice_res == "stay":
+				return "save"
+			return "ui"
+		# A hidden battle, choice or shop action must not run behind the book.
+		if act not in ["back_title", "open_theme", "open_help"]:
+			return ""
 	if act == "bt_gallery":
 		heroes.toggle_book()
 		return "ui"
@@ -941,6 +1108,7 @@ func on_action(act: String) -> String:
 		tut_ui.tutorial_open = true
 		return "ui"
 	if act == "back_title":
+		study_page = ""
 		phase = Phase.NONE
 		run = null
 		sim = null
@@ -1018,6 +1186,7 @@ func on_action(act: String) -> String:
 			var p := act.substr(9)
 			run.cult["main_path"] = p
 			run.cult["main_path_locked"] = true
+			comp_ui.focus_main_path(run)
 			run.add_log("开局立志主修：%s" % run.path_name(p))
 			awaken_sub = "main"
 			return "save"
@@ -1076,16 +1245,25 @@ func on_action(act: String) -> String:
 		return ""
 
 	if phase == Phase.LEVELUP:
-		if act.begins_with("lvl_pick:"):
-			run.pick_levelup_stat(int(act.substr(9)))
-		elif act.begins_with("ins_pick:"):
-			run.pick_level_insight(act.substr(9))
-		elif act.begins_with("perk_pick:"):
+		if act.begins_with("lvl_pick:") and run.pending_levelups > 0:
+			if not run.pick_levelup_stat(int(act.substr(9))):
+				return ""
+		elif act.begins_with("ins_pick:") and run.pending_levelups == 0 and run.insight_pending_levels > 0:
+			var path := act.substr(9)
+			if path != "skip" and path not in run.insight_offers:
+				return ""
+			run.pick_level_insight(path)
+			if path != "skip":
+				comp_ui.focus_path(run, path)
+		elif act.begins_with("perk_pick:") and run.pending_perk_pick and run.pending_levelups == 0 and run.insight_pending_levels == 0:
+			if act.substr(10) not in CULT_V2.available_perk_ids(run.cult):
+				return ""
 			run.apply_breakthrough_perk(act.substr(10))
+			comp_ui.notice = "已刻入「%s」" % CULT_V2.BREAKTHROUGH_PERKS[act.substr(10)].title
 		else:
 			return ""
 		if run.pending_levelups <= 0 and run.insight_pending_levels <= 0 and not run.pending_perk_pick:
-			comp_ui.tab = 0
+			comp_ui.tab = 1 if act.begins_with("perk_pick:") else 0
 			phase = Phase.SHOP
 		return "save"
 
@@ -1093,6 +1271,9 @@ func on_action(act: String) -> String:
 		if ref_ui.is_open():
 			return "save" if ref_ui.handle_action(act, run, tut_ui) else ""
 		var res := comp_ui.handle_action(act, run, ref_ui, tut_ui)
+		if act == "apt_break" and run.pending_perk_pick and _can_study():
+			phase = Phase.LEVELUP
+			return "save"
 		if res == "start_wave":
 			if run.pending_levelups > 0 or run.insight_pending_levels > 0 or run.pending_perk_pick:
 				phase = Phase.LEVELUP
@@ -1106,6 +1287,8 @@ func on_action(act: String) -> String:
 			return "save"
 		elif res == "stay":
 			return "save"
+		elif res == "view":
+			return "ui"
 		return ""
 
 	if phase == Phase.VICTORY or phase == Phase.DEFEAT:
@@ -1245,7 +1428,7 @@ func draw_ui(ui: CanvasItem, paint, vp: Vector2) -> void:
 		Phase.SETUP: _draw_setup(ui, paint, vp)
 		Phase.AWAKEN: _draw_awaken(ui, paint, vp)
 		Phase.WAVE: _draw_wave(ui, paint, vp)
-		Phase.LEVELUP: _draw_levelup(ui, paint, vp)
+		Phase.LEVELUP: REWARDS.draw(ui, paint, th, run, hits, vp)
 		Phase.SHOP:
 			if ref_ui.is_open():
 				ref_ui.draw(ui, paint, th, hits, vp)
@@ -1253,6 +1436,13 @@ func draw_ui(ui: CanvasItem, paint, vp: Vector2) -> void:
 				comp_ui.draw(ui, paint, th, run, hits, vp)
 		Phase.VICTORY, Phase.DEFEAT: _draw_end(ui, paint, vp)
 
+	if has_study_overlay():
+		hits.clear()
+		ui.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.035, 0.054, 0.049, 0.78 if phase == Phase.WAVE else 0.91))
+		if study_page in EXPEDITION_UI.PAGE_IDS:
+			expedition.draw(ui, paint, th, self, hits, vp)
+		else:
+			REWARDS.draw_perks(ui, th, run, hits, vp, false)
 	if tut_ui.tutorial_open or tut_ui.theme_picker_open or tut_ui.settings_open:
 		hits.clear()
 	if tut_ui.tutorial_open:

@@ -2626,7 +2626,7 @@
     "path": "sword",
     "kind": "ranged",
     "essence_weight": 0.82,
-    "description": "自动御使飞剑穿梭索敌并回返斩击（按品质放出 1~4 柄飞剑）。集齐砺锋蛊、归鞘蛊自动施展杀招「万剑归宗」。",
+    "description": "近身化剑挥斩，远处放出 1~4 柄回剑。右键散手御剑定点弧斩。兼持砺锋蛊、归鞘蛊，每三击施展「万剑归宗」。",
     "icon": "res://art/mod/icons/w_weapon_ri_sword_gu.png",
     "can_loot": true,
     "shop_tag": "",

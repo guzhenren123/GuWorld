@@ -448,14 +448,24 @@ static func _complete_site(sim: Object, site: Dictionary) -> void:
 					found_spear = i
 					break
 			if found_spear >= 0:
-				run.weapons[found_spear]["tier"] = mini(3, int(run.weapons[found_spear]["tier"]) + 1)
-				sim.banner_text = "奶泉锻骨：骨枪蛊升阶为螺旋骨枪蛊！"
-			elif run.weapons.size() < run.max_weapon_slots():
-				run.add_weapon("weapon_ri_bone_spear", 0)
-				sim.banner_text = "白骨奶泉显圣：获得 1转「骨枪蛊」！"
+				var old_tier := int(run.weapons[found_spear].get("tier", 0))
+				var next_tier := mini(3, old_tier + 1)
+				var predicted: Array = run.weapons.duplicate(true)
+				predicted[found_spear]["tier"] = next_tier
+				var would_disable_last_attack: bool = old_tier < 3 \
+					and not run.attack_loss_warning(predicted, "升阶后", "骨枪蛊").is_empty()
+				if old_tier >= 3 or would_disable_last_attack:
+					run.gold += 18
+					sim.banner_text = "骨枪蛊暂不可安全升阶，奶泉赐 +18 元石！"
+				else:
+					run.weapons[found_spear]["tier"] = next_tier
+					sim.banner_text = "奶泉锻骨：骨枪蛊升阶为螺旋骨枪蛊！"
 			else:
-				run.gold += 18
-				sim.banner_text = "武器栏已满，白骨奶泉赐 +18 元石！"
+				if run.add_weapon("weapon_ri_bone_spear", 0):
+					sim.banner_text = "白骨奶泉显圣：获得 1转「骨枪蛊」！"
+				else:
+					run.gold += 18
+					sim.banner_text = "攻击蛊槽已满，白骨奶泉赐 +18 元石！"
 			sim.banner_timer = 2.5
 		"bone_pillar":
 			var iid := str(site.get("item_id", ""))

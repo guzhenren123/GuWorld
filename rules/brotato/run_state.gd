@@ -16,6 +16,7 @@ const FEEDING = preload("res://rules/brotato/feeding_system.gd")
 const CUSTOM_KM = preload("res://rules/brotato/custom_km_builder.gd")
 const MOD_EXT = preload("res://rules/brotato/mod_catalog_ext.gd")
 const MOD_CATALOG = preload("res://rules/brotato/mod_catalog.gd")
+const WEAVE = preload("res://rules/brotato/killer_weave.gd")
 
 const MAX_WEAPONS := 4
 const SLOT_ROLES: Array[String] = ["attack", "defense", "movement", "control"]
@@ -147,6 +148,11 @@ var ref_marks_wave := 0
 var killer_moves: Array = []
 var custom_killer_moves: Array = []
 var _custom_km_seq := 0
+var custom_recipes := [[], [], []]
+var weave_mastery := [0, 0, 0]
+# Only equipped recipes own combat slots. Each other formula occurs once
+# in the reserve, together with the mastery earned by that formula.
+var weave_reserve := []
 var km_cooldowns: Dictionary = {}
 var auto_cast_km := true
 
@@ -309,10 +315,76 @@ func is_weapon_overcast(slot: int) -> bool:
 func can_activate_weapon(slot: int) -> bool:
 	if slot < 0 or slot >= weapons.size():
 		return false
-	if FEEDING.is_dormant(cult, slot):
+	return can_activate_weapon_entry(weapons[slot], slot)
+
+
+func can_activate_weapon_entry(weapon: Dictionary, slot := -1) -> bool:
+	if slot >= 0 and FEEDING.is_dormant(cult, slot):
 		return false
-	var weapon: Dictionary = weapons[slot]
-	return get_weapon_gu_rank(weapon) <= int(cult.get("zhuanshu", 1)) or can_use_lotus_bridge(weapon) or is_weapon_overcast(slot)
+	if get_weapon_gu_rank(weapon) <= int(cult.get("zhuanshu", 1)) or can_use_lotus_bridge(weapon):
+		return true
+	return slot >= 0 and bool(cult.get("overcast_enabled", false)) \
+		and get_weapon_gu_rank(weapon) == int(cult.get("zhuanshu", 1)) + 1 \
+		and not can_use_lotus_bridge(weapon)
+
+
+func count_usable_attack_weapons(entries: Array, removed_slot := -1) -> int:
+	var count := 0
+	for i in range(entries.size()):
+		var source_slot := i + 1 if removed_slot >= 0 and i >= removed_slot else i
+		if weapon_role(str(entries[i].get("id", ""))) == "attack" and can_activate_weapon_entry(entries[i], source_slot):
+			count += 1
+	return count
+
+
+func attack_loss_warning(predicted: Array, operation: String, detail: String, removed_slot := -1) -> Dictionary:
+	var before := count_usable_attack_weapons(weapons)
+	var after := count_usable_attack_weapons(predicted, removed_slot)
+	if before > 0 and after == 0:
+		return {
+			"warning": true,
+			"before": before,
+			"after": after,
+			"operation": operation,
+			"detail": detail,
+		}
+	return {}
+
+
+func combine_weapon_warning(slot: int) -> Dictionary:
+	if not allows_quick_combine() or slot < 0 or slot >= weapons.size():
+		return {}
+	var w: Dictionary = weapons[slot]
+	var tier := int(w.get("tier", 0))
+	if tier >= 3:
+		return {}
+	for other_slot in range(weapons.size()):
+		if other_slot == slot or str(weapons[other_slot].get("id", "")) != str(w.get("id", "")) \
+				or int(weapons[other_slot].get("tier", 0)) != tier:
+			continue
+		var predicted: Array = weapons.duplicate(true)
+		var upgraded_slot := slot
+		var consumed_slot := other_slot
+		if is_weapon_natal(other_slot):
+			upgraded_slot = other_slot
+			consumed_slot = slot
+		predicted[upgraded_slot]["tier"] = tier + 1
+		predicted.remove_at(consumed_slot)
+		if consumed_slot < upgraded_slot:
+			upgraded_slot -= 1
+		var name := str((defs.weapons_by_id.get(str(w.get("id", "")), {}) as Dictionary).get("name", "此蛊"))
+		return attack_loss_warning(predicted, "二合一后", "%s升至%d转" % [name, tier + 2], consumed_slot)
+	return {}
+
+
+func weapon_removal_warning(slot: int, operation: String) -> Dictionary:
+	if slot < 0 or slot >= weapons.size():
+		return {}
+	var predicted: Array = weapons.duplicate(true)
+	var w: Dictionary = predicted[slot]
+	predicted.remove_at(slot)
+	var name := str((defs.weapons_by_id.get(str(w.get("id", "")), {}) as Dictionary).get("name", "此蛊"))
+	return attack_loss_warning(predicted, operation, "移除%s" % name, slot)
 
 
 func is_weapon_hungry(slot: int) -> bool:
@@ -360,6 +432,10 @@ func weapon_role(id: String) -> String:
 
 func attack_slot_cap() -> int:
 	return SLOTS.attack_slot_cap(self)
+
+
+static func attack_slots_for_tier(tier_idx: int) -> int:
+	return STATS.soul_atk_slots(tier_idx)
 
 
 func role_slot_cap(role: String) -> int:
@@ -422,7 +498,7 @@ func add_item(item_id: String, count: int = 1) -> bool:
 	if not item_order.has(item_id):
 		item_order.append(item_id)
 	var path: String = str(item.get("path", "general"))
-	if defs.paths.get("names", {}).has(path):
+	if not item.get("cosmetic", false) and defs.paths.get("names", {}).has(path):
 		CULT_V2.add_proficiency(cult, path, 6.0, false)
 	refresh_killer_moves()
 	return true
@@ -557,9 +633,10 @@ func diverse_path_count() -> int:
 	for w in weapons:
 		seen[str(w.get("path", ""))] = true
 	for iid in items.keys():
-		if is_utility_gu(str(iid)):
+		var item: Dictionary = defs.items_by_id.get(iid, {})
+		if is_utility_gu(str(iid)) or item.get("cosmetic", false):
 			continue
-		var p: String = str((defs.items_by_id.get(iid, {}) as Dictionary).get("path", ""))
+		var p := str(item.get("path", ""))
 		if defs.paths.get("names", {}).has(p):
 			seen[p] = true
 	for p in insight.keys():
@@ -569,8 +646,26 @@ func diverse_path_count() -> int:
 	return seen.size()
 
 
-func compute_stats(trait_temp_stats: Dictionary = {}, added_weapon_path := "") -> Dictionary:
-	return STATS.compute_stats(self, trait_temp_stats, added_weapon_path)
+# Record the actual deltas, including rounding from aperture pressure. Only the
+# open character book needs a ledger; normal simulation doesn't allocate one.
+class StatLedger:
+	var key: String
+	var sources := {}
+	var total := 0
+
+	func _init(stat: String) -> void:
+		key = stat
+
+	func record(source: String, stats: Dictionary) -> void:
+		var value := int(stats.get(key, 0))
+		if value != total:
+			sources[source] = int(sources.get(source, 0)) + value - total
+			total = value
+
+
+func compute_stats(trait_temp_stats: Dictionary = {}, added_weapon_path := "",
+		upgrade: Dictionary = {}, ledger: StatLedger = null, preview_soul: Dictionary = {}) -> Dictionary:
+	return STATS.compute_stats(self, trait_temp_stats, added_weapon_path, upgrade, ledger, preview_soul)
 
 
 static func luck_tier(luck_val: int) -> String:
@@ -722,6 +817,87 @@ func _matches_requirements(req_list: Array, w_counts: Dictionary, max_w_rank: Di
 	return true
 
 
+func _reserved_index(key: Array) -> int:
+	return weave_reserve.find_custom(func(entry): return WEAVE.recipe_key(entry.recipe) == key)
+
+
+func has_weave_recipe(recipe: Variant) -> bool:
+	var key := WEAVE.recipe_key(recipe)
+	return custom_recipes.any(func(active): return WEAVE.recipe_key(active) == key) or _reserved_index(key) >= 0
+
+
+func store_killer_move(recipe: Variant) -> String:
+	var plan := WEAVE.build(self, 0, recipe)
+	var reason := WEAVE.requirements_blocker(self, plan)
+	if reason != "":
+		return reason
+	if has_weave_recipe(recipe):
+		return "招库中已有此式"
+	weave_reserve.push_front({"recipe": WEAVE.copy_recipe(recipe), "mastery": 0})
+	return ""
+
+
+func record_killer_move(slot: int, recipe: Variant) -> String:
+	return _equip_weave(slot, recipe, -1)
+
+
+func equip_reserved_killer_move(slot: int, index: int) -> String:
+	if index < 0 or index >= weave_reserve.size():
+		return "请选择招库中的备用杀招"
+	return _equip_weave(slot, weave_reserve[index].recipe, index)
+
+
+func _equip_weave(slot: int, recipe: Variant, index: int) -> String:
+	var plan := WEAVE.build(self, slot, recipe)
+	var reason := WEAVE.save_blocker(self, plan)
+	if reason != "":
+		return reason
+	# Drawing a stored formula again is equivalent to taking it from the book.
+	# Validate before moving either recipe, and leave slot cooldowns untouched.
+	var key := WEAVE.recipe_key(recipe)
+	if index < 0:
+		index = _reserved_index(key)
+	var mastery := 0
+	if index >= 0:
+		mastery = weave_reserve.pop_at(index).mastery
+	if WEAVE.recipe_key(custom_recipes[slot]) == key:
+		mastery = weave_mastery[slot]
+	elif not custom_recipes[slot].is_empty():
+		_stow_weave(slot)
+	weave_mastery[slot] = mastery
+	custom_recipes[slot] = WEAVE.copy_recipe(recipe)
+	refresh_killer_moves(false)
+	add_log("杀招上阵 · %s" % plan.name)
+	return ""
+
+
+func _stow_weave(slot: int) -> void:
+	weave_reserve.push_front({"recipe": custom_recipes[slot], "mastery": weave_mastery[slot]})
+
+
+func unequip_killer_move(slot: int) -> bool:
+	if slot < 0 or slot >= WEAVE.SLOTS or custom_recipes[slot].is_empty():
+		return false
+	_stow_weave(slot)
+	forget_killer_move(slot)
+	return true
+
+
+func forget_reserved_killer_move(index: int) -> bool:
+	if index < 0 or index >= weave_reserve.size():
+		return false
+	weave_reserve.remove_at(index)
+	return true
+
+
+func forget_killer_move(slot: int) -> void:
+	if slot < 0 or slot >= WEAVE.SLOTS:
+		return
+	custom_recipes[slot] = []
+	weave_mastery[slot] = 0
+	refresh_killer_moves(false)
+
+
 func refresh_killer_moves(announce := true) -> void:
 	var w_counts := {}
 	var max_w_rank := {}
@@ -736,6 +912,17 @@ func refresh_killer_moves(announce := true) -> void:
 		old_ids[str(km["id"])] = true
 
 	killer_moves.clear()
+	# Retain incomplete formulas in the book. Equipped, complete ones get the
+	# first hotkeys, followed by every unlocked inherited move as before.
+	for i in WEAVE.SLOTS:
+		if custom_recipes[i].is_empty():
+			continue
+		var plan := WEAVE.build(self, i, custom_recipes[i])
+		if plan.error == "" and _matches_requirements(plan.required_gu, w_counts, max_w_rank) \
+				and (not plan.get("graph", false) or WEAVE.GRAPH.restriction(self, plan) == ""):
+			killer_moves.append(plan)
+			if not km_cooldowns.has(plan.id):
+				km_cooldowns[plan.id] = 0.0
 	for km in defs.killer_moves:
 		if _matches_requirements(km.get("required_gu", []), w_counts, max_w_rank):
 			killer_moves.append(km)
@@ -768,7 +955,10 @@ func refresh_killer_moves(announce := true) -> void:
 
 
 func can_activate_killer_move(km: Dictionary) -> bool:
-	if bool(km.get("is_custom", false)):
+	if km.get("graph", false):
+		if WEAVE.GRAPH.restriction(self, km) != "":
+			return false
+	elif bool(km.get("is_custom", false)):
 		return bool(km.get("active", false)) and bool(CUSTOM_KM.validate_and_preview(self, km, {}, true, true).ok)
 	var usable := {}
 	var max_w_rank := {}
@@ -878,6 +1068,10 @@ func missing_killer_move_components() -> Dictionary:
 
 func offer_build_badge(off: Dictionary) -> Dictionary:
 	return SHOP_SYS.offer_build_badge(self, off)
+
+
+func shop_attack_warning(off: Dictionary, status: Dictionary = {}) -> Dictionary:
+	return SHOP_SYS.shop_attack_warning(self, off, status)
 
 
 func is_weapon_natal(slot: int) -> bool:
@@ -1469,37 +1663,58 @@ func apply_breakthrough_perk(perk_id: String) -> bool:
 	return true
 
 
+const CULTIVATION_COST := 12
+const CULTIVATION_GAIN := 0.35
+const ESSENCE_RESTORE_COST := 10
+const ESSENCE_RESTORE_GAIN := 100.0
+
+
 func can_push_cultivation() -> bool:
-	return not bool(cult.get("shop_cultivation_push_wave", false)) and gold >= 12 and (int(cult["jieduan"]) < 4 or float(cult["xiulian_current"]) < float(cult["xiulian_target"]))
+	return not bool(cult.get("shop_cultivation_push_wave", false)) and gold >= CULTIVATION_COST and not CULT_V2.is_peak_complete(cult)
 
 
 func shop_push_cultivation() -> bool:
 	if not can_push_cultivation():
 		return false
-	gold -= 12
+	gold -= CULTIVATION_COST
 	cult["shop_cultivation_push_wave"] = true
-	CULT_V2.add_xiulian(cult, float(cult["xiulian_target"]) * 0.35)
+	CULT_V2.add_xiulian(cult, float(cult["xiulian_target"]) * CULTIVATION_GAIN)
 	return true
 
 
+func wall_stabilization_quote() -> Dictionary:
+	var cost := maxi(14, 14 * int(cult["zhuanshu"]))
+	var bonus := float(cult.get("stabilize_bonus", 0.0))
+	var reason := ""
+	if int(cult["zhuanshu"]) >= 5:
+		reason = "五转无需温壁"
+	elif CULT_V2.can_breakthrough(cult):
+		reason = "蓄元已满，无需再温壁"
+	elif bonus >= 0.30:
+		reason = "温壁增益已满"
+	elif int(cult.get("stabilize_uses_wave", 0)) >= 2:
+		reason = "本波已温壁两次"
+	elif gold < cost:
+		reason = "还缺 %d 元石" % (cost - gold)
+	return {"cost": cost, "reason": reason, "after": minf(0.30, bonus + 0.10)}
+
+
 func shop_stabilize_wall() -> bool:
-	if int(cult["zhuanshu"]) >= 5 or int(cult.get("stabilize_uses_wave", 0)) >= 2 or float(cult.get("stabilize_bonus", 0.0)) >= 0.30:
+	var quote := wall_stabilization_quote()
+	if not str(quote.reason).is_empty():
 		return false
-	var cost: int = maxi(14, 14 * int(cult["zhuanshu"]))
-	if gold < cost:
-		return false
-	gold -= cost
+	gold -= int(quote.cost)
 	cult["stabilize_uses_wave"] = int(cult.get("stabilize_uses_wave", 0)) + 1
-	cult["stabilize_bonus"] = minf(0.30, float(cult.get("stabilize_bonus", 0.0)) + 0.10)
+	cult["stabilize_bonus"] = float(quote.after)
 	return true
 
 
 func shop_buy_essence_restore() -> bool:
 	var cap: float = float(cult.get("zuida_zhenyuan", 0.0))
-	if float(cult.get("zhenyuan", 0.0)) >= cap - 0.1 or gold < 10:
+	if float(cult.get("zhenyuan", 0.0)) >= cap - 0.1 or gold < ESSENCE_RESTORE_COST:
 		return false
-	gold -= 10
-	cult["zhenyuan"] = minf(cap, float(cult["zhenyuan"]) + 100.0)
+	gold -= ESSENCE_RESTORE_COST
+	cult["zhenyuan"] = minf(cap, float(cult["zhenyuan"]) + ESSENCE_RESTORE_GAIN)
 	cult["essence_restore_uses_wave"] = int(cult.get("essence_restore_uses_wave", 0)) + 1
 	return true
 

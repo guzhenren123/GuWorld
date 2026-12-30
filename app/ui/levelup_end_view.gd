@@ -270,13 +270,13 @@ static func draw_end(game, ui: CanvasItem, paint, vp: Vector2) -> void:
 			game.defs.weapons.size(), game.meta.km_codex_count(), game.defs.killer_moves.size()]
 		line3 = "当前佩戴称号：" + (str(game.meta.equipped_title) if not str(game.meta.equipped_title).is_empty() else "未佩戴")
 	var lines := [line1, line2, line3]
-	var colors := [th.c("accent"), th.c("ink_primary"), th.c("ink_muted")]
+	var colors := [th.accent_ink(), th.c("ink_primary"), th.c("ink_muted")]
 	for i in lines.size():
 		th.draw_wrapped(ui, "ui_bold" if i == 0 else "ui", meta_box.position + Vector2(22, 78 + 46 * i),
 			meta_box.size.x - 44, lines[i], 14, colors[i], 19.0, 2)
-	var bw := (box.size.x - 36) * 0.25
-	var ids := ["restart", "bt_hub", "open_meta", "back_title"]
-	var labels := ["重整旗鼓", "青茅大厅", "查看蛊界志", "返回标题"]
+	var ids := ["restart", "bt_hub", "open_meta", "shop_stats", "back_title"]
+	var labels := ["重整旗鼓", "青茅大厅", "查看蛊界志", "蛊师属性 [P]", "返回标题"]
+	var bw := (box.size.x - 12.0 * (ids.size() - 1)) / float(ids.size())
 	for i in ids.size():
-		var button := Rect2(box.position.x + i * (bw + 12), box.end.y - 52, bw, 52)
-		th.btn(ui, hits, ids[i], button, labels[i], false, true, i == 0, 16)
+		var button := Rect2(box.position.x + i * (bw + 12.0), box.end.y - 52, bw, 52)
+		th.btn(ui, hits, ids[i], button, labels[i], false, true, i == 0, 15)

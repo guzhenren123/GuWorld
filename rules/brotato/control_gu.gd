@@ -42,17 +42,32 @@ static func cast(sim, gu: Dictionary, target_hint: Vector2, cost: float, rank: i
 	if not sim._spend_essence(cost, path):
 		return false
 	var color: Color = sim.run.path_color(path)
-	candidates.sort_custom(func(a, b): return center.distance_squared_to(a["pos"]) < center.distance_squared_to(b["pos"]))
-	var max_targets := int(gu["targets"]) + (1 if signal_insight >= 75 else 0)
-	var duration_bonus := (0.2 if signal_insight >= 50 else 0.0) + (0.2 if signal_insight >= 100 else 0.0)
-	for i in range(mini(candidates.size(), max_targets)):
-		_apply(candidates[i], gu, center, origin, sim.elapsed, color, rank, duration_bonus)
+	_apply_targets(sim, gu, candidates, center, color, rank, signal_insight)
 	if clears_shots:
 		sim._clear_enemy_bullets(center, radius)
 	sim._spawn_ring(center, radius, color, 0.42, VFX.resolve_path_ring(path))
 	sim._spawn_float(sim.player_pos + Vector2(0, -44), str(gu["name"]), color)
 	sim.weapon_cast.emit(path, false)
 	return true
+
+
+static func apply_woven(sim, gu: Dictionary, hits: Array, center: Vector2, radius: float, rank: int) -> void:
+	# The whole sequence has already paid once. Only eligible survivors of
+	# this strike receive control, with the same resistances as a normal cast.
+	var candidates := hits.filter(func(e): return _eligible(e, sim.elapsed))
+	var insight := int(sim.run.insight.get("information", 0)) if gu.path == "information" else 0
+	_apply_targets(sim, gu, candidates, center, sim.run.path_color(gu.path), rank, insight)
+	if gu.get("clear", false):
+		sim._clear_enemy_bullets(center, radius)
+
+
+static func _apply_targets(sim, gu: Dictionary, candidates: Array, center: Vector2, color: Color,
+		rank: int, signal_insight: int) -> void:
+	candidates.sort_custom(func(a, b): return center.distance_squared_to(a["pos"]) < center.distance_squared_to(b["pos"]))
+	var max_targets := int(gu["targets"]) + (1 if signal_insight >= 75 else 0)
+	var duration_bonus := (0.2 if signal_insight >= 50 else 0.0) + (0.2 if signal_insight >= 100 else 0.0)
+	for i in range(mini(candidates.size(), max_targets)):
+		_apply(candidates[i], gu, center, sim.player_pos, sim.elapsed, color, rank, duration_bonus)
 
 
 static func _eligible(enemy: Dictionary, elapsed: float) -> bool:

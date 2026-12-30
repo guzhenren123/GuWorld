@@ -146,7 +146,8 @@ sequenceDiagram
 
 ## 内容和工具
 
-- [content/mod](../content/mod/) 是当前运行内容。`ModCatalog.load_all` 读取 `characters`、`weapons`、`items`、`killer_moves`、`arenas`、`recipes`、`paths`、`control_gu`、`utility_gu` 九张表。控制蛊与功能蛊经 `_register_utility` 注册，因此运行时武器数量包含新增的可装备蛊。当前加载结果为 3 位蛊师、97 项可装备定义、94 条基础物品、25 门杀招、7 张地图和 39 个流派名称。
+- [content/mod](../content/mod/) 是当前运行内容。`ModCatalog.load_all` 先读取 `characters`、`weapons`、`items`、`killer_moves`、`arenas`、`recipes`、`paths`、`control_gu`、`utility_gu` 九张表，再合并 [sword_gu.json](../content/mod/sword_gu.json) 的 2 种攻伐蛊和 10 件物品，避免重新导入 Local-Starter 时覆盖。控制蛊与功能蛊经 `_register_utility` 注册。当前加载结果为 3 位蛊师、99 项可装备定义、104 条基础物品、25 门杀招、7 张地图和 39 个流派名称。
+- [sword_gu.gd](../rules/brotato/sword_gu.gd) 按槽管理剑意、飞剑锁点、归位与歇剑。`ArenaSnapshot` 保存本波状态和剑饵，读档后重新绑定槽内蛊虫，旧档可缺省剑道字段。战斗和大厅共用 [sword_art.gd](../app/sword_art.gd) 绘制剑身与轨迹；飞剑蛊的 `icon` 为空，界面保留空图标位。
 - `ModCatalogExt.ensure_loaded` 另读 `physiques`、`themes`、`recipes_full` 和 `tutorial`。修改圆环炼蛊配方要查 [recipes_full.json](../content/mod/recipes_full.json)。形貌、人物动作和怪物图集分别参见 [英雄说明](heroes.md) 与 [怪物目录](../art/source/enemy_catalog.json)。
 - [import_local_starter.py](../tools/import_local_starter.py) 的输入和导出目录写在文件开头。完整导入会覆盖多张表和图片，先核对本机路径及自定义差异。`--gu-only` 和 `--sword-set` 可以缩小导入范围。怪物图集通过 [build_enemy_atlas.gd](../tools/build_enemy_atlas.gd) 生成，脚本后追加 `-- --check` 可检查产物。
 - **历史方案文档**：早期未接入主场景的旧原型脚本、数据、测试与工具（`app/{camp,field,guide}.gd`、`rules/catalog.gd`、`rules/{combat,cultivator,economy,gu,refinement,run}/`、`adapters/replay.gd`、`content/{gu,recipes,routes,supplies}.json`、`tests/{camp,combat,content,continuity,core,journey,replay,screens}.gd`、`tools/{guide,pilot,report,simulate}.gd`）已彻底清理；仅保留[早期方案](standalone-gu-roguelite-plan.md)和[青茅山图鉴](catalog.md)作为设计沿革参考。
@@ -164,6 +165,7 @@ sequenceDiagram
 |---|---|
 | 商店、升转、战斗、难度、界面动作 | [tests/brotato.gd](../tests/brotato.gd) |
 | 野蛊、杀招凝聚、反噬、散手与战斗提示 | [tests/gu_combat.gd](../tests/gu_combat.gd) 支持 `-- --hunt` 追加七张地图共 77 个首波实战场景，图形模式可用 `-- --capture` 留下截图。 |
+| 剑道规则、起手、杀招推演、换蛊与读档 | [tests/sword_gu.gd](../tests/sword_gu.gd) 的 `-- --capture` 检查 2D 与 2.5D 战斗和大厅的剑身、护手并截图。七图起手对照另用 `tests/gu_combat.gd -- --sword-hunt`，见[平衡记录](balance.md)。 |
 | F5/F9、旧版兼容、锁货、本命、升级、胜利、炼蛊、七战场连续性 | [tests/save_resume.gd](../tests/save_resume.gd) 通过真实主场景连读临时档，检查首领、杀招引导、风道回旋和盗道钩索在相同输入下的结果。`--capture` 还会保存三套 HUD 的暂停画面 |
 | 人物形貌、怪物图集 | [tests/heroes.gd](../tests/heroes.gd) 和 [tests/enemy_art.gd](../tests/enemy_art.gd) |
 | 2D 与 2.5D 规则一致、投影、性能和截图 | [tests/depth_25d.gd](../tests/depth_25d.gd)，`--capture` 增加实机绘制回归 |

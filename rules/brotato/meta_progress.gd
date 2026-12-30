@@ -18,11 +18,13 @@ const INITIAL_ARENAS: Array[String] = ["qingmao", "stone_forest"]
 const INITIAL_DIFFICULTIES: Array[String] = ["easy", "standard"]
 const INITIAL_CHAR_WEAPONS := {
 	"character_ri_fang_yuan_proto": ["weapon_ri_moon_blade", "weapon_ri_white_boar_gu"],
-	"character_ri_bai_ning_bing": ["weapon_ri_ice_blade", "weapon_ri_spiral_water_arrow"],
-	"character_ri_hei_lou_lan": ["weapon_ri_white_boar_gu", "weapon_ri_giant_spirit_body_gu"],
+	"character_ri_bai_ning_bing": ["weapon_ri_ice_blade", "weapon_ri_spiral_water_arrow", "weapon_ri_sword_gu", "weapon_ri_flying_sword"],
+	"character_ri_hei_lou_lan": ["weapon_ri_white_boar_gu", "weapon_ri_giant_spirit_body_gu", "weapon_ri_blade_gu"],
 }
 const EXTRA_CHAR_WEAPONS := {
 	"character_ri_fang_yuan_proto": ["weapon_ri_fire_snake", "weapon_ri_sword_split_light"],
+	"character_ri_bai_ning_bing": ["weapon_ri_sword_gu", "weapon_ri_flying_sword"],
+	"character_ri_hei_lou_lan": ["weapon_ri_blade_gu"],
 }
 
 const ARENA_NAMES := {
@@ -43,6 +45,9 @@ const GU_DISPLAY_NAMES := {
 	"weapon_ri_thunder_shield": "雷盾蛊",
 	"weapon_ri_fire_snake": "火蛇蛊",
 	"weapon_ri_sword_split_light": "分光剑蛊",
+	"weapon_ri_sword_gu": "剑蛊",
+	"weapon_ri_flying_sword": "飞剑蛊",
+	"weapon_ri_blade_gu": "刃蛊",
 	"weapon_ri_spiral_water_arrow": "螺旋水箭蛊",
 	"weapon_ri_giant_spirit_body_gu": "巨力蛊",
 	"weapon_ri_earth_blade_gu": "地刃蛊",
@@ -584,7 +589,7 @@ func _record_discoveries_in_memory(run) -> void:
 		if int(run.items[iid]) > 0 and bool(run.is_utility_gu(str(iid))):
 			_record_codex_gu(str(iid), 1, 0, dummy_gu)
 	for km in run.killer_moves:
-		if bool(km.get("is_custom", false)):
+		if bool(km.get("is_custom", false)) or bool(km.get("woven", false)):
 			continue
 		_record_codex_km(str(km.get("id", "")), 0, dummy_km)
 	if EXTREME.is_active_extreme(run.cult):
@@ -785,6 +790,12 @@ func apply_transaction(event: Dictionary) -> Dictionary:
 	return {"ok": true, "report": report, "already_applied": false}
 
 
+# Keep historical end-of-run receipts reproducible. Filter their move IDs
+# only when updating the fixed inherited codex, never in the saved event.
+static func _inherited_ids(event: Dictionary) -> Array:
+	return event.kms.filter(func(id): return not id.begins_with("woven_") and not id.begins_with("custom_km_"))
+
+
 func _apply_survival(event: Dictionary) -> Dictionary:
 	var won: bool = event.won
 	var prev_best_wave := int(stats["best_wave"])
@@ -808,7 +819,8 @@ func _apply_survival(event: Dictionary) -> Dictionary:
 	stats["orbit_refined_ok"] = int(stats["orbit_refined_ok"]) + int(event.refines)
 	stats["orbit_extreme_ok"] = int(stats["orbit_extreme_ok"]) + int(event.extreme_refines)
 	stats["rough_stones_opened"] = int(stats["rough_stones_opened"]) + int(event.stones)
-	stats["killer_moves_unlocked_total"] = int(stats["killer_moves_unlocked_total"]) + event.kms.size()
+	var inherited := _inherited_ids(event)
+	stats["killer_moves_unlocked_total"] = int(stats["killer_moves_unlocked_total"]) + inherited.size()
 	stats["cicada_rewinds"] = int(stats["cicada_rewinds"]) + int(event.rewinds)
 	stats["bosses_slain"] = int(stats["bosses_slain"]) + int(event.bosses)
 
@@ -850,7 +862,7 @@ func _apply_survival(event: Dictionary) -> Dictionary:
 	var won_inc := 1 if won else 0
 	for id in event.gu:
 		_record_codex_gu(str(id), int(event.gu[id]), won_inc, new_gu)
-	for id in event.kms:
+	for id in inherited:
 		_record_codex_km(str(id), won_inc, new_km)
 	_record_codex_physique(str(event.physique), won_inc, new_ph)
 	var ax_map: Dictionary = codex["arenas"]
@@ -900,20 +912,21 @@ func _apply_dungeon(event: Dictionary) -> Dictionary:
 	d.orbit_refined_ok += event.refines
 	d.orbit_extreme_ok += event.extreme_refines
 	d.rough_stones_opened += event.stones
-	d.killer_moves_unlocked_total += event.kms.size()
+	var inherited := _inherited_ids(event)
+	d.killer_moves_unlocked_total += inherited.size()
 	var new_gu: Array[String] = []
 	var new_km: Array[String] = []
 	var new_ph: Array[String] = []
 	for id in event.gu:
 		_record_codex_gu(str(id), int(event.gu[id]), 0, new_gu)
-	for id in event.kms:
+	for id in inherited:
 		_record_codex_km(str(id), 0, new_km)
 	_record_codex_physique(str(event.physique), 0, new_ph)
 	return {"won": event.won, "mode": "dungeon", "new_gu": new_gu, "new_km": new_km, "new_physiques": new_ph}
 
 
 func save_custom_km_blueprint(km: Dictionary) -> bool:
-	if not km is Dictionary or str(km.get("core_gu_id", "")).is_empty():
+	if not km is Dictionary or km.get("woven", false) or str(km.get("core_gu_id", "")).is_empty():
 		return false
 	var bp := CUSTOM_KM.to_blueprint(km)
 	var bpid := str(bp.get("id", ""))

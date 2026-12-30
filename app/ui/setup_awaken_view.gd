@@ -75,6 +75,9 @@ static func draw_setup(game, ui: CanvasItem, paint, vp: Vector2) -> void:
 			"weapon_ri_moon_blade": fighting = "右键连斩"
 			"weapon_ri_white_boar_gu": fighting = "近战淬体"
 			"weapon_ri_ice_blade": fighting = "周身旋扫"
+			"weapon_ri_sword_gu": fighting = "近斩远御"
+			"weapon_ri_flying_sword": fighting = "定点弧斩"
+			"weapon_ri_blade_gu": fighting = "周身横扫"
 		var sub_txt := ("%s·%s" % [str(defs.paths.get("names", {}).get(wpath, "")), fighting]) if w_unlocked else "未解锁 · 点击查看"
 		th.panel(ui, wr, "bg_card_alt" if is_s else "bg_card", "accent" if is_s else "border_warm", 2.0 if is_s else 1.0)
 		var ico := wr.position + Vector2(25, 30)

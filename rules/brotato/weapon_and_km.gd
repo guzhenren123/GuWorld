@@ -7,6 +7,8 @@ const DAO = preload("res://rules/brotato/dao_traits.gd")
 const GU_VFX = preload("res://rules/brotato/gu_vfx_atlas.gd")
 const TEN_PATHS = preload("res://rules/brotato/ten_path_combat.gd")
 const CUSTOM_KM = preload("res://rules/brotato/custom_km_builder.gd")
+const WOVEN = preload("res://rules/brotato/woven_combat.gd")
+const SWORDS = preload("res://rules/brotato/sword_gu.gd")
 const KILLER_HIT := {"killer_move": true}
 const WATER_DRAGON_SWEEP_OFFSET := 0.28
 const CENTERED_SLASH_WEAPONS := [
@@ -39,6 +41,7 @@ static func _kb_px(ws: Dictionary, base_min: float = 95.0) -> float:
 
 
 static func tick_items_and_allies(sim: Object, dt: float) -> void:
+	SWORDS.tick(sim, dt)
 	var run: Object = sim.run
 	var ppos: Vector2 = sim.player_pos
 	var rt: Dictionary = sim.item_runtime
@@ -217,6 +220,12 @@ static func fire_weapon(sim: Object, slot: int, w_entry: Dictionary, ws: Diction
 	var wd: Dictionary = sim.run.defs.weapons_by_id.get(wid, {})
 	if bool(wd.get("utility", false)):
 		return
+	if wid in [SWORDS.SWORD, SWORDS.FLYING]:
+		if not is_same(sim.sword_owners.get(slot), w_entry):
+			SWORDS.sync_slots(sim)
+		if wid == SWORDS.FLYING and (target.is_empty() or SWORDS.busy(sim, slot)):
+			return
+		sim.sword_owners[slot] = w_entry
 	var path: String = str(w_entry.get("path", wd.get("path", "moon")))
 	var ppos: Vector2 = sim.player_pos
 	var w_orb: Vector2 = sim.weapon_world_pos(slot)
@@ -245,6 +254,14 @@ static func fire_weapon(sim: Object, slot: int, w_entry: Dictionary, ws: Diction
 	if wid == "weapon_ri_sword_split_light":
 		sim.on_weapon_fire(slot, melee_dir, false)
 		TEN_PATHS.fire(sim, "sword", raw_tpos, base_dmg, rng_px, false, wopts, slot)
+		return
+	if wid == SWORDS.BLADE:
+		sim.on_weapon_fire(slot, melee_dir, true)
+		SWORDS.sweep(sim, rng_px, base_dmg, wopts)
+		return
+	if wid == SWORDS.FLYING:
+		sim.on_weapon_fire(slot, melee_dir, false)
+		SWORDS.launch(sim, slot, target, ws, base_dmg, wopts)
 		return
 
 	# 1. 万我 (Myriad Self: spawns strength phantoms up to 12)
@@ -322,24 +339,28 @@ static func fire_weapon(sim: Object, slot: int, w_entry: Dictionary, ws: Diction
 			sim._fire_single_proj(w_orb, aim_dir.rotated(float(la)), float(ws["projectile_speed"]), base_dmg, rng_px, int(ws["piercing"]) + 2, Color("7fd47c"), path, 0.0, 0, 0.0, "res://art/mod/vfx/vfx_flying_leaf_proj.png", true, kb_px * 0.85, 74.0, "", extra)
 		return
 
-	# 9. 剑蛊 (Sword Gu: 1~4 tier-scaled returning swords + Scabbard speed + Sharpener 3rd-volley Sword Array!)
-	if wid == "weapon_ri_flying_sword" or wid == "weapon_ri_jade_sword" or wid == "weapon_ri_sword_gu":
-		sim.on_weapon_fire(slot, aim_dir, false, 120.0)
-		var sw_cnt := clampi(1 + wtier, 1, 4) if wid == "weapon_ri_sword_gu" else maxi(1, int(ws["nb_projectiles"]))
+	# 9. 剑蛊: both stances count toward the existing three-cast sword array.
+	if wid == SWORDS.SWORD or wid == "weapon_ri_jade_sword":
+		var close := wid == SWORDS.SWORD and bool(sim._has_melee_target(melee_dir, SWORDS.close_reach(sim.run, wopts.rank)))
+		sim.on_weapon_fire(slot, melee_dir if close else aim_dir, close, 120.0)
+		var sw_cnt := clampi(1 + wtier, 1, 4) if wid == SWORDS.SWORD else maxi(1, int(ws["nb_projectiles"]))
 		var has_scab := int(sim.run.items.get("item_ri_sword_scabbard", 0)) > 0
 		var sw_spd := float(ws["projectile_speed"]) * (1.20 if has_scab else 1.0)
-		var extra := wopts.duplicate()
-		extra["return_speed_mult"] = 1.25 if has_scab else 1.0
-		for si in range(sw_cnt):
-			var sw_off := (float(si) - float(sw_cnt - 1) * 0.5) * 0.14
-			sim._fire_single_proj(w_orb, aim_dir.rotated(sw_off), sw_spd, base_dmg, rng_px, int(ws["piercing"]) + 1, Color("d6ecff"), path, 0.0, int(ws["bounce"]), 0.0, "res://art/mod/vfx/flying_sword.png", true, kb_px, 94.0, "", extra)
+		if close:
+			SWORDS.close_cut(sim, slot, melee_dir, ws, wopts)
+		else:
+			var extra := wopts.duplicate()
+			extra["return_speed_mult"] = 1.25 if has_scab else 1.0
+			for si in range(sw_cnt):
+				var sw_off := (float(si) - float(sw_cnt - 1) * 0.5) * 0.14
+				sim._fire_single_proj(w_orb, aim_dir.rotated(sw_off), sw_spd, base_dmg, rng_px, int(ws["piercing"]) + 1, Color("d6ecff"), path, 0.0, int(ws["bounce"]), 0.0, rec_tex, true, kb_px, 94.0, "", extra)
 		if has_scab and int(sim.run.items.get("item_ri_sword_sharpener", 0)) > 0:
 			var sc_n := (int(rt.get("sw_arr_%d" % slot, 0)) + 1) % 3
 			rt["sw_arr_%d" % slot] = sc_n
 			if sc_n == 0:
 				for ai in range(6):
 					var adir := aim_dir.rotated((float(ai) - 2.5) * 0.24)
-					sim._fire_single_proj(ppos, adir, sw_spd * 1.1, base_dmg * 0.72, rng_px * 1.1, 2, Color("d6ecff"), "sword", 0.0, 0, 0.0, "res://art/mod/vfx/flying_sword.png", false, 110.0, 88.0, "", wopts)
+					sim._fire_single_proj(ppos, adir, sw_spd * 1.1, base_dmg * 0.72, rng_px * 1.1, 2, Color("d6ecff"), "sword", 0.0, 0, 0.0, rec_tex, false, 110.0, 88.0, "", wopts)
 				sim._spawn_float(ppos + Vector2(0, -34), "万剑归宗!", Color("d6ecff"))
 		return
 
@@ -539,9 +560,16 @@ static func fire_weapon(sim: Object, slot: int, w_entry: Dictionary, ws: Diction
 static func killer_move_cost(cult: Dictionary, km: Dictionary) -> float:
 	var prof := CULT_V2.get_proficiency_info(cult, str(km.get("path", "moon")))
 	var raw_cost := float(km.get("essence_cost", 0.0)) if bool(km.get("is_custom", false)) and float(km.get("essence_cost", 0.0)) > 0.0 else clampf(40.0 + float(km.get("cooldown", 12.0)) * 2.5, 40.0, 120.0)
+	if km.get("woven", false):
+		raw_cost = float(km.essence_cost)
 	if (cult.get("perks", []) as Array).has("ningyuan"):
 		raw_cost *= 0.80
 	return maxf(10.0, raw_cost * (1.0 - float(prof.get("km_cost_save", 0.0))))
+
+
+static func killer_move_cooldown(cult: Dictionary, km: Dictionary) -> float:
+	var prof := CULT_V2.get_proficiency_info(cult, str(km.get("path", "moon")))
+	return maxf(2.5, float(km.get("cooldown", 12.0)) * (1.0 - float(prof.get("km_cd_save", 0.0))))
 
 
 static func _km_mark_stage(marks_val: int) -> int:
@@ -555,6 +583,8 @@ static func _km_mark_stage(marks_val: int) -> int:
 
 
 static func should_auto_cast_km(sim: Object, km: Dictionary) -> bool:
+	if km.get("woven", false):
+		return WOVEN.in_range(sim, km)
 	var rad := clampf(float(km.get("radius", 200.0)), 150.0, 420.0)
 	var rng := clampf(float(km.get("range", rad)), rad, 460.0)
 	return sim.has_enemy_in_range(sim.player_pos, maxf(rad * 1.15, rng))
@@ -562,8 +592,14 @@ static func should_auto_cast_km(sim: Object, km: Dictionary) -> bool:
 
 static func cast_killer_move(sim: Object, km: Dictionary, momentum_mult: float = 1.0, reserved_cost: float = -1.0) -> Dictionary:
 	var run: Object = sim.run
+	if km.get("woven", false):
+		# A restored channel must use the current formula, not cached save values.
+		var idx: int = run.killer_moves.find_custom(func(m): return m.id == km.id)
+		if idx < 0 or not run.can_activate_killer_move(run.killer_moves[idx]) or float(run.km_cooldowns.get(km.id, 0)) > 0:
+			return {"ok": false}
+		km = run.killer_moves[idx]
 	var custom := bool(km.get("is_custom", false))
-	if custom:
+	if custom and not km.get("woven", false):
 		# Release uses current pre-payment essence, buffs and usable Gu. The
 		# resulting core damage already includes percent, Dao and essence factors.
 		var live := CUSTOM_KM.validate_and_preview(run, km, sim.cached_stats, true)
@@ -572,22 +608,46 @@ static func cast_killer_move(sim: Object, km: Dictionary, momentum_mult: float =
 		km = live.km
 	var kid: String = str(km["id"])
 	var kpath: String = str(km.get("path", "moon"))
-	var st: Dictionary = sim.cached_stats
-	var ppos: Vector2 = sim.player_pos
-	var prof_info := CULT_V2.get_proficiency_info(run.cult, kpath)
-	var cd_save: float = float(prof_info.get("km_cd_save", 0.0))
+	var cooldown := killer_move_cooldown(run.cult, km)
 	var actual_cost := reserved_cost if reserved_cost > 0.0 else killer_move_cost(run.cult, km)
 	var essence_power := CULT_V2.combat_essence_power(run.cult)
-	if not sim._spend_essence(actual_cost, kpath):
+	var shots := []
+	if km.get("woven", false):
+		shots = WOVEN.prepare(sim, km, essence_power, momentum_mult)
+	if not sim._spend_essence(actual_cost, kpath, km.get("path_weights", {})):
 		return {"ok": false}
 	if (run.cult.get("perks", []) as Array).has("shazhao_yinyuan"):
 		run.cult["zhenyuan"] = minf(float(run.cult["zuida_zhenyuan"]), float(run.cult["zhenyuan"]) + actual_cost * 0.35)
 
-	var base_cd: float = float(km.get("cooldown", 12.0))
-	run.km_cooldowns[kid] = maxf(2.5, base_cd * (1.0 - cd_save))
+	run.km_cooldowns[kid] = cooldown + float(km.get("tail", 0.0))
+	if km.get("woven", false):
+		WOVEN.release(sim, km, shots)
+		if km.get("graph", false) and not sim.practice_mode:
+			run.weave_mastery[km.slot] += 1
+			km.mastery_casts = run.weave_mastery[km.slot]
+	else:
+		_cast_inherited(sim, km, essence_power, momentum_mult)
+
+	if momentum_mult >= 1.45:
+		sim.add_screen_feel(0.045, 10.5)
+		sim.banner_text = "蛊意成招 · %s！" % str(km["name"])
+	else:
+		sim.add_screen_feel(0.032, 9.0)
+		sim.banner_text = "施展杀招 · %s！" % str(km["name"])
+	sim.banner_timer = 1.6
+	return {"ok": true}
+
+
+static func _cast_inherited(sim: Object, km: Dictionary, essence_power: float, momentum_mult: float) -> void:
+	var run: Object = sim.run
+	var kid := str(km["id"])
+	var kpath := str(km.get("path", "moon"))
+	var st: Dictionary = sim.cached_stats
+	var ppos: Vector2 = sim.player_pos
 
 	# Scaling damage + Dao Mark Multiplier + 25/50/75 Mark Stage Escalation (II/III/IV)
 	var path_marks := int(run.marks.get(kpath, 0))
+	var custom := bool(km.get("is_custom", false))
 	var stage := 0 if custom else _km_mark_stage(path_marks)
 	var dmg: float = float(km.get("damage", 32))
 	var damage_scale := 1.0
@@ -630,15 +690,6 @@ static func cast_killer_move(sim: Object, km: Dictionary, momentum_mult: float =
 		TEN_PATHS.fire(sim, TEN_PATHS.FINISHERS[kid], target, dmg * (1.40 if stage >= 4 else 1.0), reach, true, KILLER_HIT)
 	else:
 		_cast_existing_killer_move(sim, kid, kpath, ppos, st, damage_scale, stage, dmg, rad, dur, col)
-
-	if momentum_mult >= 1.45:
-		sim.add_screen_feel(0.045, 10.5)
-		sim.banner_text = "蛊意成招 · %s！" % str(km["name"])
-	else:
-		sim.add_screen_feel(0.032, 9.0)
-		sim.banner_text = "施展杀招 · %s！" % str(km["name"])
-	sim.banner_timer = 1.6
-	return {"ok": true}
 
 
 static func _cast_custom_killer_move(sim: Object, km: Dictionary, kpath: String, ppos: Vector2,
@@ -850,6 +901,7 @@ static func _cast_existing_killer_move(sim: Object, kid: String, kpath: String, 
 
 
 static func tick_active_kms(sim: Object, dt: float) -> void:
+	WOVEN.tick(sim)
 	TEN_PATHS.tick(sim)
 	for i in range(sim.active_kms.size() - 1, -1, -1):
 		var ak: Dictionary = sim.active_kms[i]

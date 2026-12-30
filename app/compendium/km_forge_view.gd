@@ -1,219 +1,160 @@
 extends RefCounted
 
-const CUSTOM_KM = preload("res://rules/brotato/custom_km_builder.gd")
-const CANON_COMBAT = preload("res://rules/brotato/canon_combat.gd")
-const WEAPON_KM = preload("res://rules/brotato/weapon_and_km.gd")
+# Main's single-core moves keep their original IDs, roles, morphology,
+# cooldowns and blueprint format. The same paper and drag handles display
+# their fixed auxiliary-to-core connections.
+const CUSTOM = preload("res://rules/brotato/custom_km_builder.gd")
+const Canon = preload("res://rules/brotato/canon_combat.gd")
+const Cast = preload("res://rules/brotato/weapon_and_km.gd")
+const Style = preload("res://app/expedition_style.gd")
+const Pages = preload("res://app/compendium/killer_pages.gd")
+const NAMES := ["破锋式", "截步式", "惊涛式", "裂空式", "凝霜式", "镇魂式"]
 
-const NAME_PRESETS: Array[String] = ["破锋式", "截步式", "惊涛式", "裂空式", "凝霜式", "镇魂式"]
-
-
-static func _ensure_core(comp, run) -> String:
-	var core := str(comp.ckm_core_id)
-	if not core.is_empty() and run.weapons.any(func(w): return str(w["id"]) == core and not bool(run.is_utility_gu(str(w["id"])))):
-		return core
-	for w in run.weapons:
-		var wid := str(w["id"])
-		if not bool(run.is_utility_gu(wid)):
-			comp.ckm_core_id = wid
-			return wid
-	return ""
+var graph := {"ids": [], "edges": [], "points": [], "roles": []}
+var morph := "cone"
+var name_index := 0
+var index := 0
+var confirm_id := ""
 
 
-static func handle_action(comp, act: String, run) -> bool:
-	if act == "km_toggle_forge":
-		comp.km_forge_open = not bool(comp.km_forge_open)
-		if bool(comp.km_forge_open):
-			_ensure_core(comp, run)
-		return true
-	if act.begins_with("ckm_core:"):
-		comp.ckm_core_id = act.substr(9)
-		return true
-	if act.begins_with("ckm_morph:"):
-		var m := act.substr(10)
-		if CUSTOM_KM.MORPHOLOGIES.has(m) and bool(CUSTOM_KM.MORPHOLOGIES[m]["enabled"]):
-			comp.ckm_morph = m
-		else:
-			comp.notice = str(CUSTOM_KM.MORPHOLOGIES.get(m, {}).get("reason", "暂未开放"))
-		return true
-	if act.begins_with("ckm_aux_toggle:"):
-		var gid := act.substr(15)
-		var aux: Array = comp.ckm_aux
-		var found := -1
-		for i in range(aux.size()):
-			if str((aux[i] as Dictionary).get("gu_id", "")) == gid:
-				found = i
-				break
-		if found >= 0:
-			aux.remove_at(found)
-		else:
-			aux.append({"gu_id": gid, "role": "finisher"})
-		return true
-	if act.begins_with("ckm_role:"):
-		var idx := int(act.substr(9))
-		var aux: Array = comp.ckm_aux
-		if idx >= 0 and idx < aux.size():
-			var cur := str((aux[idx] as Dictionary).get("role", "finisher"))
-			var pos := CUSTOM_KM.AUX_ROLE_ORDER.find(cur)
-			aux[idx]["role"] = CUSTOM_KM.AUX_ROLE_ORDER[(pos + 1) % CUSTOM_KM.AUX_ROLE_ORDER.size()]
-		return true
-	if act == "ckm_cycle_name":
-		comp.ckm_name_idx = (int(comp.ckm_name_idx) + 1) % NAME_PRESETS.size()
-		return true
-	if act == "ckm_forge":
-		var draft := {
-			"name": NAME_PRESETS[int(comp.ckm_name_idx) % NAME_PRESETS.size()],
-			"core_gu_id": _ensure_core(comp, run),
-			"aux_list": (comp.ckm_aux as Array).duplicate(true),
-			"morphology": str(comp.ckm_morph),
-		}
-		var res: Dictionary = run.save_custom_km(draft)
-		comp.notice = "已定型自创杀招：%s" % str(res["km"]["name"]) if bool(res["ok"]) else str(res.get("reason", "无法定型"))
-		return true
-	if act.begins_with("ckm_rename:"):
-		var kid := act.substr(11)
-		comp.ckm_name_idx = (int(comp.ckm_name_idx) + 1) % NAME_PRESETS.size()
-		var rr: Dictionary = run.rename_custom_km(kid, NAME_PRESETS[int(comp.ckm_name_idx) % NAME_PRESETS.size()])
-		comp.notice = "已更名：%s（冷却不变）" % str(rr.get("name", "")) if bool(rr["ok"]) else str(rr.get("reason", ""))
-		return true
-	if act.begins_with("ckm_del:"):
-		run.delete_custom_km(act.substr(8))
-		comp.notice = "已移除该自创杀招"
-		return true
-	return false
+func clear() -> void:
+	for key in graph:
+		graph[key].clear()
 
 
-static func draw(comp, ui: CanvasItem, paint, th, run, hits: Array, r: Rect2) -> void:
-	var mcs: bool = th.is_mcs()
-	var km_r := r
-	var left: Rect2
-	var right: Rect2
-	if mcs:
-		var book: Dictionary = th.draw_book_folio(ui, Rect2(r.position.x - 16, r.position.y - 12, r.size.x + 32, r.size.y + 24))
-		km_r = book["full"]
-		left = book["left"]
-		right = book["right"]
-	else:
-		th.panel(ui, r, "bg_card", "border_gold", 1.0)
-		th.frame(ui, r)
-		left = Rect2(r.position.x + 18, r.position.y + 12, (r.size.x - 52) * 0.56, r.size.y - 24)
-		right = Rect2(left.end.x + 16, r.position.y + 12, r.size.x - 52 - left.size.x, r.size.y - 24)
-
-	th.txt(ui, "brush", km_r.position + Vector2(12 if mcs else 24, 28 if mcs else 38), "自创杀招推演台", 22, th.c("ink_title"))
-	th.btn(ui, hits, "km_toggle_forge", Rect2(km_r.end.x - 160, km_r.position.y + (4 if mcs else 14), 146, 30), "返回名家图鉴", false, true, false, 12)
-	th.divider(ui, km_r.position.x + 8, km_r.end.x - 8, km_r.position.y + (42 if mcs else 52), false)
-
-	var core_id := _ensure_core(comp, run)
-	var core_path := str((run.defs.weapons_by_id.get(core_id, {}) as Dictionary).get("path", "moon"))
-	var aux_cap := CUSTOM_KM.max_aux_count(run, core_path)
-	var lx := left.position.x + 8.0
-	var lw := left.size.x - 16.0
-	var ly := km_r.position.y + (56.0 if mcs else 66.0)
-
-	# 1. Core Gu row
-	th.txt(ui, "bold", Vector2(lx, ly), "1. 核心攻伐蛊（决定流派与威能）", 12, th.c("ink_title"))
-	ly += 10.0
-	var cx := lx
-	for w in run.weapons:
-		var wid := str(w["id"])
-		if bool(run.is_utility_gu(wid)):
+func recorded(run) -> Dictionary:
+	var out := {"ids": [], "edges": [], "points": [], "roles": []}
+	var list: Array = run.custom_killer_moves
+	if list.is_empty():
+		return out
+	var km: Dictionary = list[clampi(index, 0, list.size() - 1)]
+	var core := str(km.get("core_gu_id", ""))
+	if not core.is_empty():
+		out.ids.append(core)
+	for aux in km.get("aux_list", []):
+		if not aux is Dictionary:
 			continue
-		var wn := str((run.defs.weapons_by_id.get(wid, {}) as Dictionary).get("name", wid)).split("（")[0]
-		var bw := 112.0
-		th.btn(ui, hits, "ckm_core:%s" % wid, Rect2(cx, ly, bw, 30), wn, wid == core_id, true, wid == core_id, 11)
-		cx += bw + 6.0
-		if cx + bw > lx + lw:
-			break
-	ly += 42.0
+		var gid := str(aux.get("gu_id", ""))
+		if gid.is_empty():
+			continue
+		if not out.ids.is_empty():
+			out.edges.append([out.ids.size(), 0])
+		out.ids.append(gid)
+		out.roles.append(str(aux.get("role", "finisher")))
+	return out
 
-	# 2. Morphology row
-	th.txt(ui, "bold", Vector2(lx, ly), "2. 杀招形态（首期开放扇斩与震环，其余待验收）", 12, th.c("ink_title"))
-	ly += 10.0
-	var mw := (lw - 18.0) / 4.0
-	for mi in range(CUSTOM_KM.MORPH_ORDER.size()):
-		var mkey := CUSTOM_KM.MORPH_ORDER[mi]
-		var minfo: Dictionary = CUSTOM_KM.MORPHOLOGIES[mkey]
-		var en := bool(minfo["enabled"])
-		var mx := lx + float(mi % 4) * (mw + 6.0)
-		var my := ly + float(int(mi / 4)) * 34.0
-		var lbl := str(minfo["name"]) + ("" if en else "·待开")
-		th.btn(ui, hits, "ckm_morph:%s" % mkey, Rect2(mx, my, mw, 28), lbl, str(comp.ckm_morph) == mkey, en, en and str(comp.ckm_morph) == mkey, 10)
-	ly += 80.0
 
-	# 3. Auxiliary Gu & Role Ordering
-	var aux_list: Array = comp.ckm_aux
-	th.txt(ui, "bold", Vector2(lx, ly), "3. 辅蛊与顺位（已选 %d / 上限 %d · 魂阶×%s熟练）" % [aux_list.size(), aux_cap, run.path_name(core_path)], 12, th.c("ink_title"))
-	ly += 12.0
-	for ai in range(mini(3, aux_list.size())):
-		var a: Dictionary = aux_list[ai]
-		var agid := str(a.get("gu_id", ""))
-		var arole := str(a.get("role", "finisher"))
-		var aname := CUSTOM_KM._gu_name(run, agid)
-		var ar := Rect2(lx, ly, lw, 30)
-		th.panel(ui, ar, "bg_card_alt", "accent", 1.1)
-		th.txt(ui, "bold", ar.position + Vector2(10, 19), "顺位%d：%s" % [ai + 1, aname], 11, th.c("ink_primary"))
-		th.quiet_btn(ui, hits, "ckm_role:%d" % ai, Rect2(ar.end.x - 166, ar.position.y + 4, 88, 22), str(CUSTOM_KM.AUX_ROLES[arole]), true, true, false, 10)
-		th.quiet_btn(ui, hits, "ckm_aux_toggle:%s" % agid, Rect2(ar.end.x - 70, ar.position.y + 4, 62, 22), "卸下", false, true, false, 10)
-		ly += 34.0
-
-	ly += 4.0
-	var cand_ids: Array[String] = []
-	for w in run.weapons:
-		var wid := str(w["id"])
-		if wid != core_id and not cand_ids.has(wid):
-			cand_ids.append(wid)
-	for iid in run.item_order:
-		var s := str(iid)
-		if int(run.items.get(s, 0)) > 0 and not bool(run.is_utility_gu(s)) and not cand_ids.has(s):
-			cand_ids.append(s)
-	var cw := (lw - 12.0) / 3.0
-	for ci in range(mini(9, cand_ids.size())):
-		var gid := cand_ids[ci]
-		var cx2 := lx + float(ci % 3) * (cw + 6.0)
-		var cy2 := ly + float(int(ci / 3)) * 32.0
-		if cy2 + 28.0 > left.end.y - 8.0:
-			break
-		var picked := aux_list.any(func(e): return str((e as Dictionary).get("gu_id", "")) == gid)
-		var gname := CUSTOM_KM._gu_name(run, gid)
-		th.btn(ui, hits, "ckm_aux_toggle:%s" % gid, Rect2(cx2, cy2, cw, 26), gname.left(6), picked, true, false, 10)
-
-	# Right Column: Preview & Saved Custom Moves
-	var rx := right.position.x + 8.0
-	var rw := right.size.x - 16.0
-	var ry := km_r.position.y + (56.0 if mcs else 66.0)
-	var cur_name := NAME_PRESETS[int(comp.ckm_name_idx) % NAME_PRESETS.size()]
-	var draft := {"name": cur_name, "core_gu_id": core_id, "aux_list": aux_list, "morphology": str(comp.ckm_morph)}
-	var prev: Dictionary = run.preview_custom_km(draft)
-	var ok_p := bool(prev["ok"])
-	var pbox := Rect2(rx, ry, rw, 152.0)
-	th.panel(ui, pbox, "bg_card_alt" if ok_p else "bg_sidebar", "accent" if ok_p else "border_warm", 1.4)
-	th.txt(ui, "bold", pbox.position + Vector2(12, 22), "推演预览 · %s" % cur_name, 14, th.c("ink_title"))
-	th.quiet_btn(ui, hits, "ckm_cycle_name", Rect2(pbox.end.x - 78, pbox.position.y + 8, 66, 24), "切招名", false, true, false, 10)
-	if ok_p:
-		var km: Dictionary = prev["km"]
-		var ch_dur := CANON_COMBAT.killer_move_channel_duration(run, km)
-		var cost := WEAPON_KM.killer_move_cost(run.cult, km)
-		var lines := "形态：%s · 威能 %.0f · 范围 %.0f · 冷却 %.1fs\n耗元：%.1f · 凝招：%.2fs · 跨道：%d\n特性：%s" % [
-			str(CUSTOM_KM.MORPHOLOGIES[str(km["morphology"])]["name"]), float(km["damage"]), float(km["radius"]), float(km["cooldown"]),
-			cost, ch_dur, int(km["cross_path_count"]), str(km["description"])
-		]
-		th.draw_wrapped(ui, "body", pbox.position + Vector2(12, 46), rw - 24, lines, 11, th.c("ink_primary"), 18.0, 4)
+func add(run, id: String) -> bool:
+	if graph.ids.is_empty():
+		if not run.defs.weapons_by_id.has(id) or run.is_utility_gu(id):
+			return false
 	else:
-		th.draw_wrapped(ui, "body", pbox.position + Vector2(12, 48), rw - 24, str(prev.get("reason", "请选择组件")), 11, Color("b83a2c"), 18.0, 3)
-	th.seal_btn(ui, hits, "ckm_forge", Rect2(rx + 12, pbox.end.y - 42, rw - 24, 34), "定型入招" if ok_p else "条件未满", ok_p, 13)
-	ry = pbox.end.y + 14.0
+		if graph.ids.size() >= 4:
+			return false
+		graph.edges.append([graph.ids.size(), 0])
+		graph.roles.append("finisher")
+	graph.ids.append(id)
+	return true
 
-	th.txt(ui, "bold", Vector2(rx, ry), "已创杀招（%d 式 · 改名不清冷却）" % (run.custom_killer_moves as Array).size(), 12, th.c("ink_title"))
-	ry += 12.0
-	for ckm in run.custom_killer_moves:
-		if ry + 56.0 > right.end.y - 8.0:
-			break
-		var cr := Rect2(rx, ry, rw, 52.0)
-		var active := bool(ckm.get("active", false))
-		th.panel(ui, cr, "bg_card_alt" if active else "bg_sidebar", "accent" if active else "border_warm", 1.2)
-		var st_name := CUSTOM_KM.mastery_stage_name(int(ckm.get("mastery_casts", 0)))
-		var sub := "生效 · %s(%d次)" % [st_name, int(ckm.get("mastery_casts", 0))] if active else ("缺件：" + "、".join(ckm.get("missing", [])))
-		th.txt(ui, "bold", cr.position + Vector2(10, 20), str(ckm.get("name", "自创杀招")), 12, th.c("accent") if active else th.c("ink_muted"))
-		th.txt(ui, "body", cr.position + Vector2(10, 38), sub, 10, th.c("ink_primary") if active else Color("b83a2c"))
-		th.quiet_btn(ui, hits, "ckm_rename:%s" % str(ckm["id"]), Rect2(cr.end.x - 122, cr.position.y + 14, 54, 24), "改名", false, true, false, 10)
-		th.quiet_btn(ui, hits, "ckm_del:%s" % str(ckm["id"]), Rect2(cr.end.x - 62, cr.position.y + 14, 52, 24), "移除", false, true, false, 10)
-		ry += 58.0
+
+func _draft() -> Dictionary:
+	var aux := []
+	for i in graph.roles.size():
+		aux.append({"gu_id": graph.ids[i + 1], "role": graph.roles[i]})
+	return {"name": NAMES[name_index], "morphology": morph, "aux_list": aux,
+		"core_gu_id": "" if graph.ids.is_empty() else graph.ids[0]}
+
+
+func handle(editor, run, cmd: String, arg: String) -> String:
+	match cmd:
+		"role":
+			var i: int = editor.selected - 1
+			if i >= 0 and i < graph.roles.size():
+				var order := CUSTOM.AUX_ROLE_ORDER
+				graph.roles[i] = order[(order.find(graph.roles[i]) + 1) % order.size()]
+		"morph":
+			if CUSTOM.MORPHOLOGIES.has(arg) and CUSTOM.MORPHOLOGIES[arg].enabled:
+				morph = arg
+		"name":
+			name_index = (name_index + 1) % NAMES.size()
+		"forge":
+			var prev := CUSTOM.validate_and_preview(run, _draft(), {}, true)
+			if not prev.ok:
+				editor.notice = prev.reason
+				return "ui"
+			var result: Dictionary = run.save_custom_km(_draft())
+			if result.ok:
+				index = run.custom_killer_moves.size() - 1
+				editor.notice = "已定型 · " + result.km.name
+				return "save"
+		"rename", "delete":
+			if index >= run.custom_killer_moves.size():
+				return "ui"
+			var id: String = run.custom_killer_moves[index].id
+			if cmd == "rename":
+				name_index = (name_index + 1) % NAMES.size()
+				run.rename_custom_km(id, NAMES[name_index])
+				editor.notice = "已更名 · 冷却不变"
+			elif confirm_id != id:
+				confirm_id = id
+				editor.notice = "再次点击确认移除这式杀招"
+				return "ui"
+			else:
+				confirm_id = ""
+				run.delete_custom_km(id)
+				index = mini(index, maxi(0, run.custom_killer_moves.size() - 1))
+				editor.notice = "已移除单核式"
+			return "save"
+	return "ui"
+
+
+func draw(editor, ui, th, run, hits: Array, r: Rect2, sheet: Rect2, center: Rect2, editable: bool) -> void:
+	var x := r.position.x
+	var y := r.position.y
+	var ink: Color = th.c("ink_primary")
+	var title: Color = th.c("ink_title")
+	var accent: Color = th.accent_ink()
+	var preview := CUSTOM.validate_and_preview(run, _draft(), {}, true)
+	th.txt(ui, "brush", Vector2(x, y + 28), "单核 · " + NAMES[name_index], 23, title)
+	Style.button(ui, th, hits, "weave:name", Rect2(r.end.x - 86, y + 1, 86, 34), "换招名", editable, false, 15)
+	for i in 2:
+		var key: String = CUSTOM.MORPH_ORDER[i]
+		Style.tab(ui, th, hits, "weave:morph:" + key, Rect2(x + i * 135, y + 47, 132, 38), CUSTOM.MORPHOLOGIES[key].name, key == morph, 17)
+		hits.back().enabled = editable
+	if preview.ok:
+		var km: Dictionary = preview.km
+		var lines := [
+			"威能 %.1f   半径 %d" % [km.damage, km.radius],
+			"耗元 %.1f   凝招 %.2f 秒" % [Cast.killer_move_cost(run.cult, km), Canon.killer_move_channel_duration(run, km)],
+			"冷却 %.2f 秒   跨道 %d" % [Cast.killer_move_cooldown(run.cult, km), km.cross_path_count],
+			"辅蛊 %d / %d · %s" % [graph.roles.size(), preview.aux_cap, run.path_name(km.path)]]
+		for i in lines.size():
+			th.txt(ui, "body", Vector2(x, y + 121 + i * 31), lines[i], 16, ink)
+	else:
+		th.draw_wrapped(ui, "body", Vector2(x, y + 119), r.size.x - 4, preview.reason, 16, ink, 26, 4)
+	th.divider(ui, x, r.end.x, y + 241, false)
+	var list: Array = run.custom_killer_moves
+	th.txt(ui, "bold", Vector2(x, y + 279), "已定型单核式", 17, title)
+	if list.is_empty():
+		th.txt(ui, "body", Vector2(x, y + 331), "尚未定型单核式", 16, th.c("ink_muted"))
+	else:
+		index = clampi(index, 0, list.size() - 1)
+		Pages.pager(ui, th, hits, "library", Vector2(r.end.x, y + 256), index, list.size())
+		var km: Dictionary = list[index]
+		var casts: int = km.get("mastery_casts", 0)
+		th.txt(ui, "bold", Vector2(x, y + 323), Style.fit(th, "bold", km.name, 18, r.size.x), 18, accent)
+		var sub := "生效 · %s（%d 次）" % [CUSTOM.mastery_stage_name(casts), casts]
+		if not km.get("active", false):
+			sub = "暂停 · " + "、".join(km.get("missing", []))
+		th.draw_wrapped(ui, "body", Vector2(x, y + 358), r.size.x, sub, 15, ink, 24, 2)
+		Style.button(ui, th, hits, "weave:rename", Rect2(x, y + 412, 126, 40), "改名", editable, false, 16)
+		Style.button(ui, th, hits, "weave:delete", Rect2(r.end.x - 126, y + 412, 126, 40), "确认移除" if confirm_id != "" else "移除招式", editable, false, 16)
+	var hint := "护持稳招  ·  控场先手  ·  变阵扩面  ·  收势强化"
+	th.txt_center(ui, "body", Rect2(center.position.x, center.end.y - 56, center.size.x, 50), hint, 16, ink)
+	var note := "单核式 · 辅蛊自动连向核心，选中辅蛊可切换用途。当前开放扇斩、震环。"
+	if not editable:
+		note = "只读查阅 · 波间休整后可定型"
+	elif editor.notice != "":
+		note = editor.notice
+	th.txt(ui, "body", Vector2(sheet.position.x, sheet.end.y - 17), Style.fit(th, "body", note, 16, sheet.size.x - 190), 16, ink)
+	Style.button(ui, th, hits, "weave:forge", Rect2(sheet.end.x - 169, sheet.end.y - 45, 169, 44), "定型单核式", editable and preview.ok, true, 18)
