@@ -1002,6 +1002,8 @@ func on_click(pos: Vector2) -> String:
 
 
 func on_action(act: String) -> String:
+	if study_page == "inventory":
+		expedition.cancel_drag()
 	if tut_ui.handle_action(act, th, run.ext if run != null else _ext_fallback()):
 		return "ui"
 	if act == "tab:5" and phase == Phase.SHOP and not has_study_overlay():

@@ -5,6 +5,7 @@ const Style = preload("res://app/expedition_style.gd")
 const CUSTOM = preload("res://rules/brotato/custom_km_builder.gd")
 const SWORD_ART = preload("res://app/sword_art.gd")
 const STEP := Vector2(124, 111)
+const DROP_TOLERANCE := 13.0
 const PRESETS := [
 	Vector2(0.06, 0.48), Vector2(0.49, 0.10), Vector2(0.49, 0.88),
 	Vector2(0.94, 0.48), Vector2(0.06, 1.0), Vector2(0.94, 0.0),
@@ -13,9 +14,15 @@ const PRESETS := [
 var area := Rect2()
 var field := Rect2()
 var wires := []
+var hint := ""
+var invalid_wire := false
+var _centers := []
+var _edges := []
 
 
 func resize(rect: Rect2) -> void:
+	if rect != area:
+		_centers.clear()
 	area = rect
 	field = rect.grow_individual(-56, -42, -70, -75)
 
@@ -97,8 +104,15 @@ func ensure_positions(graph: Dictionary) -> void:
 			return
 
 
-func edge_at(p: Vector2) -> Array:
-	var best := 8.0
+func edge_at(p: Vector2, tolerance := 8.0) -> Array:
+	# The token and its output port own the pointer even if a curve passes
+	# underneath. A drop should only splice a visible section of the line.
+	for center in _centers:
+		if Rect2(center - Vector2(36, 34), Vector2(72, 68)).has_point(p) \
+				or Rect2(center + Vector2(36, -16), Vector2(30, 32)).has_point(p) \
+				or Rect2(center + Vector2(-53, 35), Vector2(106, 38)).has_point(p):
+			return []
+	var best := tolerance
 	var edge := []
 	for wire in wires:
 		var line: PackedVector2Array = wire.line
@@ -108,6 +122,24 @@ func edge_at(p: Vector2) -> Array:
 				best = d
 				edge = wire.edge
 	return edge
+
+
+func midpoint(edge: Array) -> Vector2:
+	for wire in wires:
+		if wire.edge == edge and not wire.line.is_empty():
+			return normalized(wire.line[wire.line.size() / 2])
+	return Vector2(0.5, 0.5)
+
+
+func _sync_wires(centers: Array, edges: Array) -> void:
+	if _centers == centers and _edges == edges:
+		return
+	_centers = centers
+	_edges = edges.duplicate(true)
+	wires.clear()
+	for edge in _edges:
+		var line := _curve(centers[edge[0]], centers[edge[1]], centers)
+		wires.append({"edge": edge, "line": line})
 
 
 func _curve(a: Vector2, b: Vector2, centers: Array) -> PackedVector2Array:
@@ -154,17 +186,26 @@ func _arrow(ui, th, line: PackedVector2Array, color: Color, bright: bool) -> voi
 		Style.diamond(ui, mid, 1.8, th.c("bg_card"))
 
 
-func _background(ui, th) -> void:
+func _background(ui, paint, th, empty: bool) -> void:
 	var tint: Color = th.accent_ink()
-	ui.draw_rect(area, Color(tint, 0.035))
-	ui.draw_rect(area, Color(th.c("border_gold"), 0.56), false)
-	th.corner_ticks(ui, area, th.c("border_gold"), 12)
+	var gold: Color = th.c("border_gold")
+	var paper: Color = th.c("bg_card")
+	ui.draw_rect(area, paper)
+	paint.landscape(ui, "sancha", area, Color(Color.WHITE, 0.21 if th.is_light() else 0.13))
+	paint.fade(ui, area, Color(paper, 0.22), Color(paper, 0.88))
+	var seal := area.get_center() - Vector2(0, 31 if empty else 0)
+	var diameter := area.size.y * (0.69 if empty else 0.87)
+	th.draw_astrolabe(ui, seal, diameter, Color(1, 1, 1, 0.35 if th.is_light() else 0.075))
+	ui.draw_arc(seal, diameter * 0.5 + 6, 0, TAU, 100, Color(gold, 0.33), 1, true)
+	ui.draw_rect(area, gold, false, 1.5)
+	ui.draw_rect(area.grow(-5), Color(gold, 0.54), false)
+	paint.filigree(ui, area.grow(-2), gold, 25)
 	for x in range(int(area.position.x) + 18, int(area.end.x) - 8, 24):
 		for y in range(int(area.position.y) + 18, int(area.end.y) - 8, 24):
-			ui.draw_circle(Vector2(x, y), 1.05, Color(tint, 0.13), true, -1, true)
+			ui.draw_circle(Vector2(x, y), 1.05, Color(tint, 0.16), true, -1, true)
 
 
-func _empty(ui, th, editable: bool, single: bool) -> void:
+func _empty(ui, th, editable: bool, single: bool, travel: bool) -> void:
 	var c := area.get_center()
 	var ink: Color = th.accent_ink()
 	var a := c - Vector2(142, 36)
@@ -173,11 +214,16 @@ func _empty(ui, th, editable: bool, single: bool) -> void:
 	var e := c + Vector2(142, -36)
 	for pair in [[a,b], [a,d], [b,e], [d,e]]:
 		_arrow(ui, th, _curve(pair[0], pair[1], []), Color(ink, 0.56), false)
-	var i := 0
-	for p in [a, b, d, e]:
-		Style.medallion(ui, th, p, 28, ink)
-		th.txt_center(ui, "brush", Rect2(p - Vector2(27, 27), Vector2(54, 54)), ["引", "炎", "霜", "合"][i], 27, ink)
-		i += 1
+	var seals := [a, b, d, e]
+	var colors := [Style.INK, Color("903d2c"), Color("2e566e"), Style.INK]
+	for i in seals.size():
+		var p: Vector2 = seals[i]
+		ui.draw_circle(p, 34, Color(colors[i], 0.22), true, -1, true)
+		ui.draw_circle(p, 29, colors[i], true, -1, true)
+		ui.draw_circle(p, 29, Style.GILT, false, 2, true)
+		ui.draw_circle(p, 25, Color(Style.GILT, 0.66), false, 1, true)
+		Style.diamond(ui, p - Vector2(0, 29), 4, Style.GILT)
+		th.txt_center(ui, "brush", Rect2(p - Vector2(27, 27), Vector2(54, 54)), ["引", "炎", "霜", "合"][i], 27, Style.SILK)
 	var hint := "从左侧选蛊，或拖到卷中"
 	if single:
 		hint = "先选一只攻伐蛊作核心"
@@ -185,6 +231,8 @@ func _empty(ui, th, editable: bool, single: bool) -> void:
 		hint = "此式尚未收录"
 	th.txt_center(ui, "bold", Rect2(c - Vector2(220, -76), Vector2(440, 36)), hint, 20, th.c("ink_title"))
 	var info := "从蛊旁的加号拉线，可分流、交叉与汇合" if editable else "回到波间休整点后即可推演"
+	if travel:
+		info = "可在联动谱中查阅蛊虫搭配"
 	if single and editable:
 		info = "辅蛊自动接入核心，选中可切换用途"
 	th.txt_center(ui, "body", Rect2(c - Vector2(225, -114), Vector2(450, 28)), info, 16, th.c("ink_primary"))
@@ -204,43 +252,80 @@ func _draw_gu_token(ui: CanvasItem, paint, th, run, gu_id: String, pos: Vector2,
 
 
 func draw(ui, paint, th, run, hits: Array, editor, graph: Dictionary, editable: bool, single: bool, core: String) -> void:
-	_background(ui, th)
-	wires.clear()
+	_background(ui, paint, th, graph.ids.is_empty())
+	hint = ""
+	invalid_wire = false
 	if graph.ids.is_empty():
+		_sync_wires([], [])
 		if editable and editor.drag.begins_with("weave:add:") and area.has_point(ui.pointer):
 			_draw_gu_token(ui, paint, th, run, editor.drag.get_slice(":", 2), ui.pointer, 56.0, 0.9)
 		else:
-			_empty(ui, th, editable, single)
+			_empty(ui, th, editable, single, editor.travel_reader)
 		return
 	var centers := []
 	for pos in graph.points:
 		centers.append(point(pos))
+	_sync_wires(centers, graph.edges)
 	var selected: int = editor.selected
 	var source: int = editor.source
 	var drag_idx := -1
-	if editable and editor.drag != "" and ui.pointer.distance_to(editor.drag_start) > 6.0:
+	var adding := ""
+	if editable and editor.drag != "" and ui.pointer.distance_to(editor.drag_start) >= 6.0:
 		var arg: String = editor.drag.get_slice(":", 2)
 		if editor.drag.begins_with("weave:add:"):
-			_draw_gu_token(ui, paint, th, run, arg, ui.pointer, 56.0, 0.85)
+			adding = arg
 		elif editor.drag.begins_with("weave:port:"):
 			source = int(arg)
 		else:
 			drag_idx = int(arg)
 	var accent: Color = th.accent_ink()
-	var hovered := edge_at(ui.pointer) if not wires.is_empty() else []
-	for edge in graph.edges:
+	var hovered := edge_at(ui.pointer, DROP_TOLERANCE if adding != "" else 8.0) if area.has_point(ui.pointer) else []
+	var origin := drag_idx if drag_idx >= 0 else source
+	var target := -1
+	var wire_color := accent
+	if editable and not single:
+		for i in centers.size():
+			if Rect2(centers[i] - Vector2(36, 34), Vector2(72, 68)).has_point(ui.pointer):
+				hovered = []
+				if origin >= 0 and origin < centers.size() and origin != i:
+					target = i
+					var action := W.GRAPH.wire_action(graph, origin, target)
+					var verb := "连接"
+					if action == "cycle":
+						verb = "会形成回路，无法连接"
+						invalid_wire = true
+						wire_color = th.ui_text_color("health")
+					elif action == "disconnect":
+						verb = "断开已有连线"
+						wire_color = th.c("cinnabar")
+					hint = "%s → %s · %s" % [W.gu_name(run, graph.ids[origin]), W.gu_name(run, graph.ids[target]), verb]
+				break
+		if editor.replacing >= 0 or origin >= 0:
+			hovered = []
+		elif not editor.inserting.is_empty():
+			hovered = editor.inserting
+		elif not hovered.is_empty():
+			var start := W.gu_name(run, graph.ids[hovered[0]])
+			var end := W.gu_name(run, graph.ids[hovered[1]])
+			if adding != "":
+				hint = "松开插蛊 · %s → %s → %s" % [start, W.gu_name(run, adding), end]
+			else:
+				hint = "%s → %s · 点线插蛊，右键断开连线" % [start, end]
+	for wire in wires:
+		var edge: Array = wire.edge
 		var a: int = edge[0]
-		var b: int = edge[1]
 		var color: Color = run.path_color(W.definition(run, graph.ids[a]).path).lerp(th.c("ink_primary"), 0.48)
-		var bright: bool = selected in edge or edge == hovered
+		var bright: bool = edge == hovered or (hovered.is_empty() and selected in edge)
 		if not bright:
 			color.a = 0.64
-		var line := _curve(centers[a], centers[b], centers)
-		wires.append({"edge": edge, "line": line})
-		_arrow(ui, th, line, color, bright)
+		_arrow(ui, th, wire.line, accent if edge == hovered else color, bright)
+	if adding != "":
+		_draw_gu_token(ui, paint, th, run, adding, ui.pointer, 56.0, 0.85)
+		if not hovered.is_empty():
+			ui.draw_circle(point(midpoint(hovered)), 12, accent, false, 2.5, true)
 	if source >= 0 and source < centers.size() and area.has_point(ui.pointer):
 		var p: Vector2 = centers[source] + Vector2(51, 0)
-		ui.draw_dashed_line(p, ui.pointer, accent, 2.5, 7.0, true, true)
+		ui.draw_dashed_line(p, ui.pointer, wire_color, 2.5, 7.0, true, true)
 	for i in centers.size():
 		var id: String = graph.ids[i]
 		var p: Vector2 = centers[i]
@@ -251,6 +336,11 @@ func draw(ui, paint, th, run, hits: Array, editor, graph: Dictionary, editable: 
 		var missing := W.availability(run, id) != ""
 		var ink: Color = th.ui_text_color("health") if missing else (accent if active or hot else th.c("ink_title"))
 		var hue: Color = run.path_color(W.definition(run, id).path)
+		if target == i or editor.replacing == i:
+			ui.draw_circle(p, 37, wire_color, false, 2.2, true)
+		elif active or id == core:
+			ui.draw_circle(p, 37, th.c("border_gold"), false, 1.8, true)
+			Style.diamond(ui, p - Vector2(0, 37), 4.5, th.c("border_gold"))
 		ui.draw_circle(p + Vector2(0, 3), 32, Color(th.c("ink_primary"), 0.11), true, -1, true)
 		ui.draw_circle(p, 32, th.c("bg_card"), true, -1, true)
 		ui.draw_circle(p, 29, Color(hue, 0.16), true, -1, true)
@@ -281,6 +371,6 @@ func draw(ui, paint, th, run, hits: Array, editor, graph: Dictionary, editable: 
 			for axis in [Vector2.RIGHT, Vector2.DOWN]:
 				ui.draw_line(handle - axis * 5, handle + axis * 5, th.c("btn_on_accent") if filled else accent, 2)
 			hits.append({"id": "weave:port:%d" % i, "rect": port, "enabled": true})
-	if drag_idx >= 0 and drag_idx < centers.size():
+	if target < 0 and drag_idx >= 0 and drag_idx < centers.size():
 		ui.draw_dashed_line(centers[drag_idx], ui.pointer, accent, 2, 6)
 		_draw_gu_token(ui, paint, th, run, graph.ids[drag_idx], ui.pointer, 56.0, 0.82)

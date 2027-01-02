@@ -31,6 +31,7 @@ const CHARGE_TIME := ENEMY_AI.CHARGE_TIME
 const CHARGE_SPEED := ENEMY_AI.CHARGE_SPEED
 const STAMINA_MAX := 100.0
 const DASH_STAMINA_COST := 35.0
+const DASH_COOLDOWN := 2.4
 const STAMINA_RECOVERY_DELAY := 0.80
 const STAMINA_RECOVERY_RATE := 12.0
 const AUTO_STONE_RESTORE_SECONDS := 1.2
@@ -121,7 +122,7 @@ var utility_veil_until := 0.0
 var dash_utility_speed := 1.0
 var _stamina_recovery_wait := 0.0
 var dash_cd := 0.0
-var dash_cd_max := 2.4
+var dash_cd_max := DASH_COOLDOWN
 var dash_timer := 0.0
 var dash_dir := Vector2.RIGHT
 var dash_ghost_acc := 0.0
@@ -176,6 +177,8 @@ var banner_timer := 0.0
 var aperture_ruptured := false
 var practice_mode := false
 var external_spawner := false
+# Bound for one growth tick only; intentionally excluded from ArenaSnapshot.
+var growth_frame
 var dummy_hits: Array = []
 var _cicada_checkpoint: Dictionary = {}
 var _cicada_rng_state := 0
@@ -453,7 +456,8 @@ func step(dt: float, move_vec: Vector2 = Vector2.ZERO, manual_aim: bool = false,
 	_tick_extreme_combat(sdt)
 	if player_dead:
 		return
-	EVENTS.tick_events(self, sdt)
+	if growth_frame == null:
+		EVENTS.tick_events(self, sdt)
 	_tick_zone_hazards(sdt)
 	if player_dead:
 		return
@@ -498,9 +502,12 @@ func step(dt: float, move_vec: Vector2 = Vector2.ZERO, manual_aim: bool = false,
 		elif mv.length_squared() > 0.01:
 			facing_dir = mv.normalized()
 
-	player_pos += player_vel * sdt
-	player_pos.x = clampf(player_pos.x, 28.0, arena_rect.size.x - 28.0)
-	player_pos.y = clampf(player_pos.y, 28.0, arena_rect.size.y - 28.0)
+	if growth_frame != null:
+		player_pos = growth_frame.move_player.call(player_pos, player_pos + player_vel * sdt)
+	else:
+		player_pos += player_vel * sdt
+		player_pos.x = clampf(player_pos.x, 28.0, arena_rect.size.x - 28.0)
+		player_pos.y = clampf(player_pos.y, 28.0, arena_rect.size.y - 28.0)
 
 	# 3. HP Regeneration & Essence Regen / Depletion / Auto Stone
 	var regen_rate := hp_regen_rate(cached_stats)
@@ -529,8 +536,9 @@ func step(dt: float, move_vec: Vector2 = Vector2.ZERO, manual_aim: bool = false,
 	if combo_timer <= 0.0 and gu_momentum > 0.0:
 		gu_momentum = maxf(0.0, gu_momentum - sdt * 8.0)
 	_tick_km_channel(sdt)
-	WILD_GU.tick(self, sdt)
-	LUCK_AMBUSH.tick(self, sdt)
+	if growth_frame == null:
+		WILD_GU.tick(self, sdt)
+		LUCK_AMBUSH.tick(self, sdt)
 	if player_dead:
 		return
 
@@ -559,6 +567,10 @@ func step(dt: float, move_vec: Vector2 = Vector2.ZERO, manual_aim: bool = false,
 
 
 func weapon_world_pos(slot: int) -> Vector2:
+	# Manual field aim and terrain sight lines share the committed foot.
+	# A flanking origin could clip a clear passage or shoot around a corner.
+	if growth_frame != null and manual_aim_active:
+		return player_pos
 	var n := maxi(1, run.weapons.size())
 	var pos := player_pos + _brawling_flank_offset(slot, n)
 	if slot < weapon_lunge.size():
@@ -566,6 +578,8 @@ func weapon_world_pos(slot: int) -> Vector2:
 	if slot < weapon_recoil.size() and weapon_recoil[slot] > 0.01:
 		var ang := weapon_aim_angles[slot] if slot < weapon_aim_angles.size() else 0.0
 		pos -= Vector2.RIGHT.rotated(ang) * weapon_recoil[slot]
+	if growth_frame != null:
+		return growth_frame.segment(player_pos, pos).to
 	return pos
 
 
@@ -655,7 +669,8 @@ func _cast_utility(slot: int, gu: Dictionary, stats: Dictionary, reserve: float)
 	var rank: int = run.get_weapon_gu_rank(run.weapons[slot])
 	if kind == "control":
 		var aim := aim_world_pos if manual_aim_active and aim_world_pos != Vector2.ZERO else Vector2.INF
-		if not CONTROL_GU.cast(self, gu, aim, cost, rank):
+		var cast := CONTROL_GU.cast(self, gu, aim, cost, rank) if growth_frame == null else _growth_control(gu, aim, cost, rank)
+		if not cast:
 			return false
 	else:
 		if not _spend_essence(cost, path):
@@ -691,6 +706,25 @@ func _cast_utility(slot: int, gu: Dictionary, stats: Dictionary, reserve: float)
 	if run.is_weapon_overcast(slot):
 		_apply_overcast_backlash(slot)
 	return true
+
+
+func _growth_control(gu: Dictionary, aim: Vector2, cost: float, rank: int) -> bool:
+	# The old selector searches the whole arena. Limit its candidate list to
+	# reachable enemies, retaining the originals so their status changes stick.
+	var all := enemies
+	enemies = all.filter(func(e): return growth_frame.segment(player_pos, e.pos).wall.is_empty())
+	var cast := CONTROL_GU.cast(self, gu, aim, cost, rank)
+	if cast and gu.path in ["ice", "lightning"]:
+		var origin := player_pos if aim == Vector2.INF else aim
+		var landing := Vector2.INF
+		for e in enemies:
+			if e.get("control_until", -1.0) == elapsed + e.get("control_duration", 0.0) \
+					and origin.distance_squared_to(e.pos) < origin.distance_squared_to(landing):
+				landing = e.pos
+		if landing.is_finite():
+			growth_frame.contact(landing, {}, gu.path)
+	enemies = all
+	return cast
 
 
 func weapon_essence_reserve() -> float:
@@ -1131,6 +1165,8 @@ func _damage_enemy(e: Dictionary, raw_dmg: float, allow_crit: bool, trigger_trai
 		weapon_opts: Dictionary = {}, contact: Dictionary = {}) -> void:
 	if float(e["hp"]) <= 0.0:
 		return
+	if growth_frame != null and not growth_frame.segment(kb_from if kb_from != Vector2.ZERO else player_pos, e.pos).wall.is_empty():
+		return
 	# A composed attack resolves its on-hit effects against the exact victims
 	# of the normal ray / pulse, including kills. Never kept in a queued job.
 	if weapon_opts.has("weave_hits"):
@@ -1317,6 +1353,8 @@ func _report_hit(enemy: Dictionary, path: String, damage: float, critical: bool,
 			_hit_dedup[dup_key] = true
 	if visual_fx_enabled and not duplicate_hit:
 		_apply_hit_feedback(enemy, hit, contact)
+	if growth_frame != null and source.has("move_id"):
+		hit.move_id = source.move_id
 	enemy_hit.emit(hit)
 
 
@@ -1367,6 +1405,20 @@ func _apply_hit_feedback(enemy: Dictionary, hit: Dictionary, contact: Dictionary
 		"follow_up": follow_up})
 
 
+func _drop_kill_gold(enemy: Dictionary) -> void:
+	if enemy.get("is_boss", false):
+		_spawn_pickup(enemy.pos, "gold", 6 + int(run.wave) / 2)
+	elif enemy.get("is_elite", false):
+		_spawn_pickup(enemy.pos, "gold", 2)
+	else:
+		# Soft economy taper under high wave density while keeping kill XP flowing.
+		var drop_chance := 1.0 if run.wave_kills <= 28 else (0.70 if run.wave_kills <= 50 else 0.48)
+		if drop_chance >= 1.0 or run.rng.randf() < drop_chance:
+			_spawn_pickup(enemy.pos, "gold", 1)
+		else:
+			run.gain_xp(2.2)
+
+
 func _kill_enemy(idx: int) -> void:
 	if idx < 0 or idx >= enemies.size():
 		return
@@ -1374,7 +1426,10 @@ func _kill_enemy(idx: int) -> void:
 	if e.has("gu_guard"):
 		WILD_GU.release_if_hurt(self, e)
 	enemies.remove_at(idx)
-	LUCK_AMBUSH.on_enemy_killed(self, e)
+	if growth_frame != null:
+		growth_frame.record_kill(e.uid)
+	else:
+		LUCK_AMBUSH.on_enemy_killed(self, e)
 	run.wave_kills += 1
 	run.kills_total += 1
 	if bool(e.get("is_boss", false)):
@@ -1389,18 +1444,7 @@ func _kill_enemy(idx: int) -> void:
 		add_screen_feel(0.025, 7.0)
 	else:
 		add_screen_feel(0.0, 2.0)
-	var is_boss_kill := bool(e.get("is_boss", false))
-	var is_elite_kill := bool(e.get("is_elite", false))
-	var coin_reward: int = (6 + int(run.wave) / 2) if is_boss_kill else (2 if is_elite_kill else 1)
-	if is_boss_kill or is_elite_kill:
-		_spawn_pickup(e["pos"], "gold", coin_reward)
-	else:
-		# Soft economy taper under high wave density while keeping kill XP flowing.
-		var drop_chance := 1.0 if run.wave_kills <= 28 else (0.70 if run.wave_kills <= 50 else 0.48)
-		if drop_chance >= 1.0 or run.rng.randf() < drop_chance:
-			_spawn_pickup(e["pos"], "gold", coin_reward)
-		else:
-			run.gain_xp(2.2)
+	_drop_kill_gold(e)
 	if run.rng.randf() < 0.14 or bool(e.get("is_elite", false)):
 		_spawn_pickup(e["pos"] + Vector2(8, 6), "fruit", 3)
 
@@ -1425,7 +1469,8 @@ func _kill_enemy(idx: int) -> void:
 				spread_cnt += 1
 
 	DAO.on_enemy_killed(self, e)
-	EVENTS.on_enemy_killed(self, e)
+	if growth_frame == null:
+		EVENTS.on_enemy_killed(self, e)
 	var physique := EXTREME.get_physique_key(run.cult) if EXTREME.is_active_extreme(run.cult) else ""
 	if physique == "wanjin_miaohua":
 		extreme_state["wg_kills"] = int(extreme_state.get("wg_kills", 0)) + 1
@@ -1519,7 +1564,10 @@ func _hurt_player(raw_dmg: int, from_pos: Vector2, is_projectile: bool = false) 
 	var kdir := from_pos.direction_to(player_pos)
 	last_hurt_at = elapsed
 	hurt_direction = kdir
-	player_pos += kdir * 16.0
+	if growth_frame != null:
+		player_pos = growth_frame.move_player.call(player_pos, player_pos + kdir * 16.0)
+	else:
+		player_pos += kdir * 16.0
 	DAO.on_hurt(self, float(actual), before_hp)
 	if hp > 0.0 and physique == "beiming_bingpo" and elapsed >= float(extreme_state.get("frost_guard_at", 0.0)):
 		extreme_state["frost_guard_at"] = elapsed + 8.0
@@ -1577,6 +1625,8 @@ func _pulse_aoe(center: Vector2, radius: float, dmg: float, col: Color, path: St
 	var allow_c := weapon_opts.has("crit_chance")
 	for e in enemies.duplicate():
 		if center.distance_to(e["pos"]) <= radius:
+			if growth_frame != null and not growth_frame.segment(center, e.pos).wall.is_empty():
+				continue
 			hits += 1
 			var impact: Vector2 = e["pos"]
 			var outward := center.direction_to(impact)
@@ -1591,6 +1641,8 @@ func _pulse_aoe(center: Vector2, radius: float, dmg: float, col: Color, path: St
 				e["slow_ratio"] = maxf(float(e.get("slow_ratio", 0.0)), slow_r)
 			if absf(push) > 0.01:
 				e["pos"] = impact + outward * clampf(push * 0.25, -36.0, 36.0)
+				if growth_frame != null:
+					e.pos = growth_frame.sweep(impact, e.pos, e.radius)
 			if dmg > 0.0:
 				var contact := {"position": impact, "direction": -outward if push < 0.0 else outward,
 					"ice_sweep": ice_sweep}
@@ -1628,6 +1680,8 @@ func _spawn_slash_arc(center: Vector2, dir: Vector2, radius: float, dmg: float, 
 	var hits := 0
 	for e in enemies.duplicate():
 		if float(e.hp) > 0.0 and _in_melee_arc(center, dir, radius, e["pos"]):
+			if growth_frame != null and not growth_frame.segment(center, e.pos).wall.is_empty():
+				continue
 			hits += 1
 			_damage_enemy(e, dmg, true, true, path, sl_s, 0.0, center, kb_px, weapon_opts)
 			if weapon_opts.has("sword_intent") and float(e.hp) > 0.0:
@@ -1641,6 +1695,11 @@ func _spawn_slash_arc(center: Vector2, dir: Vector2, radius: float, dmg: float, 
 
 func _spawn_slash_ray(a: Vector2, b: Vector2, col: Color, dmg: float, path: String,
 		trigger_traits: bool = true, source: Dictionary = {}) -> void:
+	if growth_frame != null:
+		var clip: Dictionary = growth_frame.segment(a, b)
+		b = clip.to
+		if not clip.wall.is_empty():
+			growth_frame.contact(b, clip.wall, "basic")
 	fx_rays.append({"a": a, "b": b, "color": col, "path": path, "tex": GU_VFX.resolve_path_beam(path), "left": 0.28, "max_left": 0.28})
 	for e in enemies.duplicate():
 		var closest := Geometry2D.get_closest_point_to_segment(e["pos"], a, b)
@@ -1825,8 +1884,9 @@ func predict_target_pos(origin: Vector2, target: Dictionary, proj_spd: float) ->
 		var dist := origin.distance_to(pred)
 		var lead_t := clampf(dist / spd, 0.0, 0.42)
 		pred = tpos + tvel * lead_t
-		pred.x = clampf(pred.x, 24.0, arena_rect.size.x - 24.0)
-		pred.y = clampf(pred.y, 24.0, arena_rect.size.y - 24.0)
+		if growth_frame == null:
+			pred.x = clampf(pred.x, 24.0, arena_rect.size.x - 24.0)
+			pred.y = clampf(pred.y, 24.0, arena_rect.size.y - 24.0)
 	return pred
 
 
@@ -1848,6 +1908,8 @@ func _best_aim_target(origin: Vector2, max_r: float, exclude_uid: int = -1, use_
 		var distance_sq := origin.distance_squared_to(e["pos"])
 		if distance_sq > (max_r + er) * (max_r + er):
 			continue
+		if growth_frame != null and not growth_frame.segment(origin, e.pos).wall.is_empty():
+			continue
 		# Prefer nearby, wounded or marked enemies.
 		var score := maxf(0.0, sqrt(distance_sq) - er)
 		if float(e["hp"]) <= float(e["max_hp"]) * 0.35:
@@ -1868,6 +1930,8 @@ func _nearest_enemy(origin: Vector2, max_r: float, exclude_uid: int = -1, exclud
 			continue
 		var d2 := origin.distance_squared_to(e["pos"])
 		if d2 <= best_d2:
+			if growth_frame != null and not growth_frame.segment(origin, e.pos).wall.is_empty():
+				continue
 			best_d2 = d2
 			best = e
 	return best

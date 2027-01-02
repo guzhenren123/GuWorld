@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>行旅卷 · 实机画面</title>
+<style>
+  body{background:#0d1b1b;color:#f5e8c8;margin:0 auto;max-width:1280px;font:16px/1.5 "Songti SC","SimSun",serif}
+  img{width:100%;height:auto;display:block;cursor:zoom-in}
+  figure{margin:0;overflow:auto}
+  header,nav{display:flex;align-items:center;gap:.4em;flex-wrap:wrap}
+  header{padding:12px;justify-content:space-between}
+  strong{font-size:20px;letter-spacing:2px}
+  button{color:inherit;font:inherit;cursor:pointer;border:1px solid #776642;background:none;padding:.35em .6em}
+  nav button[aria-pressed=true],nav button:hover{color:#142020;background:#ebcd8b}
+  button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  p{margin:.25em 12px .75em;color:#ecd8af}
+  figure button{display:block;border:0;padding:0;margin:auto;width:100%}
+  figure button:focus-visible{outline-offset:-3px}
+  figure button[aria-expanded=true]{width:max-content;min-width:100%}
+  figure button[aria-expanded=true] img{width:auto;margin:auto;cursor:zoom-out}
+  @media(max-width:720px){body{font-size:14px}nav{gap:5px}button{padding:.45em .55em}}
+</style>
+<header><strong>行旅卷 · 实机画面</strong><nav aria-label="选择截图"></nav></header>
+<p aria-live="polite"></p>
+<figure>
+  <button aria-expanded="false" aria-label="切换原图尺寸">
+    <img alt="拖动装配" src="expedition-drag.jpg" width="1280" height="800">
+  </button>
+</figure>
+<script>
+  const pages = [
+    ['背包','inventory','按 I 开卷。左侧查看装配，中间按分类找物，右侧查看详情和当前实效。'],
+    ['拖动装配','drag','波间休整时，把备用蛊拖到左侧高亮的对应空槽。松开即可装配，按 Esc 或右键取消。'],
+    ['已装配','drag-equipped','白玉蛊已装入防御槽，背包里还剩一只。右侧显示已装蛊的间隔与耗元。'],
+    ['槽位占用','drag-occupied','防御槽已有鱼鳞蛊，拖入白玉蛊时会提示占用。松开后两只蛊都留在原处。'],
+    ['属性','stats','按 P 查阅属性。点选左侧一项，可在右侧查看来源、实效和修行录。'],
+    ['锁槽','locked-slot','点选尚未开启的攻击槽，可查看魂底门槛，并跳转到魂魄页。'],
+    ['魂魄','soul-from-slot','按 U 查看魂境、魂修收益与代价。从锁槽跳转过来时，可以直接返回原槽。'],
+    ['空窍','aperture','在修炼页切到空窍，查看元海、修为进度和各项费用。确认后才扣除资源。'],
+    ['杀招','killer','按 K 打开杀招推演。画布展示蛊虫与连线，右侧可查阅所选一击的效果。'],
+    ['玄墨鎏金','inventory-960-obsidian_gold','玄墨鎏金主题，960 × 600 窄窗。点击图片可切换原图尺寸。']
+  ];
+  const shot = document.querySelector('img');
+  const zoom = document.querySelector('figure button');
+  const caption = document.querySelector('p');
+  const nav = document.querySelector('nav');
+  zoom.onclick = () => zoom.setAttribute('aria-expanded',zoom.getAttribute('aria-expanded') !== 'true');
+  for(const [title, path, note] of pages) {
+    const button = document.createElement('button');
+    button.textContent = title;
+    button.setAttribute('aria-pressed', title === shot.alt);
+    if(title === shot.alt) caption.textContent = note;
+    button.onclick = () => {
+      nav.querySelector('[aria-pressed=true]').setAttribute('aria-pressed',false);
+      button.setAttribute('aria-pressed',true);
+      zoom.setAttribute('aria-expanded',false);
+      shot.src = `expedition-${path}.jpg`;
+      shot.alt = title;
+      caption.textContent = note;
+    };
+    nav.append(button);
+  }
+</script>
+</html>

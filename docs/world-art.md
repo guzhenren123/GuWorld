@@ -41,3 +41,45 @@
 - `app/ui/scenery_fx.gd` 从表现层时钟和镜头推导风物位置。图层放在危险预警下方，人物周围淡出。低画质、移动端性能模式、关闭特效或高战斗负载时停画。
 - 原有场地文件可留在仓库作对照。Windows 与 Android 打包会跳过旧庭院和未被引用的旧版地面图。
 - 运行 `test.cmd --capture` 可检查镜头投影、技能预警、风物开关、地牢流程和界面切换。进入游戏可用 F3 查看几何回退，F6 切换战斗布局，F7 切换视角，V 开关特效，F10 检查显示设置。
+
+## 《江底有天》成长模式 · 大地图
+
+打开[大地图实景对照](preview/growth/index.html)，点击截图看原图，或用「滑动对比」在同一位置比较两版。离线查看时保留整个 `docs/preview/growth/` 目录。`before/`、`after/` 是两轮双窗口验收在 1280 × 800 下的同名原图，覆盖青茅山、石林秘洞、落江眼、盲鱼深潭、江底旧渡、黄龙江，共 12 组。`samples/` 另收改后的连片冰电、单格通道与破墙后舆图三张测试帧。
+
+### 地表、岩壁和水面
+
+- `app/growth/field/landscape.gd` 按世界坐标连续采样地面，沿两岸过渡；岩壁用 32 种变体，分开投影岩顶与立面。前景岩台降低，琥珀色裂隙标出可破墙，凿开后碎石留在通路两侧。`landmarks.gd` 绘制井、潜梯和水闸。
+- `water.gd` 在相邻格的公共顶点插值水深，按外岸和内弯铺卵石、碎浪。冰面停止流动，导电水面保留闪烁电弧，相邻预警共用外轮廓。`brush_batch.gd` 按原绘制顺序合批；首帧用 `Paint.prepare` 并行解码必用贴图，仍在主线程上传。
+- `app/growth/atlas/` 下的 `ink.gd`、`knowledge.gd` 和 `sheet.gd` 为已探地貌勾边，补入地点小景、图例和标记。保留逐格选点、方向提示和原有探索边界。相机、碰撞、战斗、输入坐标和存档格式不变。
+
+### 重建与检查
+
+在仓库根目录用装有 Pillow、NumPy 的 Python 3 运行 `py -3 -B tools/build_growth_art.py`。脚本使用固定随机种子，地点小景取自 `art/mod/scenery/south.png`，会重写 `art/mod/growth/` 下的八张 PNG：岩壁 `crags`、草木与碎石 `sprigs`、石台 `landings`、光晕 `wash`、水流 `current`、岸线 `banks`、舆图材质 `survey` 和小景 `vistas`。`tools/package.gd` 递归收录 `art/mod/`，无需另列资源清单。
+
+窗口测试逐项运行，每次把 `APPDATA` 指向新建的独立目录。景观测试示例（PowerShell）：
+
+```powershell
+$original = $env:APPDATA
+try {
+    $env:APPDATA = (New-Item -ItemType Directory -Path ".tools/growth-landscape/measure/$([guid]::NewGuid())" -Force).FullName
+    .\.tools\bin\Godot_v4.8-stable_win64_console.exe --path . --disable-vsync --script res://tests/growth_landscape.gd --quit-after 800 -- --capture --measure
+} finally {
+    $env:APPDATA = $original
+}
+```
+
+`tests/growth_a6.gd`、`tests/growth_a7.gd` 和 `tests/growth_x.gd` 使用 `-- --capture --no-transitions`。双窗口由 `tests/growth_acceptance/extras.py --candidate <候选编号> windows` 单独隔离，编号由 `regression.py` 的 `fingerprint()` 生成。按 `before/`、`after/` 中的文件名对照各次输出的 `APPDATA/Godot/app_userdata/GuWorld/1280x800/images/`。地表选 `s0-iD4-D3.png`，避免入场时失焦暂停。`ice-2.png` 是融冰预警，`ice-3.png` 已解冻。
+
+2027-01-01，Windows / Godot 4.8，候选 `A-G1-63481ac-5a57a4e01601`：
+
+| 检查 | 检查数 | 失败 | 退出码 |
+| --- | ---: | ---: | ---: |
+| 景观（含 `landings.png`、水岸、冰电和窄道） | 65 | 0 | 0 |
+| A6 实景与输入 | 442 | 0 | 0 |
+| A7 舆图 | 2,190 | 0 | 0 |
+| X 整场景 | 1,040 | 0 | 0 |
+| 双窗口 1280 × 800 / 960 × 600 | 81 / 81 | 0 / 0 | 0 / 0 |
+
+合计 3,899 项，双窗口均无跳过。先前 X 曾因失焦自动暂停失败，原样重跑通过，本轮未复现。另在独立目录重建图集，八张均与工作区逐字节一致；用 `tools/package.gd -- --test` 生成本地测试包，读回八张图集和十一个实景、舆图脚本，全部通过校验。真机触屏和新玩家盲指引仍待人工验收。
+
+本机 GT 730、1280 × 800、关闭垂直同步，独立场景各采 30 帧。从呈帧到绘制结束的中位耗时，草地 19.25 → 10.30 ms，河道 37.66 → 18.09 ms，岩壁 36.06 → 18.54 ms；河道绘制调用 2,181 → 639。整场景的启动另计，双窗口每轮各取一次，受机器负载影响。

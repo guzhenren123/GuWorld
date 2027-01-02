@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>江底有天 · 成长模式大地图实景对照</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #0b181b;
+      --paper: #f4ead2;
+      --gold: #efc785;
+      --jade: #92dcc2;
+      --sub: #adbfbb;
+      --line: #304447;
+      --serif: "Songti SC", "STSong", "Noto Serif CJK SC", SimSun, serif;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-padding-top: 54px; }
+    body { margin: 0; background: var(--ink); color: var(--paper); font: 15px/1.65 "Microsoft YaHei UI", "PingFang SC", sans-serif; }
+    h1, h2, p { margin: 0; }
+    h1, h2 { font-family: var(--serif); line-height: 1.3; letter-spacing: .05em; }
+    a { color: inherit; text-decoration: none; }
+    button { color: inherit; font: inherit; background: none; border: 0; cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+    .wrap { width: min(92%, 1760px); margin-inline: auto; }
+    .mast { background: linear-gradient(110deg, #112629, #19393a 64%, #102428); overflow: hidden; }
+    .mast .wrap { display: flex; align-items: center; gap: 22px; position: relative; padding-block: 29px; }
+    .mountains { position: absolute; right: 14%; bottom: 0; height: 100%; pointer-events: none; }
+    .seal {
+      position: relative; padding: 5px 3px 4px 6px; border: 1px solid #efab83;
+      background: #a34532; color: #ffedce; box-shadow: 0 0 0 3px #a34532;
+      font: 700 22px/1.1 var(--serif); letter-spacing: .12em; transform: rotate(-3deg);
+    }
+    .title, .meta { position: relative; }
+    .title p { color: var(--gold); letter-spacing: .22em; font-size: 13px; }
+    h1 { margin-top: 3px; font-size: clamp(27px, 3vw, 42px); }
+    .meta { margin-left: auto; text-align: right; color: #c1d0c8; font-size: 13px; }
+    .meta strong { display: block; font-weight: 500; color: var(--paper); letter-spacing: .08em; font-size: 15px; }
+    nav { position: sticky; top: 0; z-index: 1; background: #0e2023; border-block: 1px solid var(--line); }
+    nav .wrap, footer { display: flex; align-items: center; gap: clamp(16px, 4vw, 68px); }
+    nav a { line-height: 50px; color: var(--sub); border-bottom: 2px solid transparent; }
+    nav a[aria-current] { border-color: var(--gold); color: var(--gold); }
+    nav a:hover, footer a:hover { color: var(--paper); }
+    .top { margin-left: auto; color: var(--sub); font-size: 14px; }
+    main { counter-reset: scene; }
+    article {
+      counter-increment: scene; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px clamp(12px, 1.6vw, 30px); padding-block: 32px 40px; border-bottom: 1px solid var(--line);
+    }
+    article header { grid-column: 1/-1; display: grid; grid-template-columns: auto 1fr auto; gap: 6px 18px; align-items: center; }
+    article header::before {
+      content: counter(scene, decimal-leading-zero); grid-row: span 2; color: var(--gold);
+      font: italic 34px Georgia, serif; border-right: 1px solid #6e644e; padding-right: 18px;
+    }
+    h2 { font-size: clamp(21px, 2vw, 30px); }
+    article p { grid-column: 2; color: var(--sub); }
+    article button { grid-area: 1/3/3/4; border: 1px solid #647e78; padding: 7px 16px; border-radius: 4px; }
+    article button::before { content: "◀│▶"; font-size: 10px; vertical-align: 2px; margin-right: 10px; }
+    button:hover { background: #244340; color: var(--gold); }
+    article a { display: block; color: #becdc8; cursor: zoom-in; }
+    article a:last-child { color: var(--jade); }
+    article span { display: flex; align-items: center; gap: 9px; margin-bottom: 7px; font-size: 14px; letter-spacing: .1em; }
+    article span::before { content: ""; border: 1px solid currentColor; width: 6px; height: 6px; transform: rotate(45deg); }
+    article a:last-child span::before { background: currentColor; }
+    article span::after { content: "原图 ↗"; margin-left: auto; color: var(--sub); font-size: 12px; }
+    img { display: block; width: 100%; aspect-ratio: 8 / 5; }
+    main img { background: #142527; outline: 1px solid #405555; outline-offset: -1px; }
+    main a:hover img { outline-color: var(--gold); }
+    aside {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px;
+      padding-block: 32px; border-bottom: 1px solid var(--line);
+    }
+    aside h2 { grid-column: 1/-1; font-size: 21px; }
+    aside a { color: var(--sub); cursor: zoom-in; }
+    aside img { margin-bottom: 8px; }
+    footer { color: var(--sub); padding-block: 24px 40px; font-size: 13px; }
+    footer a { color: var(--gold); white-space: nowrap; margin-left: auto; }
+    .comparing { overflow: hidden; }
+    dialog {
+      width: min(96vw, 1280px, calc(160vh - 208px));
+      width: min(96vw, 1280px, calc(160dvh - 208px));
+      max-width: none; max-height: 98vh; padding: 0; border: 1px solid #576763;
+      background: var(--ink); color: var(--paper);
+    }
+    dialog::backdrop { background: #030b0deb; }
+    .bar { display: flex; align-items: center; justify-content: space-between; padding: 5px 8px; gap: 4px; }
+    .bar button { padding: 8px 12px; color: var(--jade); }
+    .bar button:disabled { color: #798786; background: none; cursor: default; }
+    .bar h2 { text-align: center; font-size: 18px; }
+    .bar p { color: var(--sub); font-size: 13px; text-align: center; }
+    .split { position: relative; overflow: hidden; --cut: 50%; }
+    .split img + img { position: absolute; inset: 0; clip-path: inset(0 0 0 var(--cut)); }
+    .split input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
+    .split:focus-within { outline: 1px solid var(--gold); }
+    .split::after {
+      content: "‹  ›"; position: absolute; top: 50%; left: clamp(21px, var(--cut), 100% - 21px);
+      transform: translate(-50%, -50%); width: 40px; height: 40px; border-radius: 50%;
+      border: 1px solid var(--gold); text-align: center; font: 24px/36px sans-serif;
+      background: #102428; color: var(--gold); pointer-events: none;
+    }
+    .split i { position: absolute; top: 0; bottom: 0; left: var(--cut); border-left: 2px solid var(--gold); box-shadow: 0 0 4px #162324; }
+    @media (max-width: 900px) {
+      .mountains { right: 0; opacity: .48; }
+      .meta, nav .top { display: none; }
+      nav .wrap { justify-content: space-between; gap: 0; }
+    }
+    @media (max-width: 760px) {
+      .mast .wrap { padding-block: 20px; gap: 16px; }
+      .seal { font-size: 17px; }
+      .mountains { right: -110px; opacity: .36; }
+      body { font-size: 14px; }
+      nav a { font-size: clamp(12px, 3.5vw, 15px); }
+      article, aside { grid-template-columns: 100%; padding-block: 24px; gap: 14px; }
+      article header { grid-template-columns: 1fr auto; gap: 6px; }
+      article header::before, article button::before { display: none; }
+      article p { grid-column: 1/-1; }
+      article button { grid-area: 1/2; font-size: 13px; padding: 6px 9px; }
+      .bar { padding: 5px 2px; }
+      .bar h2 { font-size: 16px; }
+      .bar button { flex-shrink: 0; padding: 9px; }
+    }
+    @media (max-height: 440px) {
+      nav { position: static; }
+      dialog {
+        width: min(96vw, 1280px, calc(160vh - 140px));
+        width: min(96vw, 1280px, calc(160dvh - 140px));
+      }
+      .bar, .bar button { padding: 2px 8px; }
+    }
+  </style>
+</head>
+<body id="top">
+  <header class="mast">
+    <div class="wrap">
+      <svg class="mountains" aria-hidden="true" viewBox="0 0 620 140" fill="none">
+        <circle cx="329" cy="63" r="34" fill="#daa963"/>
+        <path fill="#41655d" d="M30 140 140 88 162 93 221 54 234 56 259 42 306 80 344 69 362 72 408 52 469 95 537 99 620 140Z"/>
+        <path fill="#2b514e" d="M0 140 77 114 143 110 178 90 198 95 231 74 289 104 340 82 357 89 396 65 411 68 437 39 453 51 465 49 501 83 574 102 620 140Z"/>
+        <path fill="#142f31" d="M0 140 131 112 174 115 214 95 280 118 306 116 355 96 409 89 442 70 501 109 550 105 620 140Z"/>
+        <path stroke="#e4bc79" opacity=".68" d="m110 129 62-12 42-22 28 9m54 17 59-25 54-7 33-19 15 9M244 72h68m-29 5h56m38-35h58m-59 61h-51l-37 14h-49l-14 4h120l-41 11h-74"/>
+      </svg>
+      <div class="seal" role="img" aria-label="江底有天">江底<br>有天</div>
+      <div class="title"><p>成长模式</p><h1>大地图实景对照</h1></div>
+      <p class="meta"><strong>六个区域 · 十二组对照</strong>1280 × 800 实机截图，点击查看原图</p>
+    </div>
+  </header>
+  <nav aria-label="对照主题">
+    <div class="wrap">
+      <a href="#land">地块与井台</a><a href="#water">水面与岸线</a>
+      <a href="#rock">岩壁与破口</a><a href="#atlas">舆图与剖面</a>
+      <a href="#top" class="top">回到页首 ↑</a>
+    </div>
+  </nav>
+  <main class="wrap">
+    <section id="land" aria-label="地块与井台">
+      <article>
+        <header><h2>青茅山 · 山间井台</h2><p>看井边的草径。青苔、落叶和树影跨过格线，井沿的石块围出落脚点。</p></header>
+        <a href="before/s0-iD4-D3.png"><span>改前</span><img src="before/s0-iD4-D3.png" alt="青茅山地表与井口"></a>
+        <a href="after/s0-iD4-D3.png"><span>改后</span><img src="after/s0-iD4-D3.png" alt="连片苔地与石砌井台"></a>
+      </article>
+      <article>
+        <header><h2>石林秘洞 · 井下</h2><p>从井台向外看，灰紫石板接入岩脚的暗部，矿簇沿着岩壁生长。</p></header>
+        <a href="before/s0-D3-D4.png"><span>改前</span><img src="before/s0-D3-D4.png" alt="井下的石地与洞壁"></a>
+        <a href="after/s0-D3-D4.png"><span>改后</span><img src="after/s0-D3-D4.png" alt="石板纹路、井台和岩脚阴影"></a>
+      </article>
+      <article>
+        <header><h2>黄龙江 · 登岸处</h2><p>回到东岸，地面换成暖色河沙和卵石。沿着锚索向下看，可以找到登岸石台。</p></header>
+        <a href="before/s0-iiianchor.png"><span>改前</span><img src="before/s0-iiianchor.png" alt="黄龙江的登岸点"></a>
+        <a href="after/s0-iiianchor.png"><span>改后</span><img src="after/s0-iiianchor.png" alt="暖色河滩上的锚索和石台"></a>
+      </article>
+    </section>
+    <section id="water" aria-label="水面与岸线">
+      <article>
+        <header><h2>江底旧渡 · 水闸东侧</h2><p>沿闸边看向水道深处。水色随深浅过渡，倒影与亮纹跨格相连，岸边留下一线碎浪。</p></header>
+        <a href="before/gate-east-after.png"><span>改前</span><img src="before/gate-east-after.png" alt="东侧切闸后的水道"></a>
+        <a href="after/gate-east-after.png"><span>改后</span><img src="after/gate-east-after.png" alt="水闸周围连续的水色与岸线"></a>
+      </article>
+      <article>
+        <header><h2>切闸前 · 水位预警</h2><p>相邻的预警格共用一道亮边，范围内的波纹仍逐格标出即将受影响的位置。</p></header>
+        <a href="before/gate-east-warning.png"><span>改前</span><img src="before/gate-east-warning.png" alt="东闸的逐格湿线预警"></a>
+        <a href="after/gate-east-warning.png"><span>改后</span><img src="after/gate-east-warning.png" alt="沿预警区外缘连起的亮线"></a>
+      </article>
+      <article>
+        <header><h2>闸旁薄冰 · 融冰预警</h2><p>看人物左侧即将融化的一格冰。浅蓝冰面上有白色裂纹，亮边标出冰与流水的交界。</p></header>
+        <a href="before/ice-2.png"><span>改前</span><img src="before/ice-2.png" alt="融化前一刻的冰格"></a>
+        <a href="after/ice-2.png"><span>改后</span><img src="after/ice-2.png" alt="薄冰的裂纹和融化预警"></a>
+      </article>
+      <article>
+        <header><h2>落江眼 · 潜梯</h2><p>沿潜梯下到深层，冷青色地面衬出落脚处的光，远处岩顶与背光的立面分出高低。</p></header>
+        <a href="before/s0-iiidive.png"><span>改前</span><img src="before/s0-iiidive.png" alt="下潜抵达落江眼"></a>
+        <a href="after/s0-iiidive.png"><span>改后</span><img src="after/s0-iiidive.png" alt="落江眼的潜梯与背光岩壁"></a>
+      </article>
+      <article>
+        <header><h2>盲鱼深潭 · 回潜处</h2><p>看画面右侧的岩壁转角。错落的岩层围住深潭，回程的石环仍在人物脚下。</p></header>
+        <a href="before/s0-iiirise-back.png"><span>改前</span><img src="before/s0-iiirise-back.png" alt="回到盲鱼深潭"></a>
+        <a href="after/s0-iiirise-back.png"><span>改后</span><img src="after/s0-iiirise-back.png" alt="盲鱼深潭的岩壁转角与回程石环"></a>
+      </article>
+    </section>
+    <section id="rock" aria-label="岩壁与破口">
+      <article>
+        <header><h2>旧渠 · 可破岩壁</h2><p>从水轮向右看，琥珀色裂隙标出可破的岩层。深色岩壁的顶部和立面各自受光。</p></header>
+        <a href="before/wall-closed.png"><span>改前</span><img src="before/wall-closed.png" alt="未开凿的旧渠岩墙"></a>
+        <a href="after/wall-closed.png"><span>改后</span><img src="after/wall-closed.png" alt="普通岩层之间的琥珀色可破墙"></a>
+      </article>
+      <article>
+        <header><h2>旧渠 · 破墙通水</h2><p>水从七格长的破口流过。碎石留在通道两侧，前景岩台压低，人物与通路都能看清。</p></header>
+        <a href="before/wall-open.png"><span>改前</span><img src="before/wall-open.png" alt="开凿后的旧渠通路"></a>
+        <a href="after/wall-open.png"><span>改后</span><img src="after/wall-open.png" alt="碎石之间贯通的狭窄水道"></a>
+      </article>
+    </section>
+    <section id="atlas" aria-label="舆图与剖面">
+      <article>
+        <header><h2>舆图 · 已探区域</h2><p>相同地貌连成一片，材质交界处才勾边。小景与图例帮助辨认已知地点，选点仍精确到格。</p></header>
+        <a href="before/map-visited.png"><span>改前</span><img src="before/map-visited.png" alt="已探索的格状舆图"></a>
+        <a href="after/map-visited.png"><span>改后</span><img src="after/map-visited.png" alt="按地貌勾边的舆图和材质图例"></a>
+      </article>
+      <article>
+        <header><h2>舆图 · 地下剖面</h2><p>沿连线看各层已知地点的关系。朱红标记与浅色层带指示当前位置。</p></header>
+        <a href="before/section-visited.png"><span>改前</span><img src="before/section-visited.png" alt="已探索的地下剖面"></a>
+        <a href="after/section-visited.png"><span>改后</span><img src="after/section-visited.png" alt="带层带、地点标记和连线的剖面图"></a>
+      </article>
+    </section>
+    <aside aria-labelledby="samples">
+      <h2 id="samples">改后补充 · 专项测试场景</h2>
+      <a href="samples/frost.png"><img src="samples/frost.png" alt="左侧冰层与右侧紫色带电水域相接">连片冰裂与水中电弧 ↗</a>
+      <a href="samples/narrow.png"><img src="samples/narrow.png" alt="人物站在两排岩壁之间">单格窄道中的人物视野 ↗</a>
+      <a href="samples/atlas.png"><img src="samples/atlas.png" alt="舆图中已知的破口与分水闸">破墙与切闸后的舆图 ↗</a>
+    </aside>
+  </main>
+  <footer class="wrap">
+    <p>江底有天 · 成长模式　同一测试节点的两版实机原图。水波、光点等动态细节以截帧为准。</p>
+    <a href="#top">回到页首 ↑</a>
+  </footer>
+  <dialog aria-labelledby="scene">
+    <div class="bar">
+      <button id="prev">上一组</button><h2 id="scene"></h2><button id="next">下一组</button>
+    </div>
+    <div class="split">
+      <i aria-hidden="true"></i>
+      <input type="range" min="0" max="100" value="50" aria-label="改前画面所占比例" autofocus>
+    </div>
+    <div class="bar">
+      <p>左为改前，右为改后 · 拖动分界线或按左右键</p>
+      <button id="close">关闭 ×</button>
+    </div>
+  </dialog>
+  <script>
+    const chapters = [...document.querySelectorAll('main section')];
+    const links = document.querySelectorAll('nav a:not(.top)');
+    function markChapter() {
+      let active = 0;
+      chapters.forEach((chapter, i) => {
+        if (chapter.getBoundingClientRect().top <= 60) active = i;
+      });
+      links.forEach((link, i) => {
+        if (i === active) link.setAttribute('aria-current', 'location');
+        else link.removeAttribute('aria-current');
+      });
+    }
+    addEventListener('scroll', markChapter, { passive: true });
+    markChapter();
+
+    const scenes = [...document.querySelectorAll('article')];
+    const dialog = document.querySelector('dialog');
+    const split = dialog.querySelector('.split');
+    const slider = split.querySelector('input');
+    const prev = dialog.querySelector('#prev');
+    const next = dialog.querySelector('#next');
+    let current = 0;
+    function show(index) {
+      current = index;
+      const article = scenes[index];
+      dialog.querySelector('h2').textContent = article.querySelector('h2').textContent;
+      const [before, after] = article.querySelectorAll('img');
+      split.querySelectorAll('img').forEach(image => image.remove());
+      split.prepend(before.cloneNode(), after.cloneNode());
+      prev.disabled = index === 0;
+      next.disabled = index === scenes.length - 1;
+      if (!dialog.open) {
+        slider.value = 50;
+        split.style.setProperty('--cut', '50%');
+        document.documentElement.classList.add('comparing');
+        dialog.showModal();
+      }
+    }
+    if (dialog.showModal) scenes.forEach((article, i) => {
+      const button = document.createElement('button');
+      button.textContent = '滑动对比';
+      button.setAttribute('aria-label', '滑动对比：' + article.querySelector('h2').textContent);
+      button.onclick = () => show(i);
+      article.querySelector('header').append(button);
+    });
+    slider.oninput = () => split.style.setProperty('--cut', slider.value + '%');
+    prev.onclick = () => show(current - 1);
+    next.onclick = () => show(current + 1);
+    dialog.querySelector('#close').onclick = () => dialog.close();
+    dialog.onclose = () => document.documentElement.classList.remove('comparing');
+  </script>
+</body>
+</html>

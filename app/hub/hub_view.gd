@@ -223,7 +223,9 @@ static func _draw_dungeon_portal(ctrl, ui: CanvasItem, brotato, vp: Vector2, th,
 	th.seal_btn(ui, hits, "hub_launch_dungeon", Rect2(box.end.x - 280, box.end.y - 68, 254, 48), "踏入问道闯关 · 出发", true, 16)
 	th.tab_btn(ui, hits, "load_dungeon", Rect2(box.position.x + 26, box.end.y - 68, 254, 48),
 		"续南疆问道 [Ctrl+F9]", false, FileAccess.file_exists(ui.dungeon_save_path), 14)
-	th.txt(ui, "body", Vector2(box.position.x + 304, box.end.y - 30),
+	th.tab_btn(ui, hits, "growth_open", Rect2(box.position.x + 296, box.end.y - 68, 308, 48),
+		"江底有天 · 独立行旅  [E]", false, true, 16)
+	th.txt(ui, "body", Vector2(box.end.x - 254, box.position.y + 98),
 		"天机种子   %d" % int(brotato.setup_seed), 14, th.c("ink_muted"))
 	if not str(ctrl.notice_text).is_empty():
 		th.txt(ui, "bold", Vector2(box.position.x + 26, box.end.y - 81), str(ctrl.notice_text), 11, th.c("cinnabar"))

@@ -1,0 +1,84 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+HUB probe-0 portal_dungeon F / qingmao standard / E slots=0
+SLOT probe-0 default Enter
+OPEN probe-0 seed=0 v=2 actor=character_ri_fang_yuan_proto gu=weapon_ri_moon_blade difficulty=standard pos={ "band": 3, "x": 352.0, "y": 224.0 } hint=第一房 · 妖兽蛊窟　沿山路往东
+TRACE probe-0 seed=0 t=0 birth 第一房 · 妖兽蛊窟　沿山路往东 gate=c1.r01.a:gate attempt=0 site=D3 xy=(352.0, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE probe-0 seed=0 t=0 hold D gate=c1.r01.a:gate attempt=0 site=D3 xy=(352.0, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE probe-0 seed=0 t=161 hold  gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE probe-0 seed=0 t=161 arrive (14, 3) gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE probe-0 seed=0 t=161 turn 第一房 · 妖兽蛊窟　沿廊向南 gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE probe-0 seed=0 t=161 hold S gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE probe-0 seed=0 t=322 hold  gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 800.9157) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE probe-0 seed=0 t=322 arrive (14, 12) gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 800.9157) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE probe-0 seed=0 t=322 Q01 ticks=322 seconds=5.367 妖兽蛊窟　10 敌 · 清房 21 元石　F 入房 gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 800.9157) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE probe-0 seed=0 t=352 key Space gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 800.9157) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE probe-0 seed=0 t=352 hold A gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 800.9157) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE probe-0 seed=0 t=412 hold  gate=c1.r01.a:gate attempt=0 site=D3 xy=(908.001, 800.9157) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE probe-0 seed=0 t=412 dash contact 妖兽蛊窟　10 敌 · 清房 21 元石　F 入房 gate=c1.r01.a:gate attempt=0 site=D3 xy=(908.001, 800.9157) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE probe-0 seed=0 t=412 key F gate=c1.r01.a:gate attempt=0 site=D3 xy=(908.001, 800.9157) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+ROSTER t=0 shots=0 ["shooter", "charger", "elite", "charger"]
+TRACE probe-0 seed=0 t=412 hold A+W gate=c1.r01.a:gate attempt=1 site=D3 xy=(800.0, 800.0) hp=15 active 4+6 kills=0 gold=30 mortal=2
+TRACE probe-0 seed=0 t=438 hold W gate=c1.r01.a:gate attempt=1 site=D3 xy=(738.7564, 738.7564) hp=15.0 active 4+6 kills=0 gold=30 mortal=2
+ROSTER t=32 shots=0 ["shooter", "charger", "elite", "charger", "elite"]
+ROSTER t=63 shots=0 ["shooter", "charger", "elite", "charger", "elite", "shooter"]
+TRACE probe-0 seed=0 t=490 hold A+W gate=c1.r01.a:gate attempt=1 site=D3 xy=(735.4664, 553.7868) hp=15.0 active 6+4 kills=0 gold=30 mortal=2
+TRACE probe-0 seed=0 t=492 hold A gate=c1.r01.a:gate attempt=1 site=D3 xy=(733.3107, 547.5131) hp=15.0 active 6+4 kills=0 gold=30 mortal=2
+ROSTER t=94 shots=0 ["shooter", "charger", "elite", "charger", "elite", "shooter", "rush"]
+ROSTER t=96 shots=0 ["shooter", "charger", "elite", "charger", "elite", "rush"]
+ROSTER t=124 shots=0 ["shooter", "elite", "charger", "elite", "rush"]
+ROSTER t=125 shots=0 ["shooter", "elite", "charger", "elite", "rush", "shooter"]
+ROSTER t=138 shots=1 ["shooter", "elite", "charger", "elite", "rush", "shooter"]
+ROSTER t=150 shots=0 ["shooter", "elite", "charger", "elite", "rush", "shooter"]
+ROSTER t=158 shots=0 ["shooter", "elite", "charger", "elite", "rush", "shooter", "shooter"]
+ROSTER t=189 shots=0 ["elite", "charger", "elite", "rush", "shooter", "shooter"]
+ROSTER t=190 shots=0 ["elite", "charger", "elite", "rush", "shooter", "shooter", "shooter"]
+ROSTER t=225 shots=0 ["elite", "charger", "elite", "shooter", "shooter", "shooter"]
+TRACE probe-0 seed=0 t=657 hold A+S gate=c1.r01.a:gate attempt=1 site=D3 xy=(169.2524, 542.7361) hp=12.0 active 6+0 kills=4 gold=32 mortal=2
+TRACE probe-0 seed=0 t=659 hold S gate=c1.r01.a:gate attempt=1 site=D3 xy=(162.9786, 544.8918) hp=12.0 active 6+0 kills=4 gold=32 mortal=2
+ROSTER t=257 shots=1 ["elite", "charger", "elite", "shooter", "shooter", "shooter"]
+ROSTER t=262 shots=2 ["elite", "charger", "elite", "shooter", "shooter", "shooter"]
+ROSTER t=288 shots=2 ["charger", "elite", "shooter", "shooter", "shooter"]
+ROSTER t=355 shots=1 ["charger", "elite", "shooter", "shooter", "shooter"]
+ROSTER t=363 shots=0 ["charger", "elite", "shooter", "shooter", "shooter"]
+ROSTER t=373 shots=1 ["charger", "elite", "shooter", "shooter", "shooter"]
+TRACE probe-0 seed=0 t=820 hold D+S gate=c1.r01.a:gate attempt=1 site=D3 xy=(157.3436, 1110.593) hp=12.0 active 5+0 kills=5 gold=32 mortal=2
+TRACE probe-0 seed=0 t=822 hold D gate=c1.r01.a:gate attempt=1 site=D3 xy=(159.4993, 1116.866) hp=12.0 active 5+0 kills=5 gold=32 mortal=2
+ROSTER t=415 shots=1 ["charger", "elite", "shooter", "shooter"]
+ROSTER t=416 shots=2 ["charger", "elite", "shooter", "shooter"]
+ROSTER t=429 shots=1 ["charger", "elite", "shooter", "shooter"]
+ROSTER t=443 shots=1 ["charger", "elite", "shooter"]
+ROSTER t=491 shots=0 ["charger", "elite", "shooter"]
+ROSTER t=502 shots=0 ["elite", "shooter"]
+ROSTER t=534 shots=0 ["elite"]
+PROBE 0 inset=0 t=976 hp=12.0 result=won pre_hostile=0 rewound=false
+TRACE probe-0 seed=0 t=976 hold  gate=c1.r01.a:gate attempt=1 site=D3 xy=(707.2847, 1122.501) hp=12.0 won 0+0 kills=10 gold=61 mortal=2
+HUB probe-1 portal_dungeon F / qingmao standard / E slots=0
+SLOT probe-1 default Enter
+OPEN probe-1 seed=0 v=2 actor=character_ri_fang_yuan_proto gu=weapon_ri_moon_blade difficulty=standard pos={ "band": 3, "x": 352.0, "y": 224.0 } hint=第一房 · 妖兽蛊窟　沿山路往东
+TRACE probe-1 seed=0 t=0 birth 第一房 · 妖兽蛊窟　沿山路往东 gate=c1.r01.a:gate attempt=0 site=D3 xy=(352.0, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE probe-1 seed=0 t=0 hold D gate=c1.r01.a:gate attempt=0 site=D3 xy=(352.0, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE probe-1 seed=0 t=161 hold  gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE probe-1 seed=0 t=161 arrive (14, 3) gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE probe-1 seed=0 t=161 turn 第一房 · 妖兽蛊窟　沿廊向南 gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE probe-1 seed=0 t=161 hold S gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE probe-1 seed=0 t=322 hold  gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 800.9157) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE probe-1 seed=0 t=322 arrive (14, 12) gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 800.9157) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE probe-1 seed=0 t=322 Q01 ticks=322 seconds=5.367 妖兽蛊窟　10 敌 · 清房 21 元石　F 入房 gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 800.9157) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE probe-1 seed=0 t=352 key Space gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 800.9157) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE probe-1 seed=0 t=352 hold A gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 800.9157) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE probe-1 seed=0 t=412 hold  gate=c1.r01.a:gate attempt=0 site=D3 xy=(908.001, 800.9157) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE probe-1 seed=0 t=412 dash contact 妖兽蛊窟　10 敌 · 清房 21 元石　F 入房 gate=c1.r01.a:gate attempt=0 site=D3 xy=(908.001, 800.9157) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE probe-1 seed=0 t=412 key F gate=c1.r01.a:gate attempt=0 site=D3 xy=(908.001, 800.9157) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE probe-1 seed=0 t=412 hold A+S gate=c1.r01.a:gate attempt=1 site=D3 xy=(800.0, 800.0) hp=15 active 4+6 kills=0 gold=30 mortal=2
+TRACE probe-1 seed=0 t=438 hold S gate=c1.r01.a:gate attempt=1 site=D3 xy=(738.7564, 861.2436) hp=15.0 active 4+6 kills=0 gold=30 mortal=2
+TRACE probe-1 seed=0 t=508 hold A+S gate=c1.r01.a:gate attempt=1 site=D3 xy=(735.4664, 1110.714) hp=15.0 active 6+3 kills=1 gold=30 mortal=2
+TRACE probe-1 seed=0 t=510 hold A gate=c1.r01.a:gate attempt=1 site=D3 xy=(733.3107, 1116.988) hp=15.0 active 6+3 kills=1 gold=30 mortal=2
+TRACE probe-1 seed=0 t=579 hold A+W gate=c1.r01.a:gate attempt=1 site=D3 xy=(498.4747, 1136.262) hp=12.0 active 8+1 kills=1 gold=30 mortal=2
+TRACE probe-1 seed=0 t=587 hold A gate=c1.r01.a:gate attempt=1 site=D3 xy=(481.9091, 1124.349) hp=12.0 active 8+1 kills=1 gold=30 mortal=2
+TRACE probe-1 seed=0 t=674 hold A+W gate=c1.r01.a:gate attempt=1 site=D3 xy=(171.5214, 1121.059) hp=12.0 active 9+0 kills=1 gold=30 mortal=2
+TRACE probe-1 seed=0 t=677 hold W gate=c1.r01.a:gate attempt=1 site=D3 xy=(162.5573, 1116.748) hp=12.0 active 9+0 kills=1 gold=30 mortal=2
+TRACE probe-1 seed=0 t=839 hold D+W gate=c1.r01.a:gate attempt=1 site=D3 xy=(158.6083, 552.6781) hp=15.0 active 3+0 kills=7 gold=32 mortal=2
+TRACE probe-1 seed=0 t=841 hold D gate=c1.r01.a:gate attempt=1 site=D3 xy=(160.764, 546.4044) hp=15.0 active 3+0 kills=7 gold=32 mortal=2
+PROBE 1 inset=0 t=919 hp=15.0 result=won pre_hostile=2 rewound=false
+TRACE probe-1 seed=0 t=919 hold  gate=c1.r01.a:gate attempt=1 site=D3 xy=(436.217, 540.7693) hp=15.0 won 0+0 kills=10 gold=61 mortal=2

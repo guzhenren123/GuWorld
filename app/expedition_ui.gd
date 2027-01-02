@@ -36,9 +36,19 @@ var grid_area := Rect2()
 var selected_key := ""
 var selected_slot := -1
 var return_context := {}
+# Empty utility slots are drop targets, not focusable buttons. Their geometry
+# survives the selection action, which clears the desk's buttons until redraw.
+var slot_rects: Dictionary[String, Rect2] = {}
+var drag_id := ""
+var drag_touch := -1
+var drag_origin := Vector2.ZERO
+var dragging := false
+var equip_feedback := ""
 
 
 func reset() -> void:
+	cancel_drag()
+	slot_rects.clear()
 	page = 1
 	practice_mode = "soul"
 	soul_page.reset()
@@ -53,6 +63,7 @@ func reset() -> void:
 
 
 func set_page(next: int) -> void:
+	cancel_drag()
 	killer.leave()
 	page = clampi(next, 0, STYLE.PAGES.size() - 1)
 	return_context.clear()
@@ -61,12 +72,74 @@ func set_page(next: int) -> void:
 		soul_page.reset()
 
 
+func drag_source(game, action: String) -> String:
+	if not action.begins_with("exp_select:item:") or game.phase != game.Phase.SHOP \
+			or not game._can_study() or game.run.pending_perk_pick:
+		return ""
+	var id := action.trim_prefix("exp_select:item:")
+	if not game.run.is_utility_gu(id) or int(game.run.items.get(id, 0)) < 1 or not slot_rects.has(game.run.weapon_role(id)):
+		return ""
+	return id
+
+
+func begin_drag(id: String, point: Vector2, touch: int) -> void:
+	if selected_key != "item:" + id:
+		return
+	drag_id = id
+	drag_touch = touch
+	drag_origin = point
+	dragging = false
+
+
+func move_drag(point: Vector2) -> void:
+	if not dragging and drag_id != "":
+		dragging = point.distance_to(drag_origin) >= (12.0 if drag_touch >= 0 else 7.0)
+
+
+func cancel_drag() -> void:
+	drag_id = ""
+	drag_touch = -1
+	dragging = false
+	equip_feedback = ""
+
+
+func _slot_at(point: Vector2) -> String:
+	for role in slot_rects:
+		if slot_rects[role].has_point(point):
+			return role
+	return ""
+
+
+func release_drag(ui, game, point: Vector2) -> void:
+	# A fast flick can arrive without any intermediate motion or draw.
+	move_drag(point)
+	var id := drag_id
+	var moved := dragging
+	cancel_drag()
+	if not moved or page != 1 or selected_key != "item:" + id or not game._can_study() \
+			or game.phase != game.Phase.SHOP or game.run.pending_perk_pick:
+		return
+	var run = game.run
+	var role: String = run.weapon_role(id)
+	var target := _slot_at(point)
+	if target == "":
+		return
+	if target != role:
+		equip_feedback = "这只蛊只能装入%s槽" % ROLE_NAMES[role]
+		return
+	if not _can_equip(run, id):
+		equip_feedback = "%s槽已占用" % ROLE_NAMES[role] if run.find_role_slot(role) >= 0 else "当前无法装配"
+		return
+	ui._act("exp_equip:" + id)
+
+
 func step_selection(run: Object, kc: int) -> void:
 	if page == 2 and practice_mode == "soul":
 		soul_page.step_selection(run, kc)
 		return
 	if page != 1:
 		return
+	cancel_drag()
 	var entries := _visible_entries(run)
 	if entries.is_empty():
 		return
@@ -152,7 +225,7 @@ func handle_action(act: String, game, comp) -> String:
 			_select_entry(entries[i])
 			_reveal(i)
 		elif key.begins_with("weapon:"):
-			var equipped := _entry_by_key(run, key)
+			var equipped := _entry_by_key(_all_entries(run), key)
 			if not equipped.is_empty():
 				_select_entry(equipped)
 		return "ui"
@@ -174,6 +247,7 @@ func handle_action(act: String, game, comp) -> String:
 			if i >= 0:
 				_reveal(i)
 			comp.notice = "已装入蛊槽 · " + str((run.defs.weapons_by_id.get(iid, {}) as Dictionary).get("name", iid))
+			equip_feedback = "已装入%s槽" % ROLE_NAMES[run.weapon_role(iid)]
 			return "save"
 		comp.notice = "当前没有适配的空槽"
 		return "view"
@@ -182,80 +256,150 @@ func handle_action(act: String, game, comp) -> String:
 
 func draw(ui: CanvasItem, paint, th, game, hits: Array, vp: Vector2) -> void:
 	var sheet: Rect2 = th.draw_expedition_scroll(ui, vp)
-	var body := sheet.grow_individual(0, -80, 0, 0)
-	match page:
-		0: BOOK.draw(ui, paint, game, body)
-		1: _draw_inventory(ui, paint, th, game, game.run, hits, body)
-		2: _draw_practice(ui, paint, th, game, game.run, hits, body)
-		3: killer.draw(ui, paint, th, game, hits, body)
+	draw_page(ui, paint, th, game, hits, sheet.grow_individual(0, -80, 0, 0))
 	# Tab starts at the first content row. Shift+Tab reaches the close button.
 	STYLE.header(ui, paint, th, hits, sheet, game.run, page)
+	if page == 1 and dragging:
+		_draw_drag(ui, paint, th, game.run, vp)
 
 
-func _draw_inventory(ui: CanvasItem, paint, th, game, run: Object, hits: Array, body: Rect2) -> void:
-	var loadout := Rect2(body.position, Vector2(242, body.size.y))
-	var detail := Rect2(body.end.x - 312, body.position.y, 312, body.size.y)
-	grid_area = Rect2(loadout.end.x + 40, body.position.y, detail.position.x - loadout.end.x - 80, body.size.y)
-	var entries := _visible_entries(run)
+func draw_page(ui: CanvasItem, paint, th, game, hits: Array, body: Rect2, travel := false) -> void:
+	match page:
+		0: BOOK.draw(ui, paint, game, hits, body, travel)
+		1: _draw_inventory(ui, paint, th, game, game.run, hits, body, travel)
+		2: _draw_practice(ui, paint, th, game, game.run, hits, body, travel)
+		3: killer.draw(ui, paint, th, game, hits, body)
+
+
+func _draw_inventory(ui: CanvasItem, paint, th, game, run: Object, hits: Array, body: Rect2, travel: bool) -> void:
+	var extra := body.size.x - 1116
+	var loadout := Rect2(body.position, Vector2(244 + extra * 0.2, body.size.y))
+	var detail := Rect2(body.end.x - 312 - extra * 0.2, body.position.y, 312 + extra * 0.2, body.size.y)
+	grid_area = Rect2(loadout.end.x + 28, body.position.y, detail.position.x - loadout.end.x - 56, body.size.y)
+	var pool := _all_entries(run)
+	var entries := _filtered(pool)
+	var filters := FILTERS
+	if travel:
+		# The contents of this read-only snapshot cannot change while the book is open.
+		var categories := {"all": true}
+		for item in pool:
+			categories[item.category] = true
+		filters = FILTERS.filter(func(f): return categories.has(f[0]))
+	var editable: bool = game.phase == game.Phase.SHOP and not run.pending_perk_pick
+	if drag_id != "" and (not editable or not game._can_study() or selected_key != "item:" + drag_id \
+			or int(run.items.get(drag_id, 0)) <= 0):
+		cancel_drag()
 	inventory_scroll = clampi(inventory_scroll, 0, _max_scroll(entries.size()))
-	var entry := _entry_by_key(run, selected_key)
+	var entry := _entry_by_key(pool, selected_key)
 	if entry.is_empty() and _selected_attack_row() < 0 and not entries.is_empty():
 		entry = entries[inventory_scroll * COLUMNS]
 		_select_entry(entry)
-	for x in [loadout.end.x + 20, detail.position.x - 20]:
+	for x in [loadout.end.x + 14, detail.position.x - 14]:
 		STYLE.column_rule(ui, th, x, body.position.y + 9, body.end.y - 80)
-	th.divider(ui, body.position.x, body.end.x, body.end.y - 64)
+	STYLE.footer(ui, th, body)
 	_draw_loadout(ui, paint, th, run, hits, loadout)
-	_draw_grid(ui, paint, th, hits, entries, grid_area)
-	_draw_detail(ui, paint, th, game, run, hits, detail, entry)
+	_draw_grid(ui, paint, th, hits, entries, grid_area, editable, travel, filters)
+	_draw_detail(ui, paint, th, game, run, hits, detail, entry, travel)
 	var status := "战斗暂停 · 只读查阅" if game.phase == game.Phase.WAVE else "当前只可查阅"
-	if game.phase == game.Phase.SHOP:
-		status = "波间休整 · 可装配备用蛊"
-	th.txt(ui, "bold", Vector2(body.position.x, body.end.y - 23), status, 16, th.accent_ink())
-	th.txt_right(ui, "body", body.end - Vector2(0, 23), "任务属性  ·  本房无额外任务", 15, th.c("ink_muted"))
+	if travel:
+		status = "行旅暂歇 · 只读查阅"
+	if editable:
+		status = equip_feedback if equip_feedback != "" else "备用蛊可拖至左侧空槽"
+	if dragging:
+		var role: String = run.weapon_role(drag_id)
+		var target := _slot_at(ui.pointer)
+		if run.find_role_slot(role) >= 0:
+			status = "%s槽已占用 · 无法装配" % ROLE_NAMES[role]
+		elif not _can_equip(run, drag_id):
+			status = "当前没有适配的空槽"
+		elif target == role:
+			status = "松开装入%s槽" % ROLE_NAMES[role]
+		elif target != "":
+			status = "这只蛊只能装入%s槽" % ROLE_NAMES[role]
+		else:
+			status = "请拖至左侧%s槽" % ROLE_NAMES[role]
+	STYLE.diamond(ui, Vector2(body.position.x + 7, body.end.y - 29), 5, th.c("border_gold"))
+	th.txt(ui, "bold", Vector2(body.position.x + 22, body.end.y - 23), status, 16, th.accent_ink())
+	var legend := "已装配    ·    点选锁槽查看开启条件"
+	var start := body.end - Vector2(STYLE.measure(th, "body", legend, 15), 23)
+	_equipped_mark(ui, start - Vector2(15, 5))
+	th.txt(ui, "body", start, legend, 15, th.c("ink_muted"))
 
 
 func _draw_loadout(ui: CanvasItem, paint, th, run: Object, hits: Array, r: Rect2) -> void:
-	th.txt(ui, "brush", r.position + Vector2(0, 32), "当前装配", 26, th.c("ink_title"))
+	slot_rects.clear()
 	var attack_slots: Array[int] = run.find_role_slots("attack")
-	th.txt_right(ui, "body", Vector2(r.end.x, r.position.y + 30),
-		"攻槽 %d / %d" % [attack_slots.size(), run.attack_slot_cap()], 16, th.c("ink_muted"))
-	th.divider(ui, r.position.x, r.end.x, r.position.y + 49, false)
+	STYLE.section(ui, th, r, "当前装配", "攻槽 %d / %d" % [attack_slots.size(), run.attack_slot_cap()])
+	var step := (r.size.y - 143) / 7.0
 	var y := r.position.y + 58.0
 	for i in 4:
 		var slot: int = attack_slots[i] if i < attack_slots.size() else -1
-		_draw_slot(ui, paint, th, run, hits, Rect2(r.position.x, y, r.size.x, 60), slot, ATTACK_NAMES[i], i)
-		y += 66
-	th.divider(ui, r.position.x, r.end.x, y + 1)
-	y += 14
+		var row := Rect2(r.position.x, y, r.size.x, step - 5)
+		slot_rects["attack:%d" % i] = row
+		_draw_slot(ui, paint, th, run, hits, row, slot, ATTACK_NAMES[i], i)
+		y += step
+	th.divider(ui, r.position.x, r.end.x, y + 3)
+	y += 11
 	for role in ["defense", "movement", "control"]:
-		_draw_slot(ui, paint, th, run, hits, Rect2(r.position.x, y, r.size.x, 60), run.find_role_slot(role), ROLE_NAMES[role])
-		y += 66
+		var row := Rect2(r.position.x, y, r.size.x, step - 5)
+		slot_rects[role] = row
+		_draw_slot(ui, paint, th, run, hits, row, run.find_role_slot(role), ROLE_NAMES[role], -1, role)
+		y += step
 
 
-func _draw_slot(ui: CanvasItem, paint, th, run: Object, hits: Array, row: Rect2, slot: int, label: String, attack_row := -1) -> void:
+func _draw_slot(ui: CanvasItem, paint, th, run: Object, hits: Array, row: Rect2, slot: int, label: String,
+		attack_row := -1, role := "attack") -> void:
 	var key := "weapon:%d" % slot if slot >= 0 else "attack_slot:%d" % attack_row
 	var enabled := slot >= 0 or attack_row >= 0
 	var selected := selected_key == key
-	STYLE.row(ui, th, row, selected, enabled)
-	var center := row.position + Vector2(78, 30)
-	th.txt(ui, "bold", row.position + Vector2(14, 36), label, 17, th.accent_ink() if selected else th.c("ink_primary"))
+	var locked: bool = slot < 0 and attack_row >= run.attack_slot_cap()
+	var muted: Color = th.c("ink_muted")
+	var ink: Color = th.accent_ink() if slot >= 0 or selected else muted
+	var center := Vector2(row.position.x + 33, row.get_center().y)
+	var text := center + Vector2(33, 0)
+	var hover := row.has_point(ui.pointer)
+	var match_role: bool = dragging and role == run.weapon_role(drag_id)
+	var target := match_role and _can_equip(run, drag_id)
+	if target:
+		ink = STYLE.SILK if hover else th.accent_ink()
+		STYLE.plaque(ui, th, row, STYLE.INK if hover else Color(ink, 0.15), STYLE.GILT if hover else ink)
+		th._stroke_closed(ui, th._chamfer_points(row.grow(-4), 6), Color(ink, 0.72), 1.5)
+		STYLE.diamond(ui, Vector2(row.position.x + 4, center.y), 5, STYLE.GILT)
+	elif dragging and (hover or match_role):
+		ink = th.c("cinnabar")
+		STYLE.plaque(ui, th, row, Color(ink, 0.12), ink)
+	elif selected or (enabled and hover):
+		STYLE.row(ui, th, row, selected, enabled)
+	else:
+		STYLE.plaque(ui, th, row, Color(th.c("bg_card_alt"), 0.5 if locked else 0.76), Color(th.c("border_gold"), 0.34))
+	var badge := Rect2(row.end.x - 56, center.y - 14, 47, 28)
+	STYLE.plaque(ui, th, badge, Color(ink, 0.08), Color(ink, 0.32), 5)
+	th.txt_center(ui, "bold", badge, label, 16, ink)
+	ui.draw_circle(center, 23, Color(th.c("bg_card"), 0.82), true, -1, true)
+	ui.draw_circle(center, 23, Color(th.c("border_gold"), 0.72), false, 1, true)
 	if slot >= 0:
 		var w: Dictionary = run.weapons[slot]
 		var wd: Dictionary = run.defs.weapons_by_id.get(str(w.get("id", "")), {})
-		paint.draw_file(ui, str(wd.get("icon", "")), center, Vector2.ONE * 42)
-		var name := STYLE.fit(th, "bold", str(wd.get("name", w.id)), 17, row.size.x - 108)
-		th.txt(ui, "bold", row.position + Vector2(106, 26), name, 17, th.c("ink_title"))
-		th.txt(ui, "body", row.position + Vector2(106, 48), "%d 转 · %s" %
-			[run.get_weapon_gu_rank(w), run.path_name(str(w.get("path", "")))], 14, th.c("ink_muted"))
-	elif attack_row >= run.attack_slot_cap():
+		paint.draw_file(ui, str(wd.get("icon", "")), center, Vector2.ONE * 44)
+		var name := STYLE.fit(th, "bold", str(wd.get("name", w.id)), 17, row.size.x - 128)
+		th.txt(ui, "bold", text - Vector2(0, 5), name, 17, th.c("ink_title"))
+		th.txt(ui, "body", text + Vector2(0, 18), "%d 转 · %s" %
+			[run.get_weapon_gu_rank(w), run.path_name(str(w.get("path", "")))], 15, muted)
+	elif target:
+		var accent: Color = th.accent_ink()
+		ui.draw_arc(center, 20, 0, TAU, 48, accent, 1.6, true)
+		for axis in [Vector2.RIGHT, Vector2.UP]:
+			ui.draw_line(center - axis * 9, center + axis * 9, accent, 2.2, true)
+		th.txt(ui, "bold", text + Vector2(0, 6), "松开装配" if hover else "拖至此处", 17, ink)
+	elif locked:
 		var tier := _slot_tier(attack_row)
-		_draw_lock(ui, center, th.c("border_gold"), 1.0)
-		th.txt(ui, "body", row.position + Vector2(106, 36), "%s · %d" % [tier.name, tier.min], 15, th.c("ink_muted"))
+		_draw_lock(ui, center, th.ui_text_color("stamina"), 0.9)
+		th.txt(ui, "bold", text - Vector2(0, 5), tier.name, 16, muted)
+		th.txt(ui, "body", text + Vector2(0, 17), "魂底 %d 开启" % tier.min, 14, muted)
 	else:
-		ui.draw_circle(center, 15, th.c("border_warm"), false, 1, true)
-		STYLE.diamond(ui, center, 3, th.c("border_warm"))
-		th.txt(ui, "body", row.position + Vector2(106, 36), "空位", 16, th.c("ink_muted"))
+		STYLE.diamond(ui, center, 6, th.c("border_warm"))
+		STYLE.diamond(ui, center, 3, th.c("bg_card"))
+		th.txt(ui, "body", text + Vector2(0, 6), "空位", 16, muted)
 	if enabled:
 		var id := "exp_select:" + key if slot >= 0 else "exp_slot:%d" % attack_row
 		hits.append({"id": id, "rect": row, "enabled": true})
@@ -276,51 +420,54 @@ func _draw_lock(ui: CanvasItem, p: Vector2, color: Color, scale: float) -> void:
 	STYLE.diamond(ui, p + Vector2(0, 3) * scale, 3.5 * scale, color)
 
 
-func _draw_grid(ui: CanvasItem, paint, th, hits: Array, entries: Array, r: Rect2) -> void:
-	th.txt(ui, "brush", r.position + Vector2(0, 32), "随身物品", 26, th.c("ink_title"))
-	th.txt(ui, "body", r.position + Vector2(116, 30), "%d 件" % entries.size(), 16, th.c("ink_muted"))
+func _draw_grid(ui: CanvasItem, paint, th, hits: Array, entries: Array, r: Rect2, editable: bool,
+		travel: bool, filters: Array) -> void:
+	STYLE.section(ui, th, r, "随身物品")
+	th.txt(ui, "body", r.position + Vector2(148, 30), "%d 件" % entries.size(), 16, th.c("ink_muted"))
 	STYLE.tab(ui, th, hits, "exp_sort:recent", Rect2(r.end.x - 174, r.position.y, 100, 44),
-		"最近取得", inventory_sort == "recent", 15)
+		"默认顺序" if travel else "最近取得", inventory_sort == "recent", 15)
 	STYLE.tab(ui, th, hits, "exp_sort:name", Rect2(r.end.x - 70, r.position.y, 70, 44),
 		"名称", inventory_sort == "name", 15)
-	th.divider(ui, r.position.x, r.end.x, r.position.y + 49, false)
-	var fw := r.size.x / FILTERS.size()
-	for i in FILTERS.size():
-		var fr := Rect2(r.position + Vector2(i * fw, 55), Vector2(fw, 44))
-		STYLE.tab(ui, th, hits, "exp_filter:" + FILTERS[i][0], fr, FILTERS[i][1], inventory_filter == FILTERS[i][0])
+	var strip := Rect2(r.position + Vector2(0, 55), Vector2(r.size.x, 44))
+	STYLE.plaque(ui, th, strip, Color(th.c("bg_card_alt"), 0.9), Color(th.c("border_gold"), 0.36))
+	var fw := r.size.x / filters.size()
+	for i in filters.size():
+		var x := roundf(strip.position.x + i * fw)
+		var fr := Rect2(x, strip.position.y, roundf(strip.position.x + (i + 1) * fw) - x, 44)
+		STYLE.tab(ui, th, hits, "exp_filter:" + filters[i][0], fr, filters[i][1], inventory_filter == filters[i][0])
 	if entries.is_empty():
-		th.txt_center(ui, "body", Rect2(r.position + Vector2(0, 240), Vector2(r.size.x, 44)), "此分类暂无物品", 18, th.c("ink_muted"))
-		STYLE.button(ui, th, hits, "exp_filter:all", Rect2(r.get_center().x - 72, r.position.y + 300, 144, 44), "查看全部")
+		var p := r.get_center()
+		th.draw_astrolabe(ui, p - Vector2(0, 55), 140, Color(1, 1, 1, 0.45))
+		th.txt_center(ui, "brush", Rect2(p - Vector2(30, 85), Vector2.ONE * 60), "空", 38, th.accent_ink())
+		th.txt_center(ui, "body", Rect2(p + Vector2(-130, 22), Vector2(260, 44)), "此分类暂无物品", 18, th.c("ink_muted"))
+		STYLE.button(ui, th, hits, "exp_filter:all", Rect2(p + Vector2(-72, 82), Vector2(144, 44)), "查看全部")
 		return
-	var gap := 8.0
-	var extent := Vector2((r.size.x - (COLUMNS - 1) * gap) / COLUMNS, 76)
+	var gap := 7.0
+	var extent := Vector2((r.size.x - (COLUMNS - 1) * gap) / COLUMNS, (r.size.y - 190 - (ROWS - 1) * gap) / ROWS)
 	var first := inventory_scroll * COLUMNS
+	# The read-only travel book has no empty drop targets. Leave the unused
+	# part of the page for an ink wash, keeping grid and scroll indices intact.
+	if travel:
+		var rows := ceili(float(entries.size() - first) / COLUMNS)
+		if rows <= ROWS - 2:
+			var y := r.position.y + 111 + rows * (extent.y + gap)
+			var blank := Rect2(r.position.x, y, r.size.x, r.end.y - 79 - y)
+			paint.draw_region(ui, "res://art/mod/growth/vistas.png", Rect2(0, 0, 384, 240),
+				blank.get_center(), blank.size, Color(1, 1, 1, 0.62))
 	for visible in range(COLUMNS * ROWS):
 		var index := first + visible
+		if travel and index >= entries.size():
+			break
 		var offset := Vector2(visible % COLUMNS, visible / COLUMNS) * (extent + Vector2.ONE * gap)
-		var cell := Rect2(r.position + Vector2(0, 114) + offset, extent)
+		var cell := Rect2(r.position + Vector2(0, 111) + offset, extent)
 		if index >= entries.size():
-			th._stroke_closed(ui, th._chamfer_points(cell, 7), Color(th.c("border_warm"), 0.42))
-			STYLE.diamond(ui, cell.get_center(), 2.5, Color(th.c("border_warm"), 0.5))
+			var edge: Color = th.c("border_warm")
+			STYLE.plaque(ui, th, cell, Color(edge, 0.14), Color(edge, 0.74), 7)
+			STYLE.diamond(ui, cell.get_center(), 5, Color(edge, 0.78))
+			STYLE.diamond(ui, cell.get_center(), 2.5, th.c("bg_card"))
 			continue
 		var entry: Dictionary = entries[index]
-		var chosen: bool = entry.key == selected_key
-		var hot := cell.has_point(ui.pointer)
-		var shape: PackedVector2Array = th._chamfer_points(cell, 7)
-		var fill: Color = th.c("bg_card").lerp(th.c("accent"), 0.16 if chosen else (0.09 if hot else 0.02))
-		ui.draw_colored_polygon(shape, fill)
-		th._stroke_closed(ui, shape, th.accent_ink() if chosen or hot else th.c("border_gold"), 2 if chosen else 1)
-		if entry.get("equipped", false):
-			STYLE.diamond(ui, cell.position + Vector2(10, 10), 4, th.accent_ink())
-		_item_icon(ui, paint, th, entry, cell.get_center() - Vector2(0, 11), 42)
-		if entry.count != 1:
-			var qty := "×%d" % entry.count if entry.count < 10000 else "×9999+"
-			var badge := Rect2(cell.end - Vector2(STYLE.measure(th, "bold", qty, 13) + 7, 47),
-				Vector2(STYLE.measure(th, "bold", qty, 13) + 5, 18))
-			ui.draw_rect(badge, fill)
-			th.txt_center(ui, "bold", badge, qty, 13, th.accent_ink())
-		var title := STYLE.fit(th, "body", str(entry.name).get_slice("（", 0), 14, extent.x - 6)
-		th.txt_center(ui, "body", cell.grow_individual(-2, -48, -2, -2), title, 14, th.c("ink_primary"))
+		_draw_cell(ui, paint, th, entry, cell, editable)
 		hits.append({"id": "exp_select:" + entry.key, "rect": cell, "enabled": true})
 	var max_scroll := _max_scroll(entries.size())
 	if max_scroll > 0:
@@ -329,35 +476,130 @@ func _draw_grid(ui: CanvasItem, paint, th, hits: Array, entries: Array, r: Rect2
 		th.txt_center(ui, "body", Rect2(r.position.x + 100, r.end.y - 54, r.size.x - 200, 44),
 			"%d – %d  /  %d" % [first + 1, mini(first + ROWS * COLUMNS, entries.size()), entries.size()], 16, th.c("ink_primary"))
 	else:
+		var help := "方向键选物    ·    Q / E 切页    ·    右键合卷"
+		if travel and ui.touch_controls.is_active():
+			help = "点选物品查看详情"
 		th.txt_center(ui, "body", Rect2(r.position.x, r.end.y - 54, r.size.x, 44),
-			"方向键选物    ·    Q / E 切页    ·    右键合卷", 15, th.c("ink_muted"))
+			"移出槽位松开取消" if dragging else help, 15, th.c("ink_muted"))
 
 
-func _item_icon(ui: CanvasItem, paint, th, entry: Dictionary, center: Vector2, size: float) -> void:
+func _equipped_mark(ui: CanvasItem, p: Vector2) -> void:
+	STYLE.diamond(ui, p, 10, STYLE.GILT)
+	STYLE.diamond(ui, p, 8.5, Color("a63c2c"))
+	ui.draw_polyline(PackedVector2Array([p - Vector2(4, 0), p + Vector2(-1, 3), p + Vector2(4, -3)]), STYLE.SILK, 1.7, true)
+
+
+func _draw_cell(ui: CanvasItem, paint, th, entry: Dictionary, cell: Rect2, editable: bool) -> void:
+	var chosen: bool = entry.key == selected_key
+	var hot := not dragging and cell.has_point(ui.pointer)
+	var ink: Color = th.accent_ink()
+	var edge: Color = ink if chosen or hot else th.c("border_gold")
+	var paper: Color = th.c("bg_card")
+	var base: Color = paper.lerp(ink, 0.12 if chosen else (0.07 if hot else 0.0))
+	var band := Rect2(cell.position.x + 2, cell.end.y - 25, cell.size.x - 4, 23)
+	STYLE.plaque(ui, th, cell, base, edge, 7)
+	if chosen or hot:
+		th._stroke_closed(ui, th._chamfer_points(cell.grow(1), 8), edge, 2 if chosen else 1)
+		if chosen:
+			th._stroke_closed(ui, th._chamfer_points(cell.grow(-3), 5), th.c("border_gold"))
+	var center := cell.get_center() - Vector2(0, 12)
+	_item_icon(ui, paint, th, entry, center, minf(cell.size.y - 29, 63), entry.count != 1)
+	if entry.get("equipped", false):
+		_equipped_mark(ui, cell.position + Vector2(10, 10))
+	elif editable and entry.kind == "reserve_gu":
+		if dragging and chosen:
+			ui.draw_rect(cell.grow(-5), Color(paper, 0.6))
+		for i in 6:
+			ui.draw_circle(cell.position + Vector2(7 + (i % 2) * 5, 8 + (i / 2) * 5), 1.55, ink, true, -1, true)
+	if entry.count != 1:
+		var qty := "×%d" % entry.count if entry.count < 10000 else "×9999+"
+		var width := STYLE.measure(th, "bold", qty, 13) + 8
+		var badge := Rect2(cell.end.x - width - 2, band.position.y - 20, width, 19)
+		STYLE.plaque(ui, th, badge, Color(STYLE.INK, 0.94), STYLE.GILT, 4)
+		th.txt_center(ui, "bold", badge, qty, 13, STYLE.SILK)
+	var strip: Color = STYLE.primary_fill(th) if chosen else th.c("bg_card_alt")
+	ui.draw_colored_polygon(th._chamfer_points(band, 4), strip)
+	var title := STYLE.fit(th, "bold", str(entry.name).get_slice("（", 0), 14, band.size.x - 4)
+	th.txt_center(ui, "bold", band, title, 14, th.c("btn_on_accent") if chosen else th.c("ink_primary"))
+
+
+func _draw_drag(ui: CanvasItem, paint, th, run: Object, vp: Vector2) -> void:
+	var role: String = run.weapon_role(drag_id)
+	var target := _slot_at(ui.pointer)
+	var invalid := target != "" and (target != role or not _can_equip(run, drag_id))
+	var rim := Color("d4573f") if invalid else STYLE.GILT
+	# Offset the seal from the finger and keep the actual drop point visible.
+	var pointer: Vector2 = ui.pointer
+	var p := (pointer + Vector2(48, -64)).clamp(Vector2.ONE * 37, vp - Vector2.ONE * 37)
+	if target == "":
+		ui.draw_line(pointer, p, rim, 2, true)
+		ui.draw_circle(pointer, 6, STYLE.INK, true, -1, true)
+		STYLE.diamond(ui, pointer, 5, rim)
+	ui.draw_circle(p + Vector2(1, 4), 35, Color("07171566"), true, -1, true)
+	ui.draw_circle(p, 34, STYLE.INK, true, -1, true)
+	ui.draw_circle(p, 34, rim, false, 2, true)
+	ui.draw_circle(p, 29, STYLE.SILK, true, -1, true)
+	var item: Dictionary = run.defs.items_by_id[drag_id]
+	var icon := str(item.get("icon", ""))
+	if icon != "" and not paint.draw_file(ui, icon, p, Vector2.ONE * 54):
+		th.txt_center(ui, "brush", Rect2(p - Vector2.ONE * 25, Vector2.ONE * 50), str(item.name).left(1), 30, STYLE.INK)
+	if invalid:
+		var mark := p + Vector2(23, 23)
+		ui.draw_circle(mark, 11, rim, true, -1, true)
+		ui.draw_line(mark - Vector2(6, 0), mark + Vector2(6, 0), STYLE.SILK, 3, true)
+
+
+func _item_icon(ui: CanvasItem, paint, th, entry: Dictionary, center: Vector2, size: float, stacked := false) -> void:
 	if entry.kind == "material":
 		if paint.draw_material(ui, entry.id, center, size):
 			return
 	elif entry.icon.is_empty() or paint.draw_file(ui, entry.icon, center, Vector2.ONE * size):
 		return
+	# In reduced-art mode the initial must fit above the 20 px quantity tag.
+	if stacked:
+		center.y -= 10
+		size -= 20
 	th.txt_center(ui, "brush", Rect2(center - Vector2.ONE * size * 0.5, Vector2.ONE * size),
 		str(entry.name).left(1), roundi(size * 0.62), th.accent_ink())
 
 
-func _draw_detail(ui: CanvasItem, paint, th, game, run: Object, hits: Array, r: Rect2, entry: Dictionary) -> void:
-	var center := Vector2(r.get_center().x, r.position.y + 91)
-	if entry.is_empty():
-		var attack_row := _selected_attack_row()
-		if attack_row >= 0:
-			_draw_attack_detail(ui, th, run, hits, r, center, attack_row)
-		else:
-			th.txt_center(ui, "body", Rect2(r.position + Vector2(0, 240), Vector2(r.size.x, 44)),
-				"点选物品或左侧装配槽", 16, th.c("ink_muted"))
+func _travel_notes(entry: Dictionary, run: Object) -> Array:
+	match entry.kind:
+		"reserve_gu":
+			if entry.id in [run.defs.control_gu.ice.id, run.defs.control_gu.lightning.id]:
+				return [entry.desc, "战斗外可用「换蛊」切换控蛊"]
+			return [entry.desc, "备用蛊虫 · 仅供查阅"]
+		"material":
+			match entry.id:
+				"mortal": return ["可在炼蛊石室温养蛊虫，治愈轻伤或护持蛊虫。", "石室 · 温养"]
+				"spirit": return ["可在炼蛊石室锻体，提高气血上限。", "石室 · 锻体"]
+				"rare": return ["可在炼蛊石室淬锋，提高杀伐威能。", "石室 · 淬锋"]
+		"resource":
+			return ["击杀后走近拾取，也可从矿脉和行囊中搜得。可在坊市购买物品，或用于喂养蛊虫。", "坊市交易 · 蛊虫喂养"]
+		"stone":
+			return ["行旅中拾得的顽石，随行囊一同保存。", "行旅收藏"]
+	return []
+
+
+func _draw_detail(ui: CanvasItem, paint, th, game, run: Object, hits: Array, r: Rect2, entry: Dictionary,
+		travel: bool) -> void:
+	var hero := Rect2(r.position, Vector2(r.size.x, 170))
+	var center := hero.get_center()
+	var attack_row := _selected_attack_row()
+	if entry.is_empty() and attack_row < 0:
+		STYLE.section(ui, th, r, "物品详情")
+		th.txt_center(ui, "body", Rect2(r.position + Vector2(0, 240), Vector2(r.size.x, 44)),
+			"点选物品或左侧装配槽", 16, th.c("ink_muted"))
 		return
-	STYLE.medallion(ui, th, center, 77, th.accent_ink())
-	_item_icon(ui, paint, th, entry, center, 112)
+	var scene := "stone_forest" if attack_row >= 0 else str(run.arena.get("id", "qingmao"))
+	STYLE.showcase(ui, paint, th, hero, scene, STYLE.INK, 72)
+	if entry.is_empty():
+		_draw_attack_detail(ui, th, run, hits, r, center, attack_row)
+		return
+	_item_icon(ui, paint, th, entry, center, 108)
 	var name := str(entry.name)
 	var size := 27 if STYLE.measure(th, "brush", name, 27) <= r.size.x else 21
-	var heading := Rect2(r.position + Vector2(0, 180), Vector2(r.size.x, 34))
+	var heading := Rect2(r.position + Vector2(0, 184), Vector2(r.size.x, 34))
 	if STYLE.measure(th, "brush", name, size) <= r.size.x:
 		th.txt_center(ui, "brush", heading, name, size, th.c("ink_title"))
 	else:
@@ -376,21 +618,30 @@ func _draw_detail(ui: CanvasItem, paint, th, game, run: Object, hits: Array, r: 
 		meta = "%d 转  ·  %s  ·  已装%s槽" % [run.get_weapon_gu_rank(weapon), run.path_name(weapon.path), ROLE_NAMES[run.weapon_role(entry.id)]]
 	elif entry.kind == "reserve_gu":
 		meta = "备用%s蛊  ·  持有 %d" % [ROLE_NAMES[run.weapon_role(entry.id)], entry.count]
-	th.txt_center(ui, "bold", Rect2(r.position + Vector2(0, 227), Vector2(r.size.x, 24)), meta, 16, th.accent_ink())
+	th.txt_center(ui, "bold", Rect2(r.position + Vector2(0, 231), Vector2(r.size.x, 24)), meta, 16, th.accent_ink())
 	th.divider(ui, r.position.x, r.end.x, r.position.y + 265)
-	var desc := str(entry.get("desc", ""))
+	var notes := _travel_notes(entry, run) if travel else []
+	var desc := str(entry.get("desc", "") if notes.is_empty() else notes[0])
 	th.draw_wrapped(ui, "body", r.position + Vector2(0, 298), r.size.x,
 		desc if desc != "" else "暂无物品说明。", 16, th.c("ink_primary"), 25, 5)
 	if entry.kind == "weapon":
 		_draw_equipped(ui, th, game, run, r, entry)
-	elif entry.kind == "reserve_gu":
+	elif entry.kind == "reserve_gu" and not travel:
+		var role: String = run.weapon_role(entry.id)
 		var can: bool = game.phase == game.Phase.SHOP and not run.pending_perk_pick and _can_equip(run, entry.id)
-		var label := "装入%s槽" % ROLE_NAMES[run.weapon_role(entry.id)]
-		if not can:
-			label = "休整时可装配" if game.phase != game.Phase.SHOP else "没有适配的空槽"
+		var label := "装入%s槽" % ROLE_NAMES[role]
+		if game.phase != game.Phase.SHOP:
+			label = "休整时可装配"
+		elif run.pending_perk_pick:
+			label = "请先选择破境天赋"
+		elif not can:
+			label = "%s槽已占用" % ROLE_NAMES[role] if run.find_role_slot(role) >= 0 else "没有适配的空槽"
 		STYLE.button(ui, th, hits, "exp_equip:" + entry.id, Rect2(r.position.x, r.end.y - 131, r.size.x, 48), label, can, true)
-	elif entry.kind in ["material", "embryo", "stone", "resource"]:
-		th.txt(ui, "bold", Vector2(r.position.x, r.end.y - 111), "用途  ·  %s" % _use_hint(entry), 16, th.accent_ink())
+	elif not notes.is_empty() or entry.kind in ["material", "embryo", "stone", "resource"]:
+		var usage := Rect2(r.position.x, r.end.y - 135, r.size.x, 48)
+		STYLE.plaque(ui, th, usage, Color(th.c("bg_card_alt"), 0.78), Color(th.c("border_gold"), 0.55))
+		var hint := "用途  ·  %s" % _use_hint(entry) if notes.is_empty() else str(notes[1])
+		th.txt_center(ui, "bold", usage, hint, 16, th.accent_ink())
 
 
 func _draw_equipped(ui: CanvasItem, th, game, run: Object, r: Rect2, entry: Dictionary) -> void:
@@ -400,12 +651,17 @@ func _draw_equipped(ui: CanvasItem, th, game, run: Object, r: Rect2, entry: Dict
 	if run.weapon_role(entry.id) == "attack":
 		fields.push_front(["单击", "%.2f" % ws.damage])
 		fields.append(["射程", "%.0f" % ws.range])
-	var y := r.end.y - 180
-	th.txt(ui, "bold", Vector2(r.position.x, y + 13), "当前实效", 18, th.c("ink_title"))
-	th.divider(ui, r.position.x, r.end.x, y + 26, false)
-	var width := (r.size.x - 24) / 2
+	var y := r.end.y - 193
+	var box := Rect2(r.position.x, y, r.size.x, 114)
+	STYLE.plaque(ui, th, box, Color(th.c("bg_card"), 0.72), Color(th.c("border_gold"), 0.6))
+	th.txt_center(ui, "bold", Rect2(box.position, Vector2(r.size.x, 37)), "当前实效", 18, th.c("ink_title"))
+	th.divider(ui, r.position.x + 12, r.end.x - 12, y + 38)
+	var width := (r.size.x - 48) / 2
+	ui.draw_line(Vector2(r.get_center().x, y + 50), Vector2(r.get_center().x, y + 102), th.c("border_warm"))
 	for i in fields.size():
-		var p := Vector2(r.position.x + (i % 2) * (width + 24), y + 55 + (i / 2) * 34)
+		var p := Vector2(r.position.x + 12 + (i % 2) * (width + 24), y + 66 + (i / 2) * 31)
+		if fields.size() == 2:
+			p.y += 15
 		th.txt(ui, "body", p, fields[i][0], 16, th.c("ink_muted"))
 		th.txt_right(ui, "bold", p + Vector2(width, 0), fields[i][1], 17, th.accent_ink())
 
@@ -413,11 +669,11 @@ func _draw_equipped(ui: CanvasItem, th, game, run: Object, r: Rect2, entry: Dict
 func _draw_attack_detail(ui: CanvasItem, th, run: Object, hits: Array, r: Rect2, center: Vector2, attack_row: int) -> void:
 	var locked: bool = attack_row >= run.attack_slot_cap()
 	var ink: Color = th.ui_text_color("soul") if locked else th.accent_ink()
-	STYLE.medallion(ui, th, center, 77, ink)
+	var symbol := Color("624683") if locked else STYLE.INK
 	if locked:
-		_draw_lock(ui, center, ink, 3.0)
+		_draw_lock(ui, center, symbol, 3.0)
 	else:
-		th.txt_center(ui, "brush", Rect2(center - Vector2.ONE * 40, Vector2.ONE * 80), "空", 42, ink)
+		th.txt_center(ui, "brush", Rect2(center - Vector2.ONE * 40, Vector2.ONE * 80), "空", 42, symbol)
 	th.txt_center(ui, "brush", Rect2(r.position + Vector2(0, 180), Vector2(r.size.x, 34)),
 		"%s  ·  %s" % [ATTACK_NAMES[attack_row], "尚未开启" if locked else "空位"], 26, th.c("ink_title"))
 	if not locked:
@@ -429,7 +685,7 @@ func _draw_attack_detail(ui: CanvasItem, th, run: Object, hits: Array, r: Rect2,
 	th.divider(ui, r.position.x, r.end.x, r.position.y + 265)
 	th.txt(ui, "body", r.position + Vector2(0, 313), "魂底", 18, th.c("ink_primary"))
 	th.txt_right(ui, "bold", Vector2(r.end.x, r.position.y + 313), "%.0f / %d" % [run.soul.value, tier.min], 20, ink)
-	th.bar(ui, Rect2(r.position + Vector2(0, 330), Vector2(r.size.x, 8)), run.soul.value / tier.min, ink)
+	STYLE.meter(ui, th, Rect2(r.position + Vector2(4, 330), Vector2(r.size.x - 8, 8)), run.soul.value / tier.min, ink)
 	th.txt(ui, "body", r.position + Vector2(0, 375), "还差 %d 魂底" % ceili(tier.min - run.soul.value), 17, th.c("ink_primary"))
 	STYLE.button(ui, th, hits, "exp_jump:soul", Rect2(r.position.x, r.end.y - 131, r.size.x, 48),
 		"查看魂魄 · 预览开槽", true, true, 18)
@@ -441,7 +697,7 @@ func _selected_attack_row() -> int:
 	return clampi(int(selected_key.get_slice(":", 1)), 0, 3)
 
 
-func _draw_practice(ui: CanvasItem, paint, th, game, run: Object, hits: Array, body: Rect2) -> void:
+func _draw_practice(ui: CanvasItem, paint, th, game, run: Object, hits: Array, body: Rect2, travel: bool) -> void:
 	var left_w := minf(280.0, body.size.x * 0.245)
 	var right_w := clampf(body.size.x * 0.31, 294.0, 336.0)
 	var gap := 24.0
@@ -449,32 +705,28 @@ func _draw_practice(ui: CanvasItem, paint, th, game, run: Object, hits: Array, b
 	var right := Rect2(body.end.x - right_w, body.position.y, right_w, body.size.y)
 	var mid := Rect2(left.end.x + gap, body.position.y, right.position.x - left.end.x - gap * 2, body.size.y)
 	var tab_w := (left_w - 8) * 0.5
+	STYLE.footer(ui, th, body)
+	STYLE.plaque(ui, th, Rect2(left.position, Vector2(left_w, 44)), Color(th.c("bg_card_alt"), 0.9), Color(th.c("border_gold"), 0.4))
 	STYLE.tab(ui, th, hits, "exp_practice:soul", Rect2(left.position, Vector2(tab_w, 44)),
 		"魂魄", practice_mode == "soul", 19)
 	STYLE.tab(ui, th, hits, "exp_practice:aperture", Rect2(left.end.x - tab_w, left.position.y, tab_w, 44),
 		"空窍", practice_mode == "aperture", 19)
 	if practice_mode == "soul":
-		soul_page.draw(ui, paint, th, game, hits, left, mid, right)
+		soul_page.draw(ui, paint, th, game, hits, left, mid, right, travel)
 	else:
 		STYLE.column_rule(ui, th, left.end.x + gap / 2, left.position.y + 9, left.end.y - 80)
-		th.divider(ui, left.position.x, right.end.x, left.end.y - 64)
 		_draw_aperture_focus(ui, paint, th, run, left)
-		_draw_aperture_actions(ui, th, game, run, mid.merge(right), hits)
+		_draw_aperture_actions(ui, paint, th, game, run, mid.merge(right), hits, travel)
 
 
 func _draw_aperture_focus(ui: CanvasItem, paint, th, run: Object, left: Rect2) -> void:
 	var cult: Dictionary = run.cult
-	var center := Vector2(left.get_center().x, left.position.y + 188)
 	var ink: Color = th.ui_text_color("essence")
-	STYLE.medallion(ui, th, center, 103, ink)
-	if not paint.draw_file(ui, "res://art/mod/ui/ui_aperture_sea.png", center, Vector2.ONE * 168):
-		th.txt_center(ui, "brush", Rect2(center - Vector2.ONE * 40, Vector2.ONE * 80), "窍", 46, ink)
+	STYLE.practice_state(ui, paint, th, left, "res://art/mod/ui/ui_aperture_sea.png", false,
+		run.essence_stage_label().get_slice("（", 0), "真元 %.0f / %.0f" % [cult.zhenyuan, cult.zuida_zhenyuan],
+		CULT.combat_essence_ratio(cult), ink)
 	var y := left.end.y - 250
 	var x := left.position.x
-	th.txt_center(ui, "brush", Rect2(x, y - 22, left.size.x, 34), run.essence_stage_label().get_slice("（", 0), 26, ink)
-	th.txt_center(ui, "bold", Rect2(x, y + 16, left.size.x, 26),
-		"真元 %.0f / %.0f" % [cult.zhenyuan, cult.zuida_zhenyuan], 19, th.c("ink_primary"))
-	th.bar(ui, Rect2(x, y + 51, left.size.x, 7), CULT.combat_essence_ratio(cult), ink)
 	var values := [["普元", CULT.get_normal_essence(cult)], ["精元", CULT.get_purified_essence(cult)],
 		["折合真元", CULT.get_equivalent_essence(cult)]]
 	for i in values.size():
@@ -485,17 +737,16 @@ func _draw_aperture_focus(ui: CanvasItem, paint, th, run: Object, left: Rect2) -
 	th.txt(ui, "body", Vector2(x, left.end.y - 10), "元海威能  ×%.2f" % CULT.combat_essence_power(cult), 16, th.c("ink_primary"))
 
 
-func _draw_aperture_actions(ui: CanvasItem, th, game, run: Object, r: Rect2, hits: Array) -> void:
+func _draw_aperture_actions(ui: CanvasItem, paint, th, game, run: Object, r: Rect2, hits: Array, travel: bool) -> void:
 	var cult: Dictionary = run.cult
 	var editable: bool = game.phase == game.Phase.SHOP and not run.pending_perk_pick
 	var rank := int(cult.zhuanshu)
 	var can_push: bool = run.can_push_cultivation()
 	var ready := CULT.can_breakthrough(cult)
 	var can_invest := CULT.can_invest_breakthrough(cult)
-	var y := r.position.y
-	th.txt(ui, "brush", r.position + Vector2(0, 32), "空窍修炼", 26, th.c("ink_title"))
-	th.txt_right(ui, "bold", Vector2(r.end.x, y + 30), PRACTICE.next_step(run), 17, th.accent_ink())
-	th.divider(ui, r.position.x, r.end.x, y + 48, false)
+	STYLE.section(ui, th, r, "空窍修炼", PRACTICE.next_step(run))
+	var step := (r.size.y - 126) / 4.0
+	var row := Rect2(r.position + Vector2(0, 60), Vector2(r.size.x, step - 10))
 	var preview := cult.duplicate(true)
 	CULT.add_xiulian(preview, float(cult.xiulian_target) * run.CULTIVATION_GAIN)
 	var push_text := "修为  %.1f / %.0f" % [cult.xiulian_current, cult.xiulian_target]
@@ -503,11 +754,12 @@ func _draw_aperture_actions(ui: CanvasItem, th, game, run: Object, r: Rect2, hit
 	if CULT.is_peak_complete(cult):
 		hint = "本转修为已圆满"
 	elif cult.get("shop_cultivation_push_wave", false):
-		hint = "本波已静修，下波可再次施行"
+		hint = "已静修" if travel else "本波已静修，下波可再次施行"
 	elif run.gold < run.CULTIVATION_COST:
 		hint = "还差 %d 元石" % (run.CULTIVATION_COST - run.gold)
-	_practice_action(ui, th, hits, r, y + 69, "apt_push", "静修", push_text, hint,
-		"静修 · %d 元石" % run.CULTIVATION_COST, editable and can_push, true)
+	_practice_action(ui, paint, th, hits, row, "apt_push", "静修", push_text, hint,
+		"静修 · %d 元石" % run.CULTIVATION_COST, editable and can_push, float(cult.xiulian_current) / maxf(1, cult.xiulian_target))
+	row.position.y += step
 	if rank < 5:
 		var need := CULT.get_breakthrough_required(rank)
 		var invested := float(cult.get("breakthrough_invested", 0.0))
@@ -522,18 +774,23 @@ func _draw_aperture_actions(ui: CanvasItem, th, game, run: Object, r: Rect2, hit
 			cost = "耗普元 %.1f、精元 %.1f  ·  余真元 %.1f" % [quote.normal_used, quote.purified_used, after.zhenyuan]
 		elif CULT.is_peak_complete(cult):
 			cost = "元海已空，先温养补元"
-		_practice_action(ui, th, hits, r, y + 184, "apt_invest", "灌注真元", investment, cost, "确认灌注", editable and can_invest, true)
+		_practice_action(ui, paint, th, hits, row, "apt_invest", "灌注真元", investment, cost, "确认灌注", editable and can_invest, invested / need)
+		row.position.y += step
 		var next := CULT.ZHUAN_NAMES[rank + 1]
 		var gate := "破境后真元回满，择一天赋" if ready else "巅峰圆满并蓄满真元后开放"
-		_practice_action(ui, th, hits, r, y + 299, "apt_break", "破境", "晋入%s初阶" % next, gate, "确认破境", editable and ready, true)
+		_practice_action(ui, paint, th, hits, row, "apt_break", "破境", "晋入%s初阶" % next, gate, "确认破境", editable and ready)
 	else:
-		th.txt(ui, "brush", r.position + Vector2(0, 221), "破境天赋", 24, th.c("ink_title"))
+		var perks_area := Rect2(row.position, Vector2(row.size.x, step * 2 - 10))
+		STYLE.plaque(ui, th, perks_area, Color(th.c("bg_card_alt"), 0.7), th.c("border_gold"))
+		var at := Vector2(perks_area.position.x + 110, perks_area.get_center().y)
+		paint.draw_file(ui, "res://art/mod/ui/ui_tab_aperture.png", at - Vector2(58, 0), Vector2.ONE * 80)
+		th.txt(ui, "brush", at - Vector2(0, 36), "破境天赋", 26, th.c("ink_title"))
 		var perks: Array[String] = []
 		for id in cult.get("perks", []):
 			if id in CULT.BREAKTHROUGH_PERKS:
 				perks.append(CULT.BREAKTHROUGH_PERKS[id].title)
-		th.txt(ui, "body", r.position + Vector2(0, 267), "  ·  ".join(perks) if not perks.is_empty() else "暂无天赋", 18, th.accent_ink())
-		th.txt(ui, "body", r.position + Vector2(0, 316), "已至凡人最高转数", 16, th.c("ink_muted"))
+		th.draw_wrapped(ui, "bold", at + Vector2(0, 4), r.size.x - 130, "  ·  ".join(perks) if not perks.is_empty() else "暂无天赋", 18, th.accent_ink(), 25, 2)
+		th.txt(ui, "body", at + Vector2(0, 68), "已至凡人最高转数", 16, th.c("ink_muted"))
 	var missing := float(cult.zuida_zhenyuan) - float(cult.zhenyuan)
 	var restore := "真元  %.1f → %.1f" % [cult.zhenyuan, minf(cult.zuida_zhenyuan, cult.zhenyuan + run.ESSENCE_RESTORE_GAIN)]
 	var reason := "回补 %.1f 真元" % minf(missing, run.ESSENCE_RESTORE_GAIN)
@@ -541,25 +798,39 @@ func _draw_aperture_actions(ui: CanvasItem, th, game, run: Object, r: Rect2, hit
 		reason = "元海已满"
 	elif run.gold < run.ESSENCE_RESTORE_COST:
 		reason = "还差 %d 元石" % (run.ESSENCE_RESTORE_COST - run.gold)
-	_practice_action(ui, th, hits, r, y + 414, "apt_ess", "温养元海", restore, reason,
-		"温养 · %d 元石" % run.ESSENCE_RESTORE_COST, editable and missing > 0.1 and run.gold >= run.ESSENCE_RESTORE_COST)
+	row.position.y = r.position.y + 60 + step * 3
+	_practice_action(ui, paint, th, hits, row, "apt_ess", "温养元海", restore, reason,
+		"温养 · %d 元石" % run.ESSENCE_RESTORE_COST, editable and missing > 0.1 and run.gold >= run.ESSENCE_RESTORE_COST,
+		CULT.combat_essence_ratio(cult))
+	var note := "确认后消耗所示资源  ·  静修每波一次" if editable else "当前只可查阅，休整时可修炼"
 	th.txt(ui, "body", Vector2(r.position.x, r.end.y - 23),
-		"确认后消耗所示资源  ·  静修每波一次" if editable else "当前只可查阅，休整时可修炼", 16, th.c("ink_primary"))
+		"行旅卷中仅供查阅，不消耗元石或真元" if travel else note, 16, th.c("ink_primary"))
 	if not return_context.is_empty():
 		STYLE.button(ui, th, hits, "exp_return", Rect2(r.end.x - 156, r.end.y - 54, 156, 44), "回背包锁槽")
 
 
-func _practice_action(ui: CanvasItem, th, hits: Array, r: Rect2, y: float, id: String, title: String,
-		change: String, detail: String, label: String, enabled: bool, primary := false) -> void:
+func _practice_action(ui: CanvasItem, paint, th, hits: Array, r: Rect2, id: String, title: String,
+		change: String, detail: String, label: String, enabled: bool, progress := -1.0) -> void:
+	const ICONS := {"apt_push": "scatter_stop", "apt_invest": "suppress_essence", "apt_break": "heaven_borrow", "apt_ess": "ice_heart"}
 	var x := r.position.x
+	var y := r.get_center().y
+	var action := Rect2(r.end.x - 202, y - 25, 186, 50)
 	var ink: Color = th.accent_ink() if enabled else th.c("ink_muted")
-	STYLE.diamond(ui, Vector2(x + 8, y + 36), 5, ink)
-	th.txt(ui, "bold", Vector2(x + 26, y + 44), title, 20, th.c("ink_title"))
-	th.txt(ui, "bold", Vector2(x + 137, y + 28), change, 18, th.c("ink_primary"))
-	th.txt(ui, "body", Vector2(x + 137, y + 57), detail, 16, ink)
-	STYLE.button(ui, th, hits, id, Rect2(r.end.x - 186, y + 12, 186, 48), label, enabled, primary)
-	if id != "apt_ess":
-		th.divider(ui, x, r.end.x, y + 93, false)
+	var active := enabled and action.has_point(ui.pointer)
+	STYLE.plaque(ui, th, r, Color(ink, 0.095 if active else 0.035), Color(ink, 0.59 if enabled else 0.24))
+	STYLE.action_icon(ui, paint, th, Vector2(x + 48, y), ICONS[id], enabled)
+	th.txt_center(ui, "bold", Rect2(x + 84, y - 20, 106, 40), title, 20, th.c("ink_title"))
+	STYLE.column_rule(ui, th, x + 202, y - 27, y + 27)
+	var col := x + 222
+	var width := action.position.x - col - 15
+	var offset := 9 if progress >= 0 else 0
+	th.txt(ui, "bold", Vector2(col, y - 8 - offset), change, 18, th.c("ink_primary"))
+	var size := 16 if STYLE.measure(th, "body", detail, 16) <= width else 14
+	th.txt(ui, "body", Vector2(col, y + 20 - offset), detail, size, ink)
+	if progress >= 0:
+		var tone: Color = th.accent_ink() if id == "apt_push" else th.ui_text_color("essence")
+		STYLE.meter(ui, th, Rect2(col, y + 29, width - 14, 6), progress, tone)
+	STYLE.button(ui, th, hits, id, action, label, enabled, id != "apt_ess")
 
 
 func _all_entries(run: Object) -> Array:
@@ -607,8 +878,12 @@ func _all_entries(run: Object) -> Array:
 
 
 func _visible_entries(run: Object) -> Array:
+	return _filtered(_all_entries(run))
+
+
+func _filtered(pool: Array) -> Array:
 	var out: Array = []
-	for entry in _all_entries(run):
+	for entry in pool:
 		if inventory_filter == "all" or str(entry.get("category", "")) == inventory_filter:
 			out.append(entry)
 	if inventory_sort == "name":
@@ -618,8 +893,8 @@ func _visible_entries(run: Object) -> Array:
 	return out
 
 
-func _entry_by_key(run: Object, key: String) -> Dictionary:
-	for entry in _all_entries(run):
+func _entry_by_key(pool: Array, key: String) -> Dictionary:
+	for entry in pool:
 		if str(entry.get("key", "")) == key:
 			return entry
 	return {}

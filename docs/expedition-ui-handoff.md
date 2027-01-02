@@ -1,28 +1,39 @@
-# 《行旅卷》交接｜属性、背包与修炼
+# 《行旅卷》｜属性、背包、修炼与杀招
 
-**2026-12-28 · 按钮与横卷重绘完成，完整回归复测通过。下一步：人工验收窄窗可读性、按钮层级和锁槽往返。**
-
-当前接入旧版 20 波流程。`P` 属性、`I` 背包、`U` 修炼共用一张横卷；魂魄和空窍是修炼的两个子页。战斗中开卷会暂停战场。波间商铺 `Phase.SHOP` 代行休整点，允许装配和修炼。[闯关设计提案](expedition-ui-plan.md)中的房间、任务和完整库存模型留待后续接入。
+`P` 属性、`I` 背包、`U` 修炼、`K` 杀招共用一张横卷；魂魄和空窍是修炼的两个子页。战斗中开卷会暂停战场。波间商铺 `Phase.SHOP` 代行休整点，允许装配和修炼。成长模式的行旅卷使用只读人物副本。
 
 ## 先看实机预览
 
-点击图片查看原尺寸。前五张为默认水墨宣纸 1280×800，最后一张为玄墨鎏金 960×600。图中数值来自测试局。
+点击图片查看原尺寸，也可以在本地打开[实机截图画廊](preview/expedition.html)切换画面。图中数值来自测试局。
 
 | 背包 · 分类、排序与装配 | 属性 · 人物、来源与实效 |
 |---|---|
 | [![背包与装配槽](preview/expedition-inventory.jpg)](preview/expedition-inventory.jpg) | [![属性与修行录](preview/expedition-stats.jpg)](preview/expedition-stats.jpg) |
+| **拖动白玉蛊 · 防御空槽高亮** | **装配成功 · 查看当前实效** |
+| [![拖动装配](preview/expedition-drag.jpg)](preview/expedition-drag.jpg) | [![已装入防御槽](preview/expedition-drag-equipped.jpg)](preview/expedition-drag-equipped.jpg) |
+| **防御槽已占用 · 保留原蛊** | **杀招推演 · 三劫齐临** |
+| [![防御槽已占用](preview/expedition-drag-occupied.jpg)](preview/expedition-drag-occupied.jpg) | [![杀招推演](preview/expedition-killer.jpg)](preview/expedition-killer.jpg) |
 | **攻二锁定 · 查看开槽门槛** | **从锁槽进入魂魄 · 预览与返回** |
 | [![第二攻击槽锁定](preview/expedition-locked-slot.jpg)](preview/expedition-locked-slot.jpg) | [![魂修预览与回背包锁槽按钮](preview/expedition-soul-from-slot.jpg)](preview/expedition-soul-from-slot.jpg) |
 | **空窍 · 元海与修炼费用** | **窄窗深色 · 背包** |
 | [![空窍修炼](preview/expedition-aperture.jpg)](preview/expedition-aperture.jpg) | [![玄墨鎏金窄窗背包](preview/expedition-inventory-960-obsidian_gold.jpg)](preview/expedition-inventory-960-obsidian_gold.jpg) |
 
-## 本轮改动
+## 拖动装配
 
-- **卷面与按钮**：沿用现有卷轴、宣纸、远山和人物素材。卷首统一放印章、地区与波次、页签、元石和合卷按钮。选中页签用下划线和菱形标记，主操作用切角实底双线，返回等辅助操作用细描边，悬停与禁用分别着色。修正元石被页签盖住、分类与排序挤在一起、返回按钮压住预览的问题。
-- **属性**：人物旁显示等级、资质和历练。16 项属性分四组；点选后查看来源、实际生效值、相关攻击蛊的间隔、射程或伤害。保留修行录入口。
+1. 波间休整时，按 `I` 打开背包。物品格左上角的六个点表示备用功能蛊，朱砂勾表示已装配。点选仍可查看详情或使用右侧装配按钮。
+2. 按住备用蛊向左拖，防御、移动、控制三种槽位中，适配的空槽会高亮。出现「松开装配」时松手，库存减少一只，详情切换到新装配的蛊，并自动保存。
+3. 槽位不符或已占用时，页脚会说明原因。拖到槽外松开、按 `Esc`、点右键或按移动端返回键可以取消。切页、失焦或进入后台也会结束拖动。
+
+`app/main.gd` 的 `_inventory_input()` 只接受发起拖动的指针。`app/expedition_ui.gd` 的 `release_drag()` 在松开时按槽位、库存和当前阶段复核，成功后与按钮共用 `exp_equip:` 和 `equip_reserve_gu()`。攻击槽沿用原有开槽规则。
+
+## 卷面与操作
+
+- **卷面与按钮**：深青山水卷首配朱砂印记，选中页签与纸面连成一体。主操作用切角实底双线，返回等辅助操作用细描边，悬停与禁用分别着色。
+- **属性**：人物旁显示等级、资质和历练。12 项属性分四组；点选后查看来源、实际生效值、相关攻击蛊的间隔、射程或伤害。保留修行录入口。
 - **背包**：左侧四个攻击槽及防御、移动、控制槽；中间为 6 列 × 5 行物品格、九类筛选、独立排序行和数量角标；右侧看详情。格内缩写的长名可在详情换行查看，空分类清除旧详情。备用功能蛊装入适配空槽后，详情跟随新装备，元石不变。
 - **魂魄**：查看七阶魂境、魂底、杂浊、魂伤，以及凝炼壮魂、澄魂祛杂、养魂安魄的变化和费用。查看魂境时隐藏确认；施行后展示前后对比，禁用该次确认。
 - **空窍**：显示元海、修为和资源变化。仅开放静修、灌注、破境、温养四种动作，预览不扣费。五转隐藏继续破境的操作；破境成功需选天赋时自动合卷进入选择页。本轮沿用既有修炼和装配规则。
+- **杀招**：山水星盘作为推演画布，核心与选中节点有外圈和金色菱形标记。保留拖入蛊虫、连线、推演、存入招库及上阵操作。
 
 ### 锁槽往返：维护时要保留的行为
 
@@ -37,8 +48,8 @@
 
 - [ ] `cmd /c play.cmd`，在 1280×800 和 960×600 下对照上图。重点看深色主题的小字、数量角标、选中行，以及主操作、返回、禁用三者是否容易辨认。
 - [ ] 战斗中按 `I`，确认倒计时停止。试点修炼确认，再用右键合卷，确认未扣费、未触发战斗技能，战斗恢复。
-- [ ] 用 `P / I / U` 直达三页，`Q / E` 循环切页，再按当前页快捷键或 `Esc` 合卷。方向键切换属性和物品；魂魄页上下选魂修、左右看魂境。鼠标放在背包物品区滚轮逐行滚动。
-- [ ] 在休整时走上面的锁槽往返，分别检查只预览和确认开槽。另用备用功能蛊装入空槽，检查库存减一、详情切换和元石不变。
+- [ ] 用 `P / I / U / K` 直达四页，`Q / E` 循环切页，再按当前页快捷键或 `Esc` 合卷。方向键切换属性和物品；魂魄页上下选魂修、左右看魂境。鼠标放在背包物品区滚轮逐行滚动。
+- [ ] 在休整时走上面的锁槽往返，分别检查只预览和确认开槽。分别用按钮、鼠标拖放和手指拖放装入备用功能蛊，检查库存减一、详情切换和元石不变。拖到已占用的槽位时检查原蛊与备用蛊均保留。
 - [ ] `U` → 空窍，对照静修、温养的标价和实际扣费，检查静修本波不可重复；条件满足时验证灌注、破境和强制选天赋。
 
 ## 开发入口
@@ -47,7 +58,8 @@
 |---|---|
 | 卷首、页签、切角按钮、选中行、字宽与主按钮对比度 | [app/expedition_style.gd](../app/expedition_style.gd) |
 | 纸张、轴杆、山景、边框与居中范围 | [app/themes.gd](../app/themes.gd) 的 `draw_expedition_scroll()`，卷轴外框上限 1440×900 逻辑像素 |
-| 三页绘制、背包、锁槽来源、空窍 | [app/expedition_ui.gd](../app/expedition_ui.gd) 的 `draw()`、`handle_action()`、`_slot_tier()` |
+| 四页绘制、背包、锁槽来源、空窍 | [app/expedition_ui.gd](../app/expedition_ui.gd) 的 `draw()`、`handle_action()`、`_slot_tier()` |
+| 杀招推演与画布 | [app/compendium/killer_editor.gd](../app/compendium/killer_editor.gd)、[app/compendium/killer_canvas.gd](../app/compendium/killer_canvas.gd) |
 | 属性、魂境与魂修回执 | [app/compendium/character_book.gd](../app/compendium/character_book.gd)、[app/expedition_soul.gd](../app/expedition_soul.gd) |
 | 冻结、切页、输入拦截、滚轮和右键 | [app/brotato_ui.gd](../app/brotato_ui.gd) 的 `_can_study()`、`on_action()`；[app/main.gd](../app/main.gd) 的 `_input()` |
 | 既有动作与规则 | [app/compendium_ui.gd](../app/compendium_ui.gd)、[run_state.gd](../rules/brotato/run_state.gd)、[soul_system.gd](../rules/brotato/soul_system.gd)、[cultivation_v2.gd](../rules/brotato/cultivation_v2.gd) |
@@ -63,7 +75,19 @@ cmd /c test.cmd --capture
 git diff --check
 ```
 
-最后一次完整运行输出 `All checks passed`，下表为检查数，所有执行项均为 **0 failures**。只跑无窗口回归可用 `cmd /c test.cmd`。
+只跑无窗口回归可用 `cmd /c test.cmd`。新增的拖动测试覆盖三类槽位、误放与取消、战斗只读、多指与模拟鼠标、松手前库存或槽位变更，以及自动保存。
+
+### 2027-01-02 横卷重绘与拖动装配
+
+Windows · Godot 4.8：`cmd /c test.cmd --capture` 完成 40 组无窗口测试、构建检查和 14 组窗口渲染测试，结果为 `All checks passed`。构建检查退出时报告 2 个 ObjectDB 实例未释放，单独加 `--verbose` 复测时未复现。
+
+全量测试启动后补了触摸事件顺序和精简视图角标的检查。最终单独运行 `expedition_ui`，无窗口 14,206 项、窗口渲染 14,367 项均通过。窄窗 960×600 下，五套主题分别检查了触摸拖动时的目标高亮与文字边界。另用 Godot 输入队列在 1280×800 和 960×600 下验证鼠标、触摸与系统取消事件；触屏测试使用合成事件，仍需移动设备实测手感。
+
+补充验证覆盖当前图录：在「蛊虫」分类按名称排序，分别拖入 14 种防御蛊、4 种移动蛊、39 种控制蛊，核对装入的蛊、库存和元石；另检查 42 种攻击蛊的已装详情与排版。背包装满多行后，分别在美术视图和精简几何视图中测试滚动到底部再拖动，检查数量角标与首字的间距。成长模式下用两种窗口尺寸逐项点选 12 项属性，确认能切换详情，人物数据保持不变。
+
+实机预览取自 `expedition-*.png`，杀招画面取自 `weave-triad.png`。拖动过程可依次查看 `expedition-drag-start.png`、`expedition-drag.png` 和 `expedition-drag-equipped.png`。
+
+### 2026-12-28 历史回归记录
 
 | 套件 | 无窗口 | 窗口渲染 |
 |---|---:|---:|
@@ -78,7 +102,7 @@ git diff --check
 
 构建检查通过：3 名角色、97 件武器、94 件物品、25 个杀招、7 个场地。`git diff --check` 通过，Git 提示部分文件将从 LF 转为 CRLF。
 
-**截图**：`test.cmd --capture` 在 `.tools\testdata\Godot\app_userdata\GuWorld\` 写入 65 张 `expedition-*.png`。上方六张 JPG 是其中代表画面的压缩副本。改动布局后可重点复查 `expedition-long-name.png`、`expedition-empty.png`、`expedition-scroll.png`、`expedition-soul-receipt.png` 和 `expedition-open-slot.png`。
+**截图**：`test.cmd --capture` 在 `.tools\testdata\Godot\app_userdata\GuWorld\` 写入 `expedition-*.png` 和 `weave-*.png`。上方 JPG 是其中代表画面的压缩副本。改动布局后可重点复查 `expedition-drag*.png`、`expedition-long-name.png`、`expedition-empty.png`、`expedition-scroll.png`、`expedition-soul-receipt.png` 和 `expedition-open-slot.png`。
 
 - 1280×800、960×600 各覆盖水墨宣纸、墨玉鎏金、竹青护眼、玄墨鎏金、护眼宣纸黄五套配色，另测默认主题 1600×900。窄窗保持 1280×800 逻辑画布。
 - `expedition-large-font-*.png` 是窄窗下字体放大 10%、字距加 1 的模拟测试，游戏暂无对应的字体缩放设置。

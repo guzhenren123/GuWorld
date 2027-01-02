@@ -35,8 +35,18 @@ static func order(count: int, edges: Array) -> Array:
 	return result
 
 
-static func _valid(run, recipe: Dictionary) -> bool:
-	if recipe.get("v") != VERSION or not run.WEAVE.valid_ids(run, recipe.get("ids")):
+static func wire_action(graph: Dictionary, a: int, b: int) -> String:
+	if mini(a, b) < 0 or maxi(a, b) >= graph.ids.size() or a == b:
+		return "invalid"
+	if [a, b] in graph.edges:
+		return "disconnect"
+	if order(graph.ids.size(), graph.edges + [[a, b]]).is_empty():
+		return "cycle"
+	return "connect"
+
+
+static func valid(run, recipe: Dictionary) -> bool:
+	if not recipe.get("v") is int or recipe.v != VERSION or not run.WEAVE.valid_ids(run, recipe.get("ids")):
 		return false
 	var n: int = recipe.ids.size()
 	if not recipe.get("edges") is Array or recipe.edges.size() > n * (n - 1) / 2:
@@ -61,8 +71,8 @@ static func _union(dest: Array, src: Array) -> void:
 			dest.append(value)
 
 
-static func _connected(count: int, edges: Array) -> bool:
-	var visited := [0]
+static func component(start: int, edges: Array) -> Array:
+	var visited := [start]
 	var next := 0
 	while next < visited.size():
 		var index: int = visited[next]
@@ -70,14 +80,12 @@ static func _connected(count: int, edges: Array) -> bool:
 		for e in edges:
 			if e.has(index):
 				_union(visited, e)
-	return visited.size() == count
+	return visited
 
 
 # Dynamic gates are separate from structural errors. Losing a Gu or dropping
 # a soul tier suspends a recorded design without destroying it on reload.
 static func restriction(run, plan: Dictionary) -> String:
-	if plan.ids.size() > run.WEAVE.capacity(run):
-		return "当前修为只能编入 %d 只蛊" % run.WEAVE.capacity(run)
 	var cap := CUSTOM.max_aux_count(run, plan.path)
 	if cap == 0:
 		return "%s尚未入门（熟练度需≥1）" % run.path_name(plan.path)
@@ -94,7 +102,7 @@ static func restriction(run, plan: Dictionary) -> String:
 
 static func compile_graph(run, plan: Dictionary, recipe: Dictionary) -> Dictionary:
 	var w = run.WEAVE
-	if plan.slot < 0 or plan.slot >= w.SLOTS or not _valid(run, recipe):
+	if plan.slot < 0 or plan.slot >= w.SLOTS or not valid(run, recipe):
 		plan.error = "画布数据无效，不能重复用蛊或连线"
 		return plan
 	var ids: Array = recipe.ids
@@ -107,8 +115,13 @@ static func compile_graph(run, plan: Dictionary, recipe: Dictionary) -> Dictiona
 	if sequence.is_empty():
 		plan.error = "回路会无限催动，请断开一条连线"
 		return plan
-	if not _connected(ids.size(), edges):
-		plan.error = "还有未接入的蛊虫，请连成一式"
+	var connected := component(0, edges)
+	if connected.size() < ids.size():
+		var missing := PackedStringArray()
+		for i in ids.size():
+			if i not in connected:
+				missing.append(str(i + 1))
+		plan.error = "第 %s 位未接入首蛊，可点「补全连线」" % "、".join(missing)
 		return plan
 	var globals := []
 	var trigger := ""
@@ -280,8 +293,9 @@ static func compile_graph(run, plan: Dictionary, recipe: Dictionary) -> Dictiona
 		plan.signature.append([step.gu, step.sources, step.parents, step.at, step.repeat, step.parallel, step.trigger, plan.get("arm_delay", 0.0)])
 	plan.cooldown = CUSTOM.base_cooldown(ids.size() - 1) * (1.0 - minf(haste, 0.45))
 	plan.mastery_casts = 0
-	if run.custom_recipes[plan.slot] is Dictionary:
-		var saved: Dictionary = run.custom_recipes[plan.slot]
-		if saved.ids == ids and saved.edges == edges:
-			plan.mastery_casts = run.weave_mastery[plan.slot]
+	# Use the same identity as the book. Reconnecting an arrow in a different
+	# order must not change the projected channel time.
+	var saved: Variant = run.custom_recipes[plan.slot]
+	if saved is Dictionary and w.recipe_key(saved) == w.recipe_key(recipe):
+		plan.mastery_casts = run.weave_mastery[plan.slot]
 	return plan

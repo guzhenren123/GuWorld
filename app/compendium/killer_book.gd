@@ -9,6 +9,7 @@ const ORDINAL := ["一", "二", "三"]
 const PER_PAGE := 6
 
 var index := 0
+var _plans := {}
 
 
 func equipped(run) -> Array:
@@ -33,10 +34,22 @@ func current(run) -> Dictionary:
 	return _entry(run, slots, index) if total else {}
 
 
-func plan(run, entry: Dictionary) -> Dictionary:
-	var km := W.build(run, entry.get("slot", 0), entry.recipe)
-	km.mastery_casts = entry.mastery
+func compiled(run, slot: int, recipe: Variant, mastery := 0) -> Dictionary:
+	# Pointer motion redraws the whole scroll. Cache only structural compilation;
+	# mastery, availability, costs and hit values still come from the live run.
+	var key := [run.get_instance_id(), slot, recipe]
+	if not _plans.has(key):
+		if _plans.size() >= 16:
+			_plans.clear()
+		_plans[key.duplicate(true)] = W.build(run, slot, recipe, false)
+	var km: Dictionary = _plans[key].duplicate()
+	if km.get("graph", false):
+		km.mastery_casts = mastery
 	return km
+
+
+func plan(run, entry: Dictionary) -> Dictionary:
+	return compiled(run, entry.get("slot", 0), entry.recipe, entry.mastery)
 
 
 func draw_list(ui, paint, th, run, hits: Array, r: Rect2) -> void:
@@ -67,12 +80,14 @@ func draw_list(ui, paint, th, run, hits: Array, r: Rect2) -> void:
 	Pages.pager(ui, th, hits, "shelf", r.end - Vector2(37, 36), page, pages)
 
 
-func draw_empty(ui, th, hits: Array, r: Rect2, editable: bool) -> void:
+func draw_empty(ui, th, hits: Array, r: Rect2, editable: bool, travel := false) -> void:
 	var c := r.get_center()
 	Style.medallion(ui, th, c - Vector2(0, 95), 45, th.accent_ink())
 	th.txt_center(ui, "brush", Rect2(c - Vector2(35, 130), Vector2(70, 70)), "招", 38, th.c("ink_title"))
 	th.txt_center(ui, "brush", Rect2(c - Vector2(200, 34), Vector2(400, 42)), "杀招库尚未收录招式", 26, th.c("ink_title"))
 	var hint := "波间休整时，在画布上推演杀招，存入招库或直接上阵。"
+	if travel:
+		hint = "查看传承图鉴，了解每式杀招所需的蛊虫。"
 	th.txt_center(ui, "body", Rect2(c + Vector2(-320, 18), Vector2(640, 36)), hint, 17, th.c("ink_primary"))
 	Style.button(ui, th, hits, "weave:slot:0", Rect2(c + Vector2(-80, 78), Vector2(160, 44)),
 		"推演一式" if editable else "查看画布", true, true, 18)
@@ -86,7 +101,7 @@ func draw_footer(editor, ui, th, run, hits: Array, r: Rect2, entry: Dictionary, 
 	var text := "选择出战位，换下的杀招会自动留在招库。"
 	var warning := false
 	if not editable:
-		text = "只读查阅 · 波间休整且完成天赋选择后可换招"
+		text = "行旅中仅可查阅已收录的招式" if editor.travel_reader else "只读查阅 · 波间休整且完成天赋选择后可换招"
 	elif editor.confirming:
 		text = "再次点击将永久忘却「%s」及其熟练度，蛊虫保留。" % km.name
 		warning = true

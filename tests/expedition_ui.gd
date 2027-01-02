@@ -6,7 +6,9 @@ const Cult = preload("res://rules/brotato/cultivation_v2.gd")
 const Soul = preload("res://rules/brotato/soul_system.gd")
 const Refine = preload("res://rules/brotato/refinement_system.gd")
 const Style = preload("res://app/expedition_style.gd")
+const Save = preload("res://adapters/save.gd")
 const DEFENSE := "item_ri_fish_scale_gu"
+const SPARE := "item_ri_white_jade_gu"
 const PRESETS := ["michangsheng", "ink_jade", "eyecare_bamboo", "obsidian_gold", "eyecare_paper"]
 
 var ui
@@ -60,6 +62,38 @@ func press(point: Vector2, index := MOUSE_BUTTON_LEFT) -> void:
 	ev.pressed = true
 	ui._input(ev)
 	ev.pressed = false
+	ui._input(ev)
+
+
+func mouse(point: Vector2, down: bool, emulated := false) -> void:
+	var ev := InputEventMouseButton.new()
+	ev.position = point
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = down
+	if emulated:
+		ev.device = InputEvent.DEVICE_ID_EMULATION
+	ui._input(ev)
+
+
+func move(point: Vector2, finger := -1) -> void:
+	if finger < 0:
+		var ev := InputEventMouseMotion.new()
+		ev.button_mask = MOUSE_BUTTON_MASK_LEFT
+		ev.position = point
+		ui._input(ev)
+	else:
+		var ev := InputEventScreenDrag.new()
+		ev.index = finger
+		ev.position = point
+		ui._input(ev)
+
+
+func touch(point: Vector2, finger: int, down: bool, canceled := false) -> void:
+	var ev := InputEventScreenTouch.new()
+	ev.position = point
+	ev.index = finger
+	ev.pressed = down
+	ev.canceled = canceled
 	ui._input(ev)
 
 
@@ -160,6 +194,7 @@ func _run() -> void:
 	check(game.study_page == "inventory" and game.expedition.page == 1 and game.expedition.selected_key == "attack_slot:1",
 		"return restores inventory page and locked slot")
 	await _unlock_and_equip(run)
+	await _drag_and_equip(run)
 	key(KEY_U)
 	await frame()
 	check(game.study_page == "cultivation" and game.expedition.page == 2, "U switches to cultivation")
@@ -227,6 +262,163 @@ func _unlock_and_equip(run) -> void:
 	check(game.expedition.selected_key == "weapon:%d" % run.find_role_slot("defense") and paper.shows("已装防御槽"), "detail follows new equipment")
 
 
+func _drag_and_equip(run) -> void:
+	var book = game.expedition
+	check(run.add_item(SPARE, 2), "two spare defense Gu")
+	ui.art.enabled = false
+	await frame("geometry-stacks")
+	check(paper.shows("×2"), "reduced-art initials leave space for stack counts")
+	ui.art.enabled = true
+	await frame()
+	var source: Vector2 = button("exp_select:item:" + SPARE).rect.get_center()
+	var defense: Vector2 = book.slot_rects.defense.get_center()
+	var before: Dictionary = run.snapshot()
+	for action in ["exp_select:weapon:0", "exp_select:item:item_ri_liquor_bitter_wine", "exp_select:material:mortal"]:
+		mouse(button(action).rect.get_center(), true)
+		move(defense)
+		mouse(defense, false)
+		check(book.drag_id == "" and run.snapshot() == before, action + " is not a spare Gu")
+		await frame()
+	mouse(source, true)
+	move(source + Vector2(3, 2))
+	check(not book.dragging and book.selected_key == "item:" + SPARE, "small pointer jitter only selects")
+	mouse(source, false)
+	await frame()
+	check(not button("exp_equip:" + SPARE).enabled and paper.shows("防御槽已占用"), "occupied status before dragging")
+	mouse(source, true)
+	move(defense)
+	await frame("drag-occupied")
+	check(book.dragging and paper.shows("无法装配"), "occupied slot is marked while dragging")
+	mouse(defense, false)
+	check(run.snapshot() == before and not book.dragging, "occupied drop keeps both Gu and their state")
+	check(run.sell_weapon(run.find_role_slot("defense")).ok, "free defense for drag")
+	await frame()
+	source = button("exp_select:item:" + SPARE).rect.get_center()
+	before = run.snapshot()
+	var wrong: Vector2 = book.slot_rects.movement.get_center()
+	var locked: Vector2 = button("exp_slot:2").rect.get_center()
+	var close: Vector2 = button("exp_close").rect.get_center()
+	for point in [wrong, locked, close, Vector2.ZERO]:
+		mouse(source, true)
+		move(point)
+		mouse(point, false)
+		check(game.study_page == "inventory" and book.selected_key == "item:" + SPARE and run.snapshot() == before,
+			"wrong slot, close button or outside drop does not click through or equip")
+		await frame()
+		check(paper.shows("只能装入防御槽") == (point in [wrong, locked]), "drop feedback follows the current attempt")
+	for cancel in ["esc", "right", "back", "blur", "settings", "page", "close", "pause", "perk", "phase"]:
+		mouse(source, true)
+		move(defense)
+		check(book.dragging, cancel + " begins on reserve")
+		match cancel:
+			"esc": key(KEY_ESCAPE)
+			"right": press(defense, MOUSE_BUTTON_RIGHT)
+			"back": ui._handle_back_request()
+			"blur": ui._blur()
+			"settings": key(KEY_F10)
+			"page": key(KEY_P)
+			"close": key(KEY_I)
+			"pause": ui._handle_app_paused()
+			"perk": run.pending_perk_pick = true
+			"phase": game.phase = game.Phase.LEVELUP
+		mouse(defense, false)
+		if cancel == "settings":
+			check(game.tut_ui.settings_open, "settings open during drag")
+			key(KEY_F10)
+		elif cancel in ["page", "close"]:
+			key(KEY_I)
+		game.phase = game.Phase.SHOP
+		run.pending_perk_pick = false
+		check(game.study_page == "inventory" and book.drag_id == "" and not ui.mouse_blocked and run.snapshot() == before,
+			cancel + " cancels the pending drop without changing inventory")
+		await frame()
+	root.size = Vector2i(960, 600)
+	for preset in PRESETS:
+		paper.config.preset = preset
+		paper._rebuild_palette()
+		await frame()
+		touch(button("exp_select:item:" + SPARE).rect.get_center(), 0, true)
+		move(book.slot_rects.defense.get_center(), 0)
+		await frame("drag-960-" + preset)
+		check(paper.shows("松开装配") and run.snapshot() == before, "narrow touch preview " + preset)
+		touch(Vector2.ZERO, 0, false)
+	paper.config.preset = paper.DEFAULT_PRESET
+	paper._rebuild_palette()
+	root.size = Vector2i(1280, 800)
+	await frame()
+	mouse(source, true)
+	move(defense)
+	check(run.add_weapon(DEFENSE), "another operation fills defense during drag")
+	before = run.snapshot()
+	mouse(defense, false)
+	check(run.snapshot() == before, "release checks the live slot, not the last preview")
+	check(run.sell_weapon(run.find_role_slot("defense")).ok, "free the slot again")
+	before = run.snapshot()
+	await frame()
+	mouse(source, true)
+	move(source + Vector2(20, 0))
+	await frame("drag-start")
+	check(book.dragging and paper.shows("拖至此处") and run.snapshot() == before, "drag previews an empty matching slot")
+	move(defense)
+	await frame("drag")
+	check(paper.shows("松开装配") and run.snapshot() == before, "hover is a preview only")
+	mouse(defense, false)
+	mouse(defense, false)
+	await frame("drag-equipped")
+	var slot: int = run.find_role_slot("defense")
+	check(slot >= 0 and run.weapons[slot].id == SPARE and run.items[SPARE] == 1 and run.gold == before.gold,
+		"exactly one Gu moves without a charge even on repeated release")
+	check(book.selected_key == "weapon:%d" % slot and book.drag_id == "" and not ui.mouse_blocked and paper.shows("已装入防御槽"),
+		"focus and confirmation follow the dropped Gu")
+	var saved: Dictionary = Save.read_data(ui.save_path)
+	check(saved.run.weapons == run.weapons and saved.run.items == run.items, "successful drop autosaves the resulting loadout")
+
+	var wings := "item_ri_lightning_wing_gu"
+	check(run.add_item(wings) and run.sell_weapon(run.find_role_slot("movement")).ok, "spare movement Gu")
+	await frame()
+	source = button("exp_select:item:" + wings).rect.get_center()
+	var target: Vector2 = book.slot_rects.movement.get_center()
+	before = run.snapshot()
+	mouse(source, true, true)
+	touch(source, 2, true)
+	check(book.drag_touch == 2, "synthetic mouse press before the touch cannot steal the gesture")
+	move(target, 2)
+	mouse(target, false, true)
+	touch(target, 2, false, true)
+	check(book.drag_id == "" and ui.pointer == Vector2(-1, -1) and run.snapshot() == before, "OS touch cancellation is not a drop")
+	await frame()
+	touch(source, 2, true)
+	mouse(source, true, true)
+	move(target, 2)
+	touch(close, 3, true)
+	touch(target, 3, false)
+	mouse(target, false, true)
+	check(book.dragging and ui.pointer == target and game.study_page == "inventory" and run.snapshot() == before,
+		"another finger or emulated mouse cannot release or move the preview")
+	touch(target, 2, false)
+	mouse(target, false, true)
+	check(run.find_role_slot("movement") >= 0 and not run.items.has(wings) and run.gold == before.gold,
+		"original finger equips the movement Gu")
+	var control := "item_ri_control_water"
+	check(run.add_item(control) and run.sell_weapon(run.find_role_slot("control")).ok, "spare control Gu")
+	await frame()
+	source = button("exp_select:item:" + control).rect.get_center()
+	target = book.slot_rects.control.get_center()
+	mouse(source, true)
+	move(target)
+	check(run.remove_item(control), "reserve consumed while dragging")
+	before = run.snapshot()
+	mouse(target, false)
+	check(run.snapshot() == before, "release rechecks available stock")
+	check(run.add_item(control, 2) and run.sell_weapon(run.find_role_slot("control")).ok, "restore spare control Gu")
+	await frame()
+	source = button("exp_select:item:" + control).rect.get_center()
+	mouse(source, true)
+	mouse(target, false)
+	check(run.find_role_slot("control") >= 0 and not run.items.has(control), "fast drop before redrawing uses actual slot geometry")
+	await frame()
+
+
 func _combat_and_navigation(run) -> void:
 	game._begin_wave()
 	var before_time: float = game.sim.time_left
@@ -235,6 +427,14 @@ func _combat_and_navigation(run) -> void:
 	await frame("battle-inventory")
 	game.tick(0.5, Vector2.ONE, true, Vector2.ZERO)
 	check(not ui._battle_active() and game.sim.time_left == before_time, "inventory freezes battle")
+	var source: Vector2 = button("exp_select:item:" + SPARE).rect.get_center()
+	var target: Vector2 = game.expedition.slot_rects.defense.get_center()
+	mouse(source, true)
+	move(target)
+	check(game.expedition.drag_id == "", "read-only inventory does not start a gesture")
+	mouse(target, false)
+	await frame()
+	check(not button("exp_equip:" + SPARE).enabled and run.items[SPARE] == 1, "battle allows reserve selection only")
 	click("exp_slot:2")
 	await frame()
 	check(paper.shows("千人魂") and paper.shows("700"), "later slots show their own threshold")

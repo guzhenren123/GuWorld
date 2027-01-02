@@ -34,13 +34,14 @@ func _initialize() -> void:
 		if not _walk("res://"+folder):
 			quit(1)
 			return
+	if not _bundle_font_notice():
+		push_error("Could not include art/pixel/font/OFL.txt from the working tree or Git.")
+		quit(1)
+		return
 	if pack.flush() != OK:
 		quit(1)
 		return
 	if DirAccess.copy_absolute("res://.tools/bin/"+NAME+".exe",bundle_dir+NAME+".exe") != OK:
-		quit(1)
-		return
-	if DirAccess.copy_absolute("res://art/pixel/font/OFL.txt",bundle_dir+"Font-OFL.txt") != OK:
 		quit(1)
 		return
 	var launcher := FileAccess.open(bundle_dir+"play.cmd",FileAccess.WRITE)
@@ -63,6 +64,24 @@ func _initialize() -> void:
 	notes.close()
 	print("Local bundle ",packed," files, ",ProjectSettings.globalize_path(bundle_dir))
 	quit(0)
+
+func _bundle_font_notice() -> bool:
+	var path := "art/pixel/font/OFL.txt"
+	var dest := bundle_dir + "Font-OFL.txt"
+	if FileAccess.file_exists("res://" + path):
+		# _walk already included the local copy in the PCK.
+		return DirAccess.copy_absolute("res://" + path, dest) == OK
+	# A sparse checkout may omit the notice. Write only into the bundle.
+	var output := []
+	var args := ["-C", ProjectSettings.globalize_path("res://"), "cat-file", "blob", "HEAD:" + path]
+	if OS.execute("git", args, output) != 0 or output.is_empty() or str(output[0]).strip_edges().is_empty():
+		return false
+	var file := FileAccess.open(dest, FileAccess.WRITE)
+	if file == null or not file.store_string(output[0]):
+		return false
+	file.close()
+	packed += 1
+	return pack.add_file("res://" + path, dest) == OK
 
 func _add(path: String) -> bool:
 	packed += 1

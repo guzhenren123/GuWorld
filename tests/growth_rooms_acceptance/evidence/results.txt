@@ -1,0 +1,23 @@
+inputs.sha256 2e55e672d8a3f83fa431768f8b0d743b1571504779e281a3c37aaae49bd5b70f
+run.py sha256=c4ef029e4138fce9735d76f8af575834dff55aaa93b838db7d344a503d526254
+APPDATA=C:\Users\ADMINI~1\AppData\Local\Temp\opencode\growth-rooms-Q-bfbzf1tb\growth_x
+E:\GUWord\.tools\bin\Godot_v4.8-stable_win64_console.exe --headless --path C:\Users\ADMINI~1\AppData\Local\Temp\opencode\growth-rooms-Q-bfbzf1tb\project --script res://tests/growth_x.gd --quit-after 360
+GROWTH_X checks=783 failures=0
+growth_x exit=0 PASS log=C:\Users\ADMINI~1\AppData\Local\Temp\opencode\growth-rooms-Q-bfbzf1tb\growth_x.log
+growth_x.log sha256=3c66cdc4a7d55ec1030206411f414947042d0197801b166d2696200f5338e30f
+APPDATA=C:\Users\ADMINI~1\AppData\Local\Temp\opencode\growth-rooms-Q-bfbzf1tb\growth_rooms_journey
+E:\GUWord\.tools\bin\Godot_v4.8-stable_win64_console.exe --headless --path C:\Users\ADMINI~1\AppData\Local\Temp\opencode\growth-rooms-Q-bfbzf1tb\project --script res://tests/growth_rooms_journey.gd --quit-after 360
+CONTROL gap seed=0 gate=c1.r01.a:gate attempt=1 ticks=0..31 closed; tick=32 1+5
+CONTROL occupied seed=0 gate=c1.r01.a:gate attempt=1 (3,12) ticks=45; released 1+5
+growth_rooms_journey.log:8 OPEN v1 seed=0 v=1 actor=character_ri_fang_yuan_proto gu=weapon_ri_moon_blade difficulty=standard pos={ "band": 3, "x": 352.0, "y": 224.0 } hint=
+growth_rooms_journey.log:26 COMPLETE v1
+growth_rooms_journey.log:29 OPEN well seed=0 v=2 actor=character_ri_fang_yuan_proto gu=weapon_ri_moon_blade difficulty=standard pos={ "band": 3, "x": 352.0, "y": 224.0 } hint=第一房 · 妖兽蛊窟　沿山路往东
+growth_rooms_journey.log:50 COMPLETE well
+growth_rooms_journey.log:53 OPEN relic seed=0 v=2 actor=character_ri_fang_yuan_proto gu=weapon_ri_moon_blade difficulty=standard pos={ "band": 3, "x": 352.0, "y": 224.0 } hint=第一房 · 妖兽蛊窟　沿山路往东
+growth_rooms_journey.log:186 COMPLETE relic
+growth_rooms_journey.log:189 OPEN mine seed=0 v=2 actor=character_ri_fang_yuan_proto gu=weapon_ri_moon_blade difficulty=standard pos={ "band": 3, "x": 352.0, "y": 224.0 } hint=第一房 · 妖兽蛊窟　沿山路往东
+growth_rooms_journey.log:323 COMPLETE mine
+GROWTH_ROOMS_JOURNEY checks=261 failures=0
+growth_rooms_journey exit=0 PASS log=C:\Users\ADMINI~1\AppData\Local\Temp\opencode\growth-rooms-Q-bfbzf1tb\growth_rooms_journey.log
+growth_rooms_journey.log sha256=da638babcc86084f5fbd3379566d04959fcc3c0d42432551b55e1ef7980616bb
+run.py exit=0

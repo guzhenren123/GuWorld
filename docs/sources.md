@@ -8,7 +8,7 @@
 |剑道蛊虫|参考《剑道蛊虫效果与机制.md》的 13 类玩法|3 种攻伐蛊与 10 件剑道物品按本工程的转数、槽位和杀招体系实现，数值与各转表现均为本工程假设。[飞剑剑身](../app/sword_art.gd)用 GDScript 自绘，飞剑蛊图标留空|核对名称与设定的使用范围，按试玩结果调整数值|
 |蛊师列传|用户选角截图、工程内三张对应图标及本机《蛊真人》原文|内置 image_gen 改绘，六种形貌的章节依据、造型取舍与坐标说明见[人物美术说明](heroes.md)|游戏美术演绎，未核实发行授权|
 |敌人、道具和战场显示|项目像素图集、Local-Starter 导入图标与 GDScript 绘制|art/pixel 和 art/mod 下的 PNG 由运行时读取，导入脚本仅更新 MOD 数据与图标|核实各来源的允许用途|
-|字体|[正格点黑 16](https://github.com/yzdnn/ZhengGeDianHei-16)，缺字使用系统字体|包内保留 [SIL Open Font License 1.1](../art/pixel/font/OFL.txt)|随字体保留许可文本|
+|字体|[正格点黑 16](https://github.com/yzdnn/ZhengGeDianHei-16)，缺字使用系统字体|打包时读取 [SIL Open Font License 1.1](https://github.com/guzhenren123/GuWorld/blob/main/art/pixel/font/OFL.txt)，工作区缺少该文件时从本地 Git 读取|随字体保留许可文本|
 |项目代码|GuWorld 工作区内独立的 Godot 4 工程|没有 ModLoader、旧游戏依赖或其他宿主的存档读写|项目代码的分发条件待项目方确认|
 |Godot 4.8 stable Windows|本机 .tools/bin 提供的引擎|本地打包工具复制运行程序，随附引擎运行时返回的许可及第三方声明|保留许可文本，核对正式导出模板与第三方声明|
 
