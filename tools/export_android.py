@@ -244,6 +244,15 @@ def prepare_stage(release: bool, universal: bool) -> None:
                     write_vram_import_preset(dst_file, rel_posix, high_quality=prof[1])
                     vram_seeded += 1
 
+    # Keep the font notice in the APK even if it is omitted from the checkout.
+    notice = Path("art/pixel/font/OFL.txt")
+    if not (STAGE_DIR / notice).is_file():
+        data = subprocess.check_output(["git", "cat-file", "blob", f"HEAD:{notice.as_posix()}"], cwd=ROOT)
+        if not data.strip():
+            raise ValueError(f"Empty font notice: {notice}")
+        (STAGE_DIR / notice).write_bytes(data)
+        linked += 1
+
     patch_staged_export_presets(release=release, universal=universal)
     print(
         f"      Staged {linked} files ({vram_seeded} textures pre-set for ETC2/ASTC VRAM compression, zero .import in repo)."
@@ -333,6 +342,7 @@ def verify_apk(apk_path: Path, apksigner: Path | None) -> None:
         "assets/app/touch_controls.gd|assets/app/touch_controls.gdc",
         "assets/content/mod/weapons.json",
         "assets/art/pixel/atlas.json",
+        "assets/art/pixel/font/OFL.txt",
         "assets/art/mod/enemy_battle_atlas.json",
         "assets/art/pixel/heroes/profiles.json",
         "assets/art/mod/enemy_battle_atlas.png.import",

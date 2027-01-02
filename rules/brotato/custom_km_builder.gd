@@ -164,12 +164,17 @@ static func _available_aux_count(run, gu_id: String, equipped: Dictionary) -> in
 	return int(run.items.get(gu_id, 0))
 
 
-static func _aux_error(run, id: String) -> String:
+static func aux_error(run, id: String) -> String:
 	var definition := _gu_def(run, id)
 	if definition.is_empty():
 		return "包含未知辅蛊定义"
 	if definition.get("cosmetic", false):
 		return "「%s」仅改变外观，不能用作辅蛊" % _gu_name(run, id)
+	# Brewing ingredients are not Gu. The five ranks of liquor worm are.
+	if id.begins_with("item_ri_liquor_") and not id.begins_with("item_ri_liquor_worm_"):
+		return "酿酒材料不能用作辅蛊"
+	if id == "item_ri_eternal_aperture_gu":
+		return "「%s」不能用作辅蛊" % _gu_name(run, id)
 	return ""
 
 
@@ -218,7 +223,7 @@ static func validate_and_preview(run, draft: Dictionary, stats := {}, require_ac
 		var role := str(entry.get("role", "finisher")) if entry is Dictionary else "finisher"
 		if not AUX_ROLES.has(role):
 			return {"ok": false, "reason": "未知辅蛊用途"}
-		var error := _aux_error(run, gid)
+		var error := aux_error(run, gid)
 		if not error.is_empty():
 			return {"ok": false, "reason": error}
 		var avail := _available_aux_count(run, gid, equipped)
@@ -317,7 +322,7 @@ static func matches_strict_components(run, km: Dictionary, require_activatable: 
 	for gid in need.keys():
 		var required_n := int(need[gid])
 		var avail := _available_aux_count(run, str(gid), equipped)
-		if avail < required_n or not _aux_error(run, gid).is_empty():
+		if avail < required_n or not aux_error(run, gid).is_empty():
 			missing.append(_gu_name(run, str(gid)))
 	return {"ok": missing.is_empty(), "missing": missing}
 
@@ -344,7 +349,7 @@ static func from_blueprint(run, bp: Dictionary) -> Dictionary:
 		if not part is Dictionary or not AUX_ROLES.has(part.get("role")):
 			return {"ok": false, "reason": "未知的辅蛊或用途"}
 		# Invalid components must never enter the recoverable missing-Gu draft below.
-		var error := _aux_error(run, str(part.get("gu_id", "")))
+		var error := aux_error(run, str(part.get("gu_id", "")))
 		if not error.is_empty():
 			return {"ok": false, "reason": error}
 	# Never accept inherited mastery, damage or an activation flag from a blueprint.

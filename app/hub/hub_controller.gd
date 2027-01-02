@@ -144,6 +144,8 @@ func handle_key(desk, brotato, keycode: int) -> bool:
 		brotato.phase = brotato.Phase.NONE
 		return true
 	if not modal.is_empty():
+		if modal == "portal_dungeon" and keycode == KEY_E:
+			desk._act("growth_open")
 		return true
 	match keycode:
 		KEY_F, KEY_E:

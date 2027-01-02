@@ -9,6 +9,7 @@ const PhaseTransition = preload("res://app/phase_transition.gd")
 const TouchControls = preload("res://app/touch_controls.gd")
 const HubController = preload("res://app/hub/hub_controller.gd")
 const DungeonController = preload("res://app/dungeon/dungeon_controller.gd")
+const GrowthController = preload("res://app/growth/integration/controller.gd")
 
 const SAVE_PATH := "user://brotato.v1"
 const DUNGEON_SAVE_PATH := "user://dungeon.v1"
@@ -17,6 +18,7 @@ const GRAPHICS_PATH := "user://graphics.cfg"
 var brotato := BrotatoUI.new()
 var hub := HubController.new()
 var dungeon := DungeonController.new()
+var growth := GrowthController.new()
 var combat_audio := CombatAudio.new()
 var bgm_player := BgmPlayer.new()
 var display := DisplaySettings.new()
@@ -91,6 +93,8 @@ func _ready() -> void:
 			c.items.size(), " items, ", c.killer_moves.size(), " killer moves, ", c.arenas.size(), " arenas")
 
 func _exit_tree() -> void:
+	if growth.active:
+		growth.shutdown(self)
 	art.finish_loading()
 
 
@@ -99,9 +103,17 @@ func _notification(what: int) -> void:
 		_handle_back_request()
 	elif what == NOTIFICATION_APPLICATION_PAUSED:
 		_handle_app_paused()
+	elif what == NOTIFICATION_WM_CLOSE_REQUEST and growth.active:
+		if growth.leave(self, false):
+			get_tree().quit()
 
 
 func _handle_back_request() -> void:
+	if growth.active:
+		growth.back(self)
+		return
+	if _cancel_equip_drag():
+		return
 	if help_open:
 		_act("help")
 		return
@@ -159,6 +171,10 @@ func _handle_back_request() -> void:
 
 
 func _handle_app_paused() -> void:
+	_cancel_equip_drag()
+	if growth.active:
+		growth.suspend(self, true)
+		return
 	if dungeon.active:
 		if dungeon.phase == "play":
 			dungeon.paused = true
@@ -274,7 +290,9 @@ func _save_graphics() -> void:
 func _sync_bgm() -> void:
 	if bgm_player == null:
 		return
-	if brotato.wave_outro != null:
+	if growth.active:
+		bgm_player.sync_state("hub", "qingmao", growth.focus != "field")
+	elif brotato.wave_outro != null:
 		bgm_player.sync_state("wave", brotato.current_arena_id(), paused)
 	elif hub.active:
 		bgm_player.sync_state("hub", "qingmao", paused)
@@ -285,14 +303,18 @@ func _sync_bgm() -> void:
 
 
 func _on_window_resized() -> void:
+	_cancel_equip_drag()
 	queue_redraw()
 
 
 func _blur() -> void:
 	mouse_blocked = false
+	_cancel_equip_drag()
 	brotato.expedition.killer.cancel_gesture()
 	touch_controls.reset()
-	if dungeon.active and dungeon.phase == "play":
+	if growth.active:
+		growth.suspend(self, false)
+	elif dungeon.active and dungeon.phase == "play":
 		dungeon.paused = true
 		queue_redraw()
 	elif brotato.run and brotato.phase_tag() == "wave":
@@ -300,6 +322,9 @@ func _blur() -> void:
 		queue_redraw()
 
 func _save() -> void:
+	if growth.active:
+		growth.save(self)
+		return
 	if dungeon.active:
 		notice("已保存地牢进度" if dungeon.save_run(dungeon_save_path) else "地牢保存/结算未完成，当前局保留；请按 F5 重试")
 		return
@@ -370,6 +395,13 @@ func _act(action: String) -> void:
 	focus = -1
 	buttons.clear()
 	queue_redraw()
+	if growth.active:
+		growth.action(self, action)
+		return
+	if action == "growth_open":
+		if hub.active and hub.modal == "portal_dungeon" and _protect_active_checkpoint():
+			growth.open(self)
+		return
 	if action == "open_settings":
 		help_open = false
 	var disp_msg := display.handle_action(action, get_window())
@@ -483,11 +515,81 @@ func _act(action: String) -> void:
 			paused = false
 			brotato.on_action("back_title")
 
+func _cancel_equip_drag() -> bool:
+	if brotato.expedition.drag_id == "":
+		return false
+	if brotato.expedition.drag_touch >= 0:
+		pointer = Vector2(-1, -1)
+	brotato.expedition.cancel_drag()
+	mouse_blocked = false
+	queue_redraw()
+	return true
+
+
+func _inventory_input(event: InputEvent) -> bool:
+	var book := brotato.expedition
+	if event is InputEventKey:
+		if event.pressed and not event.echo and _cancel_equip_drag():
+			return event.keycode == KEY_ESCAPE
+		return false
+	if not (event is InputEventMouseButton or event is InputEventMouseMotion \
+			or event is InputEventScreenTouch or event is InputEventScreenDrag):
+		return false
+	if _destination_hidden() or _has_system_overlay() or help_open:
+		_cancel_equip_drag()
+		return false
+	var touch: int = event.index if event is InputEventScreenTouch or event is InputEventScreenDrag else -1
+	var left: bool = event is InputEventScreenTouch or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT)
+	if book.drag_id == "":
+		if not left or not event.pressed or event.canceled:
+			return false
+		for entry in buttons:
+			if not BrotatoUI.ui_hit_contains(entry, event.position):
+				continue
+			var id := book.drag_source(brotato, entry.action)
+			if id == "" or not entry.get("enabled", true):
+				return false
+			# Godot can deliver the synthetic mouse press before ScreenTouch.
+			# Only the native touch carries the finger index and cancellation.
+			if touch < 0 and event.device == InputEvent.DEVICE_ID_EMULATION:
+				return true
+			pointer = event.position
+			mouse_blocked = true
+			_act(entry.action)
+			book.begin_drag(id, event.position, touch)
+			return true
+		return false
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
+		return _cancel_equip_drag()
+	# Only the pointer that picked up the Gu can drop it. Ignore secondary
+	# fingers, the mouse emulated by a touch, and the scroll wheel mid-drag.
+	if touch != book.drag_touch:
+		return true
+	if event is InputEventMouseMotion or event is InputEventScreenDrag:
+		pointer = event.position
+		book.move_drag(pointer)
+		queue_redraw()
+	elif left and event.canceled:
+		_cancel_equip_drag()
+	elif left and not event.pressed:
+		mouse_blocked = false
+		pointer = event.position if touch < 0 else Vector2(-1, -1)
+		book.release_drag(self, brotato, event.position)
+		queue_redraw()
+	return true
+
+
 func _input(event: InputEvent) -> void:
-	if touch_controls.handle_event(event, self, brotato):
+	if growth.active:
+		growth.input(self, event)
+		get_viewport().set_input_as_handled()
+		return
+	if brotato.expedition.drag_id == "" and touch_controls.handle_event(event, self, brotato):
 		brotato.touch_ui_active = touch_controls.is_active()
 		return
 	brotato.touch_ui_active = touch_controls.is_active()
+	if brotato.study_page == "inventory" and _inventory_input(event):
+		return
 	if event is InputEventMouseMotion:
 		pointer = event.position
 		focus = -1
@@ -553,8 +655,10 @@ func _input(event: InputEvent) -> void:
 		return
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
-	brotato.expedition.killer.drag = ""
 	var k: int = event.keycode
+	# Let the editor's Back action consume Esc while a drag is in flight.
+	if k != KEY_ESCAPE or _has_system_overlay():
+		brotato.expedition.killer.drag = ""
 	if (k == KEY_SHIFT or k == KEY_SPACE) and _battle_active():
 		if hub.active:
 			hub.pending_dash = true
@@ -621,8 +725,9 @@ func _input(event: InputEvent) -> void:
 	# A combat hotkey (1–4 or R) must not choose a hidden upgrade or retry.
 	if _destination_hidden() and k in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_R, KEY_N, KEY_Q, KEY_E, KEY_P, KEY_I, KEY_U, KEY_K, KEY_LEFT, KEY_RIGHT]:
 		return
-	if k == KEY_Z and event.ctrl_pressed and brotato.study_page == "killer" and not _has_system_overlay():
-		_act("weave:undo")
+	if k in [KEY_Z, KEY_Y] and event.ctrl_pressed and brotato.study_page == "killer" \
+			and brotato.expedition.killer.mode in ["edit", "single"] and not _has_system_overlay() and not _destination_hidden():
+		_act("weave:redo" if k == KEY_Y or event.shift_pressed else "weave:undo")
 		return
 	if k == KEY_TAB and dungeon.active and not _has_wave_overlay() and (dungeon.map_open or dungeon.is_live(brotato)):
 		_act("dg_map_close" if dungeon.map_open else "dg_map")
@@ -715,6 +820,8 @@ func _input(event: InputEvent) -> void:
 			_act("random")
 
 func _battle_active() -> bool:
+	if growth.active:
+		return growth.focus == "field"
 	if hub.active:
 		return not paused and not help_open and hub.is_live_movement(brotato)
 	if dungeon.active:
@@ -725,6 +832,10 @@ func _battle_active() -> bool:
 
 func _physics_process(_delta: float) -> void:
 	brotato.touch_ui_active = touch_controls.is_active()
+	if growth.active:
+		if _battle_active():
+			growth.step(self)
+		return
 	if _battle_active():
 		if hub.active:
 			hub.step(self, brotato)
@@ -785,6 +896,12 @@ func _process(delta: float) -> void:
 		queue_redraw()
 	art.advance_loading()
 	_sync_bgm()
+	if growth.active:
+		if growth.focus == "field" or not info.is_empty():
+			if Time.get_ticks_msec() > info_until:
+				info = ""
+			queue_redraw()
+		return
 	if not is_physics_processing():
 		return
 	if _battle_active():
@@ -809,6 +926,8 @@ func _process(delta: float) -> void:
 
 
 func _screen_tag() -> String:
+	if growth.active:
+		return "growth"
 	if brotato.wave_outro != null:
 		return "wave"
 	var base := ""
@@ -997,7 +1116,9 @@ func _draw() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	if not hub_visible and not dungeon_visible and not wave_visible:
 		background()
-	if hub.active and not brotato.is_active():
+	if growth.active:
+		growth.draw(self)
+	elif hub.active and not brotato.is_active():
 		hub.render_ui(self, brotato)
 		if _has_wave_overlay():
 			brotato.render_overlay(self)

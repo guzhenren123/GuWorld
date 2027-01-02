@@ -171,12 +171,7 @@ static func badge(run, id: String) -> String:
 
 
 static func eligible(run, id: String) -> bool:
-	if run.defs.weapons_by_id.has(id):
-		return true
-	if not run.defs.items_by_id.has(id) or id == "item_ri_eternal_aperture_gu" or run.defs.items_by_id[id].get("cosmetic", false):
-		return false
-	# Brewing ingredients are not Gu. The five ranks of liquor worm are.
-	return not id.begins_with("item_ri_liquor_") or id.begins_with("item_ri_liquor_worm_")
+	return CUSTOM.aux_error(run, id).is_empty()
 
 
 static func valid_ids(run, ids: Variant) -> bool:
@@ -209,7 +204,7 @@ static func restore_recipes(run, raw: Variant) -> Array:
 		for i in mini(raw.size(), SLOTS):
 			if not raw[i] is Array and not raw[i] is Dictionary:
 				continue
-			var plan := build(run, i, raw[i])
+			var plan := build(run, i, raw[i], false)
 			if plan.error == "" and not seen.has(plan.signature):
 				result[i] = copy_recipe(raw[i])
 				seen[plan.signature] = true
@@ -227,7 +222,7 @@ static func restore_reserve(run, raw: Variant) -> Array:
 				continue
 			# Recompile to validate structure. Missing Gu or insufficient soul
 			# only prevent equipping; they must not erase a saved formula.
-			var plan := build(run, 0, entry.get("recipe"))
+			var plan := build(run, 0, entry.get("recipe"), false)
 			if plan.error != "":
 				continue
 			var key := recipe_key(entry.recipe)
@@ -258,6 +253,8 @@ static func availability(run, id: String) -> String:
 static func requirements_blocker(run, plan: Dictionary) -> String:
 	if plan.error != "":
 		return plan.error
+	if plan.ids.size() > capacity(run):
+		return "当前修为只能编入 %d 只蛊" % capacity(run)
 	for id in plan.ids:
 		var status := availability(run, id)
 		if status != "":
@@ -268,11 +265,7 @@ static func requirements_blocker(run, plan: Dictionary) -> String:
 
 
 static func equivalent_slot(run, plan: Dictionary, skip := -1) -> int:
-	for i in SLOTS:
-		if i != skip and not run.custom_recipes[i].is_empty():
-			if build(run, i, run.custom_recipes[i]).signature == plan.signature:
-				return i
-	return -1
+	return run.equivalent_weave_slot(plan.signature, skip)
 
 
 static func save_blocker(run, plan: Dictionary) -> String:
@@ -348,7 +341,9 @@ static func usable_rank(run, id: String) -> int:
 
 # Compile once per edit or inventory change. Operators only consume upcoming
 # attacks, so even nested combinations have a fixed, bounded number of hits.
-static func build(run, slot: int, recipe: Variant) -> Dictionary:
+# Books and save restoration also need the structure of a legacy sequence
+# above the current rank. Activation always rechecks the live capacity.
+static func build(run, slot: int, recipe: Variant, check_capacity := true) -> Dictionary:
 	var plan := {"slot": slot, "ids": [], "steps": [], "signature": [],
 		"required_gu": [], "error": "", "essence_cost": 0.0, "tail": 0.0, "cooldown": 0.0}
 	if recipe is Dictionary:
@@ -434,7 +429,7 @@ static func build(run, slot: int, recipe: Variant) -> Dictionary:
 		previous = id
 		repeat_next = false
 		simultaneous = maxi(0, simultaneous - 1)
-	if ids.size() > capacity(run):
+	if check_capacity and ids.size() > capacity(run):
 		plan.error = "当前修为只能编入 %d 只蛊" % capacity(run)
 	elif last_attack < 0:
 		plan.error = "请加入攻伐、召唤或控场蛊"

@@ -1,6 +1,7 @@
 extends RefCounted
 
 const W = preload("res://rules/brotato/killer_weave.gd")
+const Planner = preload("res://rules/brotato/weave_planner.gd")
 const Cast = preload("res://rules/brotato/weapon_and_km.gd")
 const Combat = preload("res://rules/brotato/woven_combat.gd")
 const Canon = preload("res://rules/brotato/canon_combat.gd")
@@ -24,8 +25,8 @@ static func _hints(ui, th, run, graph: Dictionary, selected: int, r: Rect2) -> v
 	th.txt(ui, "brush", Vector2(x, y + 27), "推演心诀", 25, th.c("ink_title"))
 	th.txt_right(ui, "bold", Vector2(r.end.x, y + 25), Canon.mind_label(run), 16, accent)
 	var hints := [
-		["选蛊", "先备一只装配中的攻伐蛊。首只出手的攻伐蛊决定核心流派。"],
-		["连线", "拖动蛊虫可移位。从加号拖到另一只蛊，或点加号再点目标。"],
+		["选蛊", "点「试配一式」或从「联动谱」按效果找搭配。首只攻伐蛊定流派。"],
+		["连线", "从加号拖向目标，或点加号再点目标。把蛊拖到线上可插入。"],
 		["分合", "一蛊可分多路。汇合等最慢一线，合并蛊性，只出手一次。"],
 		["境界", "同道入门即可成招。核心道准大师（101）可接入已入门的辅道。"]]
 	for i in hints.size():
@@ -59,10 +60,10 @@ static func _details(run, step: Dictionary, result: Dictionary) -> Array:
 		lines.append(["连催  0.16 秒后再击 65%", true])
 	for link in step.links:
 		if link in W.TRIADS.values():
-			lines.append([link[0] + "  " + link[1], true])
+			lines.append([link[0] + "  " + link[1], true, link[0]])
 	for link in step.links:
 		if link not in W.TRIADS.values():
-			lines.append([link[0] + "  " + link[1], true])
+			lines.append([link[0] + "  " + link[1], true, link[0]])
 	if result.rank >= 3:
 		lines.append(["三转  " + W.RANK_THREE[step.shape], true])
 	if step.shape == "阵":
@@ -91,9 +92,9 @@ static func preview(editor, ui, th, game, hits: Array, r: Rect2, center: Rect2, 
 	var accent: Color = th.accent_ink()
 	if plan.error != "" or plan.steps.is_empty():
 		_hints(ui, th, run, graph, editor.selected, r)
-		var help := "拖动蛊虫移位   ·   加号连线   ·   重连断开   ·   右键移除"
+		var help := "拖动移位  ·  点线插蛊  ·  换蛊保留连线  ·  Ctrl+Z 撤销 / Ctrl+Y 重做"
 		if not editor.can_edit(game):
-			help = "休整时可在这里推演杀招"
+			help = "传承图鉴中可查阅所需蛊虫" if editor.travel_reader else "休整时可在这里推演杀招"
 		th.txt_center(ui, "body", Rect2(center.position.x, center.end.y - 56, center.size.x, 50), help, 16, ink)
 		return
 	editor.step_index = clampi(editor.step_index, 0, plan.steps.size() - 1)
@@ -101,7 +102,7 @@ static func preview(editor, ui, th, game, hits: Array, r: Rect2, center: Rect2, 
 	for i in plan.steps.size():
 		var s: Dictionary = plan.steps[i]
 		var cell := Rect2(center.position.x + i * w, center.end.y - 57, w - 3, 55)
-		var active: bool = i == editor.step_index
+		var active: bool = not editor.overview and i == editor.step_index
 		Style.row(ui, th, cell, active)
 		var label := "%d · %s" % [s.index + 1, W.gu_name(run, s.gu)] + (" ×2" if s.repeat else "")
 		var parallel: bool = plan.steps.any(func(next): return next.index != s.index and next.trigger == s.trigger and next.at == s.at)
@@ -115,25 +116,35 @@ static func preview(editor, ui, th, game, hits: Array, r: Rect2, center: Rect2, 
 	var battle: bool = game.phase == game.Phase.WAVE and game.sim != null
 	var stats: Dictionary = game.sim.cached_stats if battle else run.compute_stats()
 	var momentum := 1.0 + clampf(game.sim.gu_momentum / 100.0, 0, 1) * 0.6 if battle else 1.0
+	if editor.overview:
+		_overview(editor, ui, th, run, hits, r, plan, stats, momentum)
+		return
 	var hit := Combat.resolve(run, step, stats, Cult.combat_essence_power(run.cult), momentum)
 	var cost := Cast.killer_move_cost(run.cult, plan)
 	var available := Cult.get_equivalent_essence(run.cult)
+	if battle:
+		available = maxf(0.0, available - game.sim.committed_essence())
 	var cd: float = Cast.killer_move_cooldown(run.cult, plan) + plan.tail
 	var charge := Canon.killer_move_channel_duration(run, plan)
 	th.txt(ui, "brush", Vector2(x, y + 29), Style.fit(th, "brush", plan.name, 25, r.size.x - 97), 25, title)
 	var casts := int(plan.get("mastery_casts", 0))
 	var mastery := "%s · %d" % [Custom.mastery_stage_name(casts), casts]
 	th.txt_right(ui, "bold", Vector2(r.end.x, y + 26), mastery if plan.get("graph", false) else "旧蛊序", 15, accent)
-	th.txt(ui, "bold", Vector2(x, y + 61), "耗元 %.1f / 现有 %.1f" % [cost, available], 17,
-		accent if available + 0.0001 >= cost else th.ui_text_color("health"))
+	var funds := "耗元 %.1f / 可用 %.1f" % [cost, available]
+	var enough := available + 0.0001 >= cost
+	if not enough:
+		funds = "耗元 %.1f · 尚缺 %.1f" % [cost, cost - available]
+	th.txt(ui, "bold", Vector2(x, y + 61), Style.fit(th, "bold", funds, 17, r.size.x), 17,
+		accent if enough else th.ui_text_color("health"))
 	th.txt(ui, "body", Vector2(x, y + 89), "凝招 %.2f 秒    冷却 %.2f 秒" % [charge, cd], 16, ink)
 	var limits := "反噬损元 20%–60% · 魂伤 +12"
 	if plan.get("graph", false):
 		limits = "%s · 辅蛊 %d/%d · 跨道 %d" % [run.path_name(plan.path), plan.aux_count, Custom.max_aux_count(run, plan.path), plan.cross_path_count]
 	th.txt(ui, "body", Vector2(x, y + 116), limits, 15, ink)
 	th.divider(ui, x, r.end.x, y + 133, false)
-	var label := "第 %d 击 · %s · %s" % [editor.step_index + 1, W.gu_name(run, step.gu), W.FORMS[step.shape].name]
-	th.txt(ui, "bold", Vector2(x, y + 163), Style.fit(th, "bold", label, 18, r.size.x), 18, title)
+	var label := "%d · %s · %s" % [editor.step_index + 1, W.gu_name(run, step.gu), W.FORMS[step.shape].name]
+	th.txt(ui, "bold", Vector2(x, y + 163), Style.fit(th, "bold", label, 17, r.size.x - 95), 17, title)
+	Style.button(ui, th, hits, "weave:overview", Rect2(r.end.x - 88, y + 139, 88, 34), "整招对照", true, false, 15)
 	var extent := "射程 %d" % hit.range if step.shape == "斩" else "半径 %d" % hit.radius
 	var damage := "预计首伤 %.1f   %s" % [hit.damage, extent]
 	if step.trigger != "":
@@ -156,6 +167,11 @@ static func preview(editor, ui, th, game, hits: Array, r: Rect2, center: Rect2, 
 		lines.append(["凝招反噬  损元 20%–60% · 魂伤 +12", false])
 	var rows := maxi(2, floori((r.size.y - 305) / 28))
 	var count := ceili(lines.size() / float(rows))
+	var located := -1
+	if editor.guided_link != "":
+		located = lines.find_custom(func(line): return line.size() > 2 and line[2] == editor.guided_link)
+		if located >= 0:
+			editor.detail_page = located / rows
 	editor.detail_page = clampi(editor.detail_page, 0, count - 1)
 	th.txt(ui, "bold", Vector2(x, y + 291), "蛊性与联动", 17, title)
 	if count > 1:
@@ -163,44 +179,136 @@ static func preview(editor, ui, th, game, hits: Array, r: Rect2, center: Rect2, 
 	for i in mini(rows, lines.size() - editor.detail_page * rows):
 		var line: Array = lines[i + editor.detail_page * rows]
 		var p := Vector2(x + 14, y + 324 + i * 28)
+		if i + editor.detail_page * rows == located:
+			ui.draw_rect(Rect2(x, p.y - 18, r.size.x, 26), Color(accent, 0.13))
 		Style.diamond(ui, p - Vector2(9, 5), 3.4, accent if line[1] else th.c("border_gold"))
 		var kind := "bold" if line[1] else "body"
 		th.txt(ui, kind, p, Style.fit(th, kind, line[0], 15, r.size.x - 14), 15, accent if line[1] else ink)
 
 
-static func guide(ui, th, hits: Array, r: Rect2, plan: Dictionary, page: int) -> void:
-	var y := r.position.y + 60
-	th.txt(ui, "brush", Vector2(r.position.x + 4, y + 26), "联动谱", 24, th.c("ink_title"))
-	th.txt(ui, "body", Vector2(r.position.x + 109, y + 24), "同一击凑齐蛊性即可联动。高亮表示本式已触发。", 16, th.c("ink_primary"))
-	pager(ui, th, hits, "guide", Vector2(r.end.x, y), page, 3)
-	var book := {"同道": W.SAME_PATH, "同蛊性": W.SAME_NATURE}
-	book.merge(W.TRIADS)
-	book.merge(W.LINKS)
-	var keys := book.keys()
-	var activated := []
-	for step in plan.steps:
-		activated.append_array(step.links)
-	var w := (r.size.x - 30) * 0.5
-	var h := (r.size.y - 263) / 5
-	Style.column_rule(ui, th, r.get_center().x, y + 52, y + 5 * h + 36)
-	for i in mini(keys.size() - page * 10, 10):
-		var key: String = keys[page * 10 + i]
-		var link: Array = book[key]
-		var row := Rect2(r.position.x + int(i / 5) * (w + 30), y + 45 + (i % 5) * h, w, h - 4)
-		var active := link in activated
-		Style.row(ui, th, row, active, false)
-		var p := Vector2(row.position.x + 16, row.get_center().y + 6)
-		th.txt(ui, "bold", p, key, 17, th.accent_ink())
-		th.txt(ui, "bold", p + Vector2(92, 0), link[0], 18, th.c("ink_title"))
-		th.txt(ui, "body", p + Vector2(216, 0), link[1], 16, th.c("ink_primary"))
-	th.divider(ui, r.position.x, r.end.x, r.end.y - 145, false)
-	var rules := [
-		"分合  增幅沿箭头传递，常驻加持整式。出手相隔 0.32 秒，每击只传自身蛊性。交叉处不自动相连，汇合时同一蛊只算一次。",
-		"催法  连催耗元 ×1.45，0.16 秒后再击 65%。并催接同拍两击，各多耗 4 元，合占一心。跨道每只耗元 +12%、凝招 +10%。",
-		"伏招  穿隙、镜影蛊靠冲刺触发，猎印、偷袭蛊靠击杀触发。4 秒内触发后段威力 140%，超时 70%。两段独立增幅、传性。",
-		"凝招  整式付费一次。受击反噬损失 20%–60% 耗元、气血与 12 魂伤，并进入半冷却。实战成招 5 / 15 次缩短凝招。"]
-	for i in rules.size():
-		th.txt(ui, "body", Vector2(r.position.x + 8, r.end.y - 115 + i * 33), rules[i], 16, th.c("ink_primary"))
+static func change_preview(ui, th, run, r: Rect2, center: Rect2, original: Dictionary, candidate: Dictionary) -> void:
+	var plan: Dictionary = candidate.plan
+	var x := r.position.x
+	var y := r.position.y
+	var ink: Color = th.c("ink_primary")
+	var accent: Color = th.accent_ink()
+	var label := "换蛊预览" if candidate.replace else "插蛊预览"
+	th.txt(ui, "brush", Vector2(x, y + 28), label, 24, th.c("ink_title"))
+	th.txt_right(ui, "bold", Vector2(r.end.x, y + 26), "草稿未改", 15, accent)
+	var gu := W.gu_name(run, candidate.id) + " · " + W.badge(run, candidate.id)
+	th.txt(ui, "bold", Vector2(x, y + 61), Style.fit(th, "bold", gu, 16, r.size.x), 16, ink)
+	th.divider(ui, x, r.end.x, y + 75, false)
+	var reason := W.save_blocker(run, plan)
+	var hint := "选定后可撤销 · 直伤按单体全中计算，不含追加伤害"
+	if reason != "":
+		hint = "可继续修改草稿 · 当前方案暂不能上阵"
+	th.txt_center(ui, "body", Rect2(center.position.x, center.end.y - 56, center.size.x, 50), hint, 16, ink)
+	if plan.error != "":
+		th.txt(ui, "bold", Vector2(x, y + 114), "还需调整连线或配蛊", 17, th.ui_text_color("health"))
+		th.draw_wrapped(ui, "body", Vector2(x, y + 150), r.size.x, reason, 16, ink, 25, 4)
+		return
+	var stats: Dictionary = run.compute_stats()
+	var after := Planner.forecast(run, plan, stats)
+	var before := Planner.forecast(run, original, stats)
+	th.txt(ui, "body", Vector2(x, y + 104), "单体全中", 15, ink)
+	th.txt_right(ui, "bold", Vector2(x + 169, y + 104), "改后", 16, accent)
+	th.txt_right(ui, "bold", Vector2(r.end.x - 3, y + 104), "当前", 16, ink)
+	var summary := "%d 击 · %d 种联动 · 同拍 %d/%d 心" % [after.hits, after.links, plan.get("minds", 1), Custom.mind_concurrency(run)]
+	th.txt(ui, "body", Vector2(x, y + 133), summary, 15, ink)
+	_metrics(ui, th, r, after, before, W.requirements_blocker(run, plan) == "", W.requirements_blocker(run, original) == "")
+	if reason != "":
+		th.draw_wrapped(ui, "bold", Vector2(x, y + 366), r.size.x, reason, 15, th.ui_text_color("health"), 23, 4)
+		return
+	var old: Array = before.get("link_names", [])
+	var added: Array = after.link_names.filter(func(name): return name not in old)
+	var lost := old.filter(func(name): return name not in after.link_names)
+	th.draw_wrapped(ui, "bold", Vector2(x, y + 366), r.size.x, "新增联动  " + ("无" if added.is_empty() else "、".join(added)), 15, accent, 23, 2)
+	th.draw_wrapped(ui, "body", Vector2(x, y + 431), r.size.x, "失去联动  " + ("无" if lost.is_empty() else "、".join(lost)), 15, ink, 23, 2)
+
+
+static func _overview(editor, ui, th, run, hits: Array, r: Rect2, plan: Dictionary, stats: Dictionary, momentum: float) -> void:
+	var x := r.position.x
+	var y := r.position.y
+	var ink: Color = th.c("ink_primary")
+	var accent: Color = th.accent_ink()
+	var current := Planner.forecast(run, plan, stats, momentum)
+	var slots: Array = editor.book.equipped(run)
+	var other := {}
+	var reference := {}
+	if not slots.is_empty():
+		if editor.compare_slot not in slots:
+			editor.compare_slot = slots.front()
+		var i: int = editor.compare_slot
+		other = editor.book.compiled(run, i, run.custom_recipes[i], run.weave_mastery[i])
+		reference = Planner.forecast(run, other, stats, momentum)
+	th.txt(ui, "brush", Vector2(x, y + 28), "整招对照", 24, th.c("ink_title"))
+	Style.button(ui, th, hits, "weave:overview", Rect2(r.end.x - 88, y + 1, 88, 34), "逐击详情", true, false, 15)
+	var summary := "%d 击 · %d 种联动" % [current.hits, current.links]
+	if plan.get("graph", false):
+		summary += " · 同拍 %d/%d 心" % [plan.minds, Custom.mind_concurrency(run)]
+	th.txt(ui, "bold", Vector2(x, y + 61), summary, 16, ink)
+	th.divider(ui, x, r.end.x, y + 75, false)
+	var left := x + 169
+	var right := r.end.x - 3
+	th.txt(ui, "body", Vector2(x, y + 104), "单体全中", 15, ink)
+	th.txt_right(ui, "bold", Vector2(left, y + 104), "本式", 16, accent)
+	if slots.size() > 1:
+		var next: int = slots[(slots.find(editor.compare_slot) + 1) % slots.size()]
+		Style.button(ui, th, hits, "weave:compare:%d" % next, Rect2(right - 82, y + 81, 82, 33),
+			"对照%s式" % editor.ORDINAL[editor.compare_slot], true, false, 15)
+	else:
+		var target: String = "未上阵" if slots.is_empty() else editor.ORDINAL[editor.compare_slot] + "式"
+		th.txt_right(ui, "bold", Vector2(right, y + 104), target, 15, ink)
+	th.txt_right(ui, "body", Vector2(left, y + 133), Style.fit(th, "body", plan.name, 15, 89), 15, accent)
+	th.txt_right(ui, "body", Vector2(right, y + 133), Style.fit(th, "body", other.get("name", "—"), 15, 89), 15, ink)
+	var reason := W.requirements_blocker(run, plan)
+	var other_reason := "" if reference.is_empty() else W.requirements_blocker(run, other)
+	_metrics(ui, th, r, current, reference, reason == "", other_reason == "")
+	var note := "含连催，不计回响、阵震、灼烧、召唤等追加伤害。"
+	if current.trigger != "":
+		note += "伏招在 %.2f 秒后等待%s，限时 4 秒。" % [plan.get("arm_delay", 0.0), current.trigger]
+	th.draw_wrapped(ui, "body", Vector2(x, y + 362), r.size.x - 1, note, 15, ink, 23, 3)
+	if reason == "" and other_reason != "":
+		reason = "对照招式暂停 · " + other_reason
+	var tip := "旧蛊序 · 不累计画布熟练度"
+	if plan.get("graph", false):
+		var casts := int(plan.mastery_casts)
+		tip = "炉火纯青 · 已成招 %d 次" % casts
+		if casts < 15:
+			var goal := 5 if casts < 5 else 15
+			tip = "再成招 %d 次达到「%s」" % [goal - casts, Custom.mastery_stage_name(goal)]
+	th.draw_wrapped(ui, "bold", Vector2(x, y + 442), r.size.x - 2, tip if reason == "" else reason,
+		15, accent if reason == "" else th.ui_text_color("health"), 23, 2)
+
+
+static func _metrics(ui, th, r: Rect2, current: Dictionary, reference: Dictionary, available: bool, other_available: bool) -> void:
+	var x := r.position.x
+	var y := r.position.y
+	var ink: Color = th.c("ink_primary")
+	var accent: Color = th.accent_ink()
+	var left := x + 169
+	var right := r.end.x - 3
+	var ambush: bool = current.trigger != "" or reference.get("trigger", "") != ""
+	var rows := [
+		["触发直伤" if ambush else "整招直伤", "direct", "%.1f"],
+		["超时直伤", "timeout", "%.1f"] if ambush else ["每元直伤", "per_essence", "%.2f"],
+		["耗元", "cost", "%.1f"], ["凝招", "channel", "%.2f 秒"], ["冷却", "cooldown", "%.2f 秒"]]
+	for i in rows.size():
+		var row: Array = rows[i]
+		var py := y + 171 + i * 35
+		if i % 2 == 0:
+			ui.draw_rect(Rect2(x, py - 23, r.size.x, 33), Color(accent, 0.055))
+		th.txt(ui, "body", Vector2(x + 2, py), row[0], 16, ink)
+		var a: String = row[2] % current[row[1]]
+		var b: String = "—" if reference.is_empty() else row[2] % reference[row[1]]
+		if i < 2:
+			if not available:
+				a = "—"
+			if not other_available:
+				b = "—"
+		th.txt_right(ui, "bold", Vector2(left, py), Style.fit(th, "bold", a, 16, 90), 16, accent)
+		th.txt_right(ui, "body", Vector2(right, py), Style.fit(th, "body", b, 16, 90), 16, ink)
+	th.divider(ui, x, r.end.x, y + 334, false)
 
 
 static func codex(ui, paint, th, run, hits: Array, r: Rect2, page: int) -> void:

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>蛊界 · 新手界面提案</title>
+  <link rel="stylesheet" href="docs/ui-preview/layout.css">
+  <script defer src="docs/ui-preview/demo.js"></script>
+</head>
+<body>
+  <header id="tools" aria-label="原型工具栏">
+    <strong>蛊界 <span>界面提案</span></strong>
+    <nav aria-label="切换预览画面"></nav>
+    <select id="jump" aria-label="切换预览画面"></select>
+    <div>
+      <button id="compare" aria-pressed="false">对照原版</button>
+      <button id="zoom" aria-pressed="false" title="切换原始尺寸">1:1</button>
+    </div>
+  </header>
+  <main>
+    <div id="bounds">
+      <div id="stage">
+        <section id="screen" tabindex="-1" aria-label="新版界面"></section>
+        <div id="veil" hidden>
+          <aside role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1"></aside>
+        </div>
+        <output id="notice" role="status"></output>
+        <img id="original" hidden alt="当前版本实机画面">
+      </div>
+    </div>
+  </main>
+  <footer id="simulation" hidden aria-label="战斗示例控制">
+    <span>战斗定帧</span>
+    <button id="alert" aria-pressed="false">模拟低真元</button>
+    <button id="lose">查看战败</button>
+    <button id="clear">模拟过关 →</button>
+  </footer>
+  <noscript>请在支持 JavaScript 的浏览器中打开该原型。</noscript>
+</body>
+</html>

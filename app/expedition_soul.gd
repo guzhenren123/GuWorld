@@ -3,9 +3,9 @@ extends RefCounted
 const SOUL = preload("res://rules/brotato/soul_system.gd")
 const STYLE = preload("res://app/expedition_style.gd")
 const METHODS := [
-	{"id": "soul_nourish", "name": "凝炼壮魂", "hint": "增长魂底，同时积累杂浊"},
-	{"id": "soul_refine", "name": "澄魂祛杂", "hint": "洗去杂浊，但会增加魂伤"},
-	{"id": "soul_soothe", "name": "养魂安魄", "hint": "抚平魂伤，脱离重伤可恢复攻伐"},
+	{"id": "soul_nourish", "name": "凝炼壮魂", "icon": "soul_guide", "hint": "增长魂底，同时积累杂浊"},
+	{"id": "soul_refine", "name": "澄魂祛杂", "icon": "ice_heart", "hint": "洗去杂浊，但会增加魂伤"},
+	{"id": "soul_soothe", "name": "养魂安魄", "icon": "scatter_stop", "hint": "抚平魂伤，脱离重伤可恢复攻伐"},
 ]
 
 var method := 0
@@ -73,19 +73,18 @@ func handle_action(act: String, game) -> String:
 	return "ui"
 
 
-func draw(ui: CanvasItem, paint, th, game, hits: Array, left: Rect2, mid: Rect2, right: Rect2) -> void:
+func draw(ui: CanvasItem, paint, th, game, hits: Array, left: Rect2, mid: Rect2, right: Rect2, travel := false) -> void:
 	var run = game.run
 	var foot_y := left.end.y - 64.0
 	for column in [left, mid]:
 		var x := float(column.end.x) + (mid.position.x - left.end.x) * 0.5
 		STYLE.column_rule(ui, th, x, left.position.y + 9, foot_y - 16)
-	th.divider(ui, left.position.x, right.end.x, foot_y)
 	_draw_state(ui, paint, th, run, left)
-	_draw_methods(ui, th, run, hits, mid)
+	_draw_methods(ui, paint, th, run, hits, mid, travel)
 	if inspected_tier >= 0:
-		_draw_tier(ui, th, game, run, hits, mid, right)
+		_draw_tier(ui, paint, th, game, run, hits, mid, right)
 	else:
-		_draw_preview(ui, th, game, hits, mid, right)
+		_draw_preview(ui, th, game, hits, mid, right, travel)
 
 
 func _draw_state(ui: CanvasItem, paint, th, run: Object, r: Rect2) -> void:
@@ -95,16 +94,9 @@ func _draw_state(ui: CanvasItem, paint, th, run: Object, r: Rect2) -> void:
 	var ink: Color = th.ui_text_color("health" if hurt else "soul")
 	var x := r.position.x
 	var y := r.end.y - 250.0
-	var center := Vector2(r.get_center().x, (r.position.y + 50.0 + y - 30.0) * 0.5)
-	var radius := minf(r.size.x * 0.38, center.y - r.position.y - 53.0)
-	STYLE.medallion(ui, th, center, radius, ink)
-	if not paint.draw_file(ui, SOUL.get_portrait_path(soul), center, Vector2.ONE * radius * 1.65):
-		th.txt_center(ui, "brush", Rect2(center - Vector2.ONE * 32, Vector2.ONE * 64), "魂", 44, ink)
-	th.txt_center(ui, "brush", Rect2(x, y - 22, r.size.x, 34), tier.name, 28, ink)
-	th.txt_center(ui, "bold", Rect2(x, y + 16, r.size.x, 26),
-		"魂底 %.0f / %.0f" % [soul.value, tier.next_min], 19, th.c("ink_primary"))
-	th.bar(ui, Rect2(x, y + 51, r.size.x, 7),
-		(float(soul.value) - tier.min) / maxf(1.0, tier.next_min - tier.min), ink)
+	var ratio := (float(soul.value) - float(tier.min)) / maxf(1.0, tier.next_min - tier.min)
+	STYLE.practice_state(ui, paint, th, r, SOUL.get_portrait_path(soul), true, tier.name,
+		"魂底 %.0f / %.0f" % [soul.value, tier.next_min], ratio, ink)
 	_pair(ui, th, r, y + 89, "杂浊", "%.0f%%" % soul.impurity, th.c("ink_primary"))
 	_pair(ui, th, r, y + 122, "魂伤", ("重伤 · " if hurt else "") + SOUL.injury_label(soul), ink)
 	_pair(ui, th, r, y + 161, "空窍", str(run.essence_stage_label()).get_slice("（", 0), th.ui_text_color("essence"))
@@ -119,48 +111,64 @@ func _pair(ui: CanvasItem, th, r: Rect2, y: float, label: String, value: String,
 	th.txt_right(ui, "bold", Vector2(r.end.x, y), value, 18, ink)
 
 
-func _draw_methods(ui: CanvasItem, th, run: Object, hits: Array, r: Rect2) -> void:
+func _draw_methods(ui: CanvasItem, paint, th, run: Object, hits: Array, r: Rect2, travel: bool) -> void:
 	var x := r.position.x
 	var left := maxi(0, SOUL.MAX_SHOP_OPS_V2 - int(run.soul.shop_ops_wave))
-	th.txt(ui, "brush", r.position + Vector2(0, 32), "魂魄修持", 26, th.c("ink_title"))
-	th.txt_right(ui, "body", Vector2(r.end.x, r.position.y + 29),
-		"本波余 %d / %d 次" % [left, SOUL.MAX_SHOP_OPS_V2], 17, th.c("ink_primary"))
-	th.divider(ui, x, r.end.x, r.position.y + 49, false)
-	var step := (r.size.y - 230.0) / METHODS.size()
+	STYLE.section(ui, th, r, "魂魄修持", "修持预览" if travel else "本波余 %d / %d 次" % [left, SOUL.MAX_SHOP_OPS_V2])
+	var step := (r.size.y - 251.0) / METHODS.size()
 	for i in METHODS.size():
-		var area := Rect2(x, r.position.y + 53 + step * i, r.size.x, step - 5)
+		var area := Rect2(x, r.position.y + 60 + step * i, r.size.x, step - 10)
 		var active := method == i and inspected_tier < 0
 		var quote := _quote(run, i)
-		STYLE.row(ui, th, area, active)
-		th.divider(ui, x, r.end.x, area.end.y + 2, false)
+		if active or area.has_point(ui.pointer):
+			STYLE.row(ui, th, area, active)
+		else:
+			STYLE.plaque(ui, th, area, Color(th.c("bg_card"), 0.58), Color(th.c("border_gold"), 0.58))
 		var y := area.get_center().y
-		th.txt(ui, "bold", Vector2(x + 14, y - 6), METHODS[i].name, 19, th.accent_ink() if active else th.c("ink_title"))
-		th.txt_right(ui, "bold", Vector2(r.end.x - 12, y - 6), "%d 元石" % quote.price, 17, th.ui_text_color("gold"))
-		th.txt(ui, "body", Vector2(x + 14, y + 20), METHODS[i].hint if quote.ok else quote.reason, 16,
+		STYLE.action_icon(ui, paint, th, Vector2(x + 48, y), METHODS[i].icon, active)
+		th.txt(ui, "bold", Vector2(x + 96, y - 8), METHODS[i].name, 21, th.accent_ink() if active else th.c("ink_title"))
+		var price := "%d 元石" % quote.price
+		paint.draw_file(ui, STYLE.STONE, Vector2(r.end.x - 32 - STYLE.measure(th, "bold", price, 17), y - 14), Vector2.ONE * 26)
+		th.txt_right(ui, "bold", Vector2(r.end.x - 16, y - 8), price, 17, th.ui_text_color("gold"))
+		th.txt(ui, "body", Vector2(x + 96, y + 23), METHODS[i].hint if quote.ok else quote.reason, 16,
 			th.c("ink_primary") if quote.ok else th.c("ink_muted"))
 		hits.append({"id": "exp_soul:method:%d" % i, "rect": area, "enabled": true})
 
-	var tier_y := r.end.y - 134.0
+	var tier_y := r.end.y - 145.0
 	var current := SOUL.get_tier_index(run.soul.value)
 	var caption := "已至最高魂境" if current == SOUL.TIERS.size() - 1 else "下一阶 · " + str(SOUL.TIERS[current + 1].name)
 	th.txt(ui, "bold", Vector2(x, tier_y - 11), "七阶魂境", 18, th.c("ink_title"))
 	th.txt_right(ui, "body", Vector2(r.end.x, tier_y - 11), caption, 16, th.c("ink_muted"))
 	var width := r.size.x / SOUL.TIERS.size()
 	var color: Color = th.ui_text_color("soul")
-	ui.draw_line(Vector2(x + width / 2, tier_y + 15), Vector2(r.end.x - width / 2, tier_y + 15), th.c("border_warm"))
+	ui.draw_line(Vector2(x + width / 2, tier_y + 23), Vector2(r.end.x - width / 2, tier_y + 23), th.c("border_warm"), 2)
+	var tier_pos: Dictionary = SOUL.get_tier(run.soul.value)
+	var fraction := (float(run.soul.value) - float(tier_pos.min)) / maxf(1.0, tier_pos.next_min - tier_pos.min)
+	var progress := minf(current + fraction, SOUL.TIERS.size() - 1)
+	ui.draw_line(Vector2(x + width / 2, tier_y + 23), Vector2(x + (progress + 0.5) * width, tier_y + 23), color, 3)
 	for i in SOUL.TIERS.size():
-		var area := Rect2(x + i * width, tier_y, width, 56)
-		var p := Vector2(area.get_center().x, tier_y + 15)
-		var ink: Color = color if i == current or i == inspected_tier else th.c("ink_muted")
-		ui.draw_circle(p, 5, color if current == i else th.c("bg_card"))
-		ui.draw_circle(p, 5, ink, false, 1.5, true)
-		if inspected_tier == i or ("pointer" in ui and area.has_point(ui.pointer)):
-			ui.draw_circle(p, 10, color, false, 2, true)
-		th.txt_center(ui, "bold", Rect2(area.position + Vector2(0, 28), Vector2(width, 24)), "%d" % SOUL.TIERS[i].min, 16, ink)
+		# Round shared edges once so adjacent targets cannot overlap by a fraction of a pixel.
+		var start := roundf(x + i * width)
+		var area := Rect2(start, tier_y, roundf(x + (i + 1) * width) - start, 72)
+		var p := Vector2(area.get_center().x, tier_y + 23)
+		var inspecting := inspected_tier == i or area.has_point(ui.pointer)
+		var ink: Color = color if i <= current or inspecting else th.c("ink_muted")
+		ui.draw_circle(p, 19, Color("332a47") if i <= current or inspecting else Color("4e545c"), true, -1, true)
+		ui.draw_circle(p, 19, STYLE.GILT if i <= current else th.c("border_warm"), false, 1.4, true)
+		paint.draw_file(ui, _tier_portrait(i), p, Vector2.ONE * 35, Color(Color.WHITE, 1.0 if i <= current or inspecting else 0.62))
+		if inspecting or current == i:
+			ui.draw_circle(p, 22, th.accent_ink() if inspecting else color, false, 2, true)
+		if i == current:
+			STYLE.diamond(ui, p - Vector2(0, 22), 4.5, th.c("border_gold"))
+		th.txt_center(ui, "bold", Rect2(area.position + Vector2(0, 48), Vector2(width, 24)), "%d" % SOUL.TIERS[i].min, 16, ink)
 		hits.append({"id": "exp_soul:tier:%d" % i, "rect": area, "enabled": true})
 
 
-func _draw_tier(ui: CanvasItem, th, game, run: Object, hits: Array, mid: Rect2, r: Rect2) -> void:
+func _tier_portrait(i: int) -> String:
+	return SOUL.get_portrait_path({"value": SOUL.TIERS[i].min})
+
+
+func _draw_tier(ui: CanvasItem, paint, th, game, run: Object, hits: Array, mid: Rect2, r: Rect2) -> void:
 	var tier: Dictionary = SOUL.TIERS[inspected_tier]
 	var current := SOUL.get_tier_index(run.soul.value)
 	var status := "当前魂境" if inspected_tier == current else "已达成"
@@ -169,19 +177,25 @@ func _draw_tier(ui: CanvasItem, th, game, run: Object, hits: Array, mid: Rect2, 
 	th.txt(ui, "brush", r.position + Vector2(0, 31), tier.name, 28, th.ui_text_color("soul"))
 	_draw_return_button(ui, th, game, hits, r)
 	th.divider(ui, r.position.x, r.end.x, r.position.y + 49, false)
+	var portrait := Rect2(r.position + Vector2(0, 60), Vector2(r.size.x, 142))
+	STYLE.showcase(ui, paint, th, portrait, "stone_forest", Color("292241"), 58, true)
+	paint.draw_file(ui, _tier_portrait(inspected_tier), portrait.get_center(), Vector2.ONE * 103)
 	var rows := [
 		["魂底门槛", "%d" % tier.min], ["气血上限", "+%d" % tier.max_hp],
 		["攻伐威能", "+%d%%" % tier.pct], ["魂伤抗性", "%.0f%%" % (100 * tier.resist)],
 		["魂兽上限", "%d 只" % tier.summon_cap], ["攻击槽", "%d 个" % run.attack_slots_for_tier(inspected_tier)],
 	]
 	for i in rows.size():
-		_pair(ui, th, r, r.position.y + 90 + i * (r.size.y - 196) / 5, rows[i][0], rows[i][1], th.ui_text_color("soul"))
+		var line := r.position.y + 239 + i * (r.size.y - 339) / 5
+		_pair(ui, th, r, line, rows[i][0], rows[i][1], th.ui_text_color("soul"))
+		if i < rows.size() - 1:
+			th.divider(ui, r.position.x, r.end.x, line + 17, false)
 	th.txt(ui, "bold", Vector2(mid.position.x, mid.end.y - 24), status + " · 仅查看本阶加成", 17, th.c("ink_primary"))
 	STYLE.button(ui, th, hits, "exp_soul:back", Rect2(r.position.x, r.end.y - 55, r.size.x, 46),
 		"返回" + str(METHODS[method].name))
 
 
-func _draw_preview(ui: CanvasItem, th, game, hits: Array, mid: Rect2, r: Rect2) -> void:
+func _draw_preview(ui: CanvasItem, th, game, hits: Array, mid: Rect2, r: Rect2, travel: bool) -> void:
 	var run = game.run
 	var quote := _quote(run, method)
 	var applied := not receipt.is_empty()
@@ -212,24 +226,33 @@ func _draw_preview(ui: CanvasItem, th, game, hits: Array, mid: Rect2, r: Rect2) 
 	var x := r.position.x
 	var y := r.position.y
 	var compare := applied or bool(quote.ok)
-	th.txt(ui, "brush", Vector2(x, y + 32), METHODS[method].name, 26, th.c("ink_title"))
+	th.txt_center(ui, "brush", Rect2(x, y, 116, 46), METHODS[method].name, 26, th.c("ink_title"))
 	_draw_return_button(ui, th, game, hits, r)
-	th.txt(ui, "body", Vector2(x + 115, y + 30), "已施行" if applied else "预览", 16, th.accent_ink())
+	var tag := Rect2(x + 121, y + 9, 64, 28)
+	var status_ink: Color = th.accent_ink() if applied else th.ui_text_color("soul")
+	STYLE.plaque(ui, th, tag, Color(status_ink, 0.08), Color(status_ink, 0.58), 5)
+	th.txt_center(ui, "bold", tag, "已施行" if applied else "预览", 15, status_ink)
 	th.divider(ui, x, r.end.x, y + 49, false)
 	var from_x := r.end.x - 109.0
-	th.txt_right(ui, "body", Vector2(from_x, y + 73), "施行前" if applied else "当前", 16, th.c("ink_muted"))
-	th.txt_right(ui, "body", Vector2(r.end.x, y + 73), "施行后", 16, th.c("ink_muted"))
+	th.txt(ui, "body", Vector2(x + 10, y + 79), "变化", 16, th.c("ink_muted"))
+	th.txt_right(ui, "body", Vector2(from_x, y + 79), "施行前" if applied else "当前", 16, th.c("ink_muted"))
+	th.txt_right(ui, "body", Vector2(r.end.x - 10, y + 79), "施行后", 16, th.c("ink_muted"))
+	var step := (r.size.y - 246.0) / rows.size()
 	for i in rows.size():
-		var line := y + 107 + i * (r.size.y - 277) / 5
-		var changed: bool = rows[i][1] != rows[i][2]
+		var area := Rect2(x, y + 92 + i * step, r.size.x, step - 5)
+		var line := area.get_center().y + 6
+		var changed: bool = compare and rows[i][1] != rows[i][2]
 		var ink: Color = th.accent_ink() if changed else th.c("ink_muted")
-		if (i == 2 and after.injury > before.injury) or (risk and i == 4):
+		if (i == 1 and after.impurity > before.impurity) or (i == 2 and after.injury > before.injury) or (risk and i == 4):
 			ink = th.ui_text_color("health")
-		th.txt(ui, "body", Vector2(x, line), rows[i][0], 17, th.c("ink_primary"))
-		th.txt_right(ui, "body", Vector2(from_x, line), rows[i][1], 17, th.c("ink_primary"))
 		if changed:
+			STYLE.plaque(ui, th, area, Color(ink, 0.09), Color(ink, 0.35), 5)
 			th.txt(ui, "body", Vector2(from_x + 13, line), "→", 17, ink)
-		th.txt_right(ui, "bold", Vector2(r.end.x, line), rows[i][2] if compare else "—", 18, ink)
+		else:
+			th.divider(ui, x + 8, r.end.x - 8, area.end.y, false)
+		th.txt(ui, "body", Vector2(x + 10, line), rows[i][0], 17, th.c("ink_primary"))
+		th.txt_right(ui, "body", Vector2(from_x, line), rows[i][1], 17, th.c("ink_primary"))
+		th.txt_right(ui, "bold", Vector2(r.end.x - 10, line), rows[i][2] if compare else "—", 18, ink)
 
 	var blocked := _blocked(game, quote)
 	var gold := int(receipt.get("gold", run.gold))
@@ -238,7 +261,7 @@ func _draw_preview(ui: CanvasItem, th, game, hits: Array, mid: Rect2, r: Rect2) 
 		balance = "%d → %d" % [gold, run.gold]
 	elif compare:
 		balance = "%d → %d" % [gold, gold - int(quote.price)] if gold >= int(quote.price) else "还差 %d" % (int(quote.price) - gold)
-	_pair(ui, th, r, r.end.y - 120, "元石", balance, th.ui_text_color("gold"))
+	_pair(ui, th, r.grow(-9), r.end.y - 120, "元石", balance, th.ui_text_color("gold"))
 	var benefit := "吸收效率 %.0f%%" % (100 * SOUL.impurity_efficiency(after.impurity))
 	if method == 0 and int(run.items.get("item_ri_guts_gu", 0)) > 0:
 		benefit += " · 胆识蛊加持"
@@ -246,8 +269,8 @@ func _draw_preview(ui: CanvasItem, th, game, hits: Array, mid: Rect2, r: Rect2) 
 		benefit = "晋入%s" % tier.name
 		if slots > old_slots:
 			benefit += " · 开启第 %d 攻槽" % slots
-	th.txt(ui, "bold", Vector2(x, r.end.y - 85), benefit, 17, th.accent_ink())
-	var message := "每种魂修每波限用一次"
+	th.txt_center(ui, "bold", Rect2(x, r.end.y - 108, r.size.x, 38), benefit, 17, th.accent_ink())
+	var message := "点选魂境可查看加成和开槽条件" if travel else "每种魂修每波限用一次"
 	if risk:
 		message = "%s重伤，攻伐威能降低 %d 个百分点" % ["已" if applied else "将", SOUL.INJURY_DAMAGE_PENALTY]
 	elif SOUL.is_injured(before) and not SOUL.is_injured(after):
@@ -255,11 +278,15 @@ func _draw_preview(ui: CanvasItem, th, game, hits: Array, mid: Rect2, r: Rect2) 
 	elif SOUL.is_injured(after):
 		message = "重伤中，攻伐威能降低 %d 个百分点" % SOUL.INJURY_DAMAGE_PENALTY
 	var status := "已施行 · 可选择其他魂修" if applied else blocked
+	if travel:
+		status = "行旅卷中仅供查阅，不消耗元石"
 	if status.is_empty():
 		status = "确认消耗 %d 元石 · 1 次魂修" % quote.price
 	th.txt(ui, "bold", Vector2(mid.position.x, r.end.y - 36), message, 16,
 		th.ui_text_color("health") if SOUL.is_injured(after) else th.c("ink_primary"))
 	th.txt(ui, "body", Vector2(mid.position.x, r.end.y - 10), status, 16, th.c("ink_primary"))
+	if travel:
+		return
 	var enabled := not applied and blocked.is_empty()
 	var label := "确认" + str(METHODS[method].name) if enabled else ("已施行" if applied else "暂不可施行")
 	STYLE.button(ui, th, hits, METHODS[method].id, Rect2(x, r.end.y - 55, r.size.x, 46), label, enabled, true, 18)

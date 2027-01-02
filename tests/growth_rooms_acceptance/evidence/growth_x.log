@@ -1,0 +1,26 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+GROWTH_X canal-0-0 west wet=0 connected=false E6=0.2
+GROWTH_X canal-0-0 down wet=0 connected=false E6=1.25
+GROWTH_X canal-0-0 west wet=0 connected=false E6=0.2
+GROWTH_X canal-0-3 west wet=0 connected=false E6=0.2
+GROWTH_X canal-0-3 down wet=0 connected=false E6=1.25
+GROWTH_X canal-0-3 west wet=0 connected=false E6=0.2
+GROWTH_X canal-0-10 west wet=7 connected=true E6=0.2
+GROWTH_X canal-0-10 down wet=7 connected=true E6=1.25
+GROWTH_X canal-0-10 west wet=7 connected=true E6=0.2
+GROWTH_X canal-17-0 west wet=0 connected=false E6=0.2
+GROWTH_X canal-17-0 down wet=0 connected=false E6=1.25
+GROWTH_X canal-17-0 west wet=0 connected=false E6=0.2
+GROWTH_X canal-17-3 west wet=0 connected=false E6=0.2
+GROWTH_X canal-17-3 down wet=0 connected=false E6=1.25
+GROWTH_X canal-17-3 west wet=0 connected=false E6=0.2
+GROWTH_X canal-17-10 west wet=7 connected=true E6=0.2
+GROWTH_X canal-17-10 down wet=7 connected=true E6=1.25
+GROWTH_X canal-17-10 west wet=7 connected=true E6=0.2
+GROWTH_X combat 30 ticks usec=361095
+GROWTH_X clear-column origin=(800.0, 480.0) first={ "band": 4, "x": 800.0, "y": 446.666656494141 }
+GROWTH_X clear-column steps=3 hp=26.0 -> 4.72
+GROWTH_X solid-column steps=18 hp=41.6 -> 41.6
+GROWTH_X solid-corner steps=18 hp=41.6 -> 41.6
+GROWTH_X checks=783 failures=0

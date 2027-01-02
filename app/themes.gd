@@ -349,7 +349,8 @@ func draw_scroll_sheet(ui: CanvasItem, bounds: Rect2) -> Rect2:
 	var paper := Rect2(origin + Vector2(48, 30), extent - Vector2(96, 60))
 	var texture := ui_tex("scroll_horizontal")
 	var base := c("bg_card")
-	ui.draw_rect(paper.grow(5), Color(0.03, 0.02, 0.01, 0.28))
+	for i in 4:
+		ui.draw_rect(paper.grow(3 + 3 * i), Color("030e1060" if i == 0 else "030e1026"))
 	ui.draw_rect(paper, base)
 	if texture != null:
 		var size := texture.get_size()
@@ -363,16 +364,20 @@ func draw_scroll_sheet(ui: CanvasItem, bounds: Rect2) -> Rect2:
 	var mountains := ui_tex("bg_ink_mountain")
 	if mountains != null:
 		var wash := paper.grow_individual(-10, -paper.size.y * 0.5, -10, 0)
-		var tint := Color(1, 1, 1, 0.36 if is_mcs() else 0.18) if is_light() else Color(c("accent"), 0.065)
+		var tint := Color(1, 1, 1, 0.26 if is_mcs() else 0.15) if is_light() else Color(c("accent"), 0.065)
 		var clear := Color(tint, 0)
 		ui.draw_polygon(PackedVector2Array([wash.position, Vector2(wash.end.x, wash.position.y),
 				wash.end, Vector2(wash.position.x, wash.end.y)]),
 			PackedColorArray([clear, clear, tint, tint]),
 			PackedVector2Array([Vector2(0, 0.4), Vector2(1, 0.4), Vector2.ONE, Vector2(0, 1)]), mountains)
 	var edge := paper.grow_individual(-16, -12, -16, -12)
-	ui.draw_rect(edge, Color(c("border_gold"), 0.72), false, 1)
-	ui.draw_rect(edge.grow(4), Color(c("border_gold"), 0.35), false, 1)
-	corner_ticks(ui, edge, c("border_gold"), 17)
+	# Narrow silk binding between the paper and the wooden rollers.
+	var trim := edge.grow(5)
+	ui.draw_rect(trim.grow(2), Color("112f30"), false, 5)
+	ui.draw_rect(trim.grow(4), Color("dfbd7a"), false)
+	ui.draw_rect(trim, Color("bb9756"), false)
+	ui.draw_rect(edge, c("border_gold"), false, 1.5)
+	corner_ticks(ui, edge, c("border_gold"), 20)
 	return edge.grow_individual(-18, -11, -18, -14)
 
 

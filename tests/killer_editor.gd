@@ -37,7 +37,10 @@ func frame(label := "") -> void:
 	paper.lines.clear()
 	ui.queue_redraw()
 	await process_frame
-	await process_frame
+	# In headless runs the previous frame normally contains the requested
+	# redraw. Entering the sheet or returning from a capture may need one more.
+	if game.study_page == "killer" and paper.pages.is_empty():
+		await process_frame
 	if capture and label != "":
 		ui.art.finish_loading()
 		ui.queue_redraw()
@@ -69,10 +72,12 @@ func frame(label := "") -> void:
 				check(false, "%s crosses control: %s / %s" % [label, line.text, b.action])
 
 
-func key(code: int) -> void:
+func key(code: int, ctrl := false, shift := false) -> void:
 	var ev := InputEventKey.new()
 	ev.pressed = true
 	ev.keycode = code
+	ev.ctrl_pressed = ctrl
+	ev.shift_pressed = shift
 	ui._input(ev)
 
 
@@ -120,6 +125,257 @@ func wire(a: int, b: int) -> void:
 	await frame()
 
 
+func tap_line(at: Vector2) -> void:
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.position = at
+	ev.pressed = true
+	ui._input(ev)
+	ev.pressed = false
+	ui._input(ev)
+	ui.pointer = Vector2(-1, -1)
+
+
+func _splice(linked: Dictionary, at: Vector2) -> void:
+	var editor = game.expedition.killer
+	var before: Dictionary = game.run.snapshot()
+	var depth: int = editor.history[0].size()
+	tap_line(at)
+	await frame("insert")
+	check(editor.inserting == [1, 0] and paper.shows("选蛊插入") and paper.shows("断线"), "tap an arrow to insert or cut")
+	click("weave:filter:2")
+	await frame()
+	check(editor.inserting == [1, 0] and paper.shows("插入"), "filter keeps the insertion target")
+	ui.pointer = button("weave:add:" + TIME).rect.get_center()
+	await frame("insert-preview")
+	check(paper.shows("插蛊预览") and paper.shows("整招直伤") and paper.shows("新增联动") \
+		and editor.history[0].size() == depth and editor.drafts[0] == linked, "hover shows a direct comparison without splicing")
+	ui.pointer = button("weave:add:" + SPACE).rect.get_center()
+	await frame("insert-conflict")
+	check(paper.shows("并催蛊需分两线") and paper.shows("暂不能上阵") and editor.drafts[0] == linked, "incompatible insertion explained before click")
+	ui.pointer = Vector2(-1, -1)
+	key(KEY_ESCAPE)
+	await frame()
+	check(editor.inserting.is_empty() and editor.drafts[0] == linked, "cancel insertion without leaving")
+	tap_line(at)
+	await frame()
+	await add_gu(TIME)
+	var inserted: Dictionary = editor.drafts[0].duplicate(true)
+	check(inserted.ids == [FIRE, WIND, TIME] and inserted.edges == [[1, 2], [2, 0]] and inserted.points.slice(0, 2) == linked.points \
+		and editor.selected == 2 and editor.inserting.is_empty() and paper.shows("0.16 秒"), "insert a repeat on the selected arrow")
+	check(editor.history[0].size() == depth + 1 and button("weave:save").enabled, "split recorded as one valid edit")
+	key(KEY_Z, true)
+	await frame()
+	check(editor.drafts[0] == linked, "undo restores line and all positions")
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.position = button("weave:add:" + TIME).rect.get_center()
+	press.pressed = true
+	ui._input(press)
+	var motion := InputEventMouseMotion.new()
+	motion.position = at
+	ui._input(motion)
+	await frame("insert-drag")
+	check(paper.shows("松开插蛊") and paper.shows("插蛊预览") and editor.drafts[0] == linked, "drag over the arrow previews before release")
+	press.pressed = false
+	press.position = Vector2.ZERO
+	ui._input(press)
+	await frame()
+	check(editor.drag == "" and editor.drafts[0] == linked and editor.history[0].size() == depth, "release outside cancels the pending split")
+	for escape in [true, false]:
+		press.position = button("weave:add:" + TIME).rect.get_center()
+		press.pressed = true
+		ui._input(press)
+		ui._input(motion)
+		if escape:
+			key(KEY_ESCAPE)
+		else:
+			var cancel := InputEventMouseButton.new()
+			cancel.position = at
+			cancel.button_index = MOUSE_BUTTON_RIGHT
+			cancel.pressed = true
+			ui._input(cancel)
+		press.position = at
+		press.pressed = false
+		ui._input(press)
+		await frame()
+		check(game.study_page == "killer" and editor.drag == "" and editor.drafts[0] == linked and editor.history[0].size() == depth, \
+			"Esc and right-click cancel a drag without closing the scroll or cutting the wire")
+	await add_gu(TIME, at)
+	check(editor.drafts[0] == inserted and editor.history[0].size() == depth + 1, "drop and tap split the same visible arrow")
+	key(KEY_Z, true)
+	await frame()
+	tap_line(at)
+	await frame()
+	key(KEY_DELETE)
+	await frame()
+	check(editor.drafts[0].ids == linked.ids and editor.drafts[0].edges.is_empty(), "Delete cuts only the selected arrow")
+	key(KEY_Z, true)
+	await frame()
+	for cmd in ["weave:splice:%s:0:1" % TIME, "weave:splice:%s:1:0" % WIND, "weave:splice:missing:1:0", "weave:splice:%s:1:bad" % TIME]:
+		game.on_action(cmd)
+	check(editor.drafts[0] == linked and editor.history[0].size() == depth and game.run.snapshot() == before, "stale, duplicate and unknown insertions rejected")
+	click("weave:filter:0")
+	await frame()
+
+
+func _link_trial(linked: Dictionary) -> void:
+	var editor = game.expedition.killer
+	var before: Dictionary = game.run.snapshot()
+	var depth: int = editor.history[0].size()
+	click("weave:guide:0")
+	await frame()
+	click("weave:inspect:锋风音")
+	await frame("guide-missing")
+	check(not button("weave:trial").enabled and paper.shows("不传性") and paper.shows("配蛊示例") \
+		and paper.shows("未持有"), "operators cannot fill missing natures, show example Gu")
+	game.on_action("weave:trial")
+	game.on_action("weave:inspect:潮元")
+	check(editor.mode == "guide" and editor.guide.key == "锋风音" and editor.drafts[0] == linked, "reject hidden entries and impossible trial")
+	var wheel := InputEventMouseButton.new()
+	wheel.position = editor.guide.list_area.get_center()
+	wheel.pressed = true
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	ui._input(wheel)
+	check(editor.guide.page == 0 and editor.guide.key == "锋风音", "wheel at first page keeps current selection")
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	ui._input(wheel)
+	await frame()
+	check(editor.guide.page == 1 and editor.guide.key == "" and button("weave:trial").is_empty(), "wheel pages the guide and clears previous offer")
+	click("weave:guide:0")
+	await frame()
+	check(paper.shows("凝招反噬") or paper.shows("整式付费"), "return from link details to rules")
+	click("weave:inspect:炎霜雷")
+	await frame("guide-offer")
+	check(button("weave:trial").enabled and paper.shows("保留原蛊和连线") and paper.shows("整招直伤") \
+		and editor.drafts[0] == linked and editor.history[0].size() == depth, "preview without editing")
+	check(paper.shows("方案 1 /") and paper.shows("冷却"), "show current suggestion and cooldown")
+	click("weave:variant")
+	await frame("guide-alternative")
+	var alternative: Dictionary = editor.guide.offer.graph.duplicate(true)
+	check(paper.shows("方案 2 /") and editor.drafts[0] == linked and editor.history[0].size() == depth, "cycle without changing the draft")
+	click("weave:trial")
+	await frame()
+	check(editor.mode == "edit" and editor.drafts[0].ids == alternative.ids and editor.drafts[0].edges == alternative.edges \
+		and game.run.snapshot() == before, "apply exactly the displayed alternative")
+	key(KEY_Z, true)
+	await frame()
+	check(editor.drafts[0] == linked, "one undo restores draft after alternative trial")
+	click("weave:guide:0")
+	await frame()
+	click("weave:inspect:炎霜雷")
+	await frame()
+	game.run.cult.proficiency.wind = 0
+	click("weave:trial")
+	await frame()
+	check(editor.mode == "guide" and paper.shows("条件已变化") and paper.shows("另配一式") \
+		and editor.drafts[0] == linked and editor.history[0].size() == depth, "a changed suggestion requires a new confirmation")
+	game.run.cult.proficiency.wind = 1600.0
+	click("weave:inspect:炎霜雷")
+	await frame()
+	game.run.pending_perk_pick = true
+	await frame()
+	game.on_action("weave:trial")
+	check(not button("weave:trial").enabled and button("weave:variant").is_empty() and editor.drafts[0] == linked, "pending perk blocks even an open offer")
+	game.run.pending_perk_pick = false
+	game.run.cult.proficiency.light = 0
+	game.on_action("weave:trial")
+	await frame()
+	check(editor.mode == "guide" and not button("weave:trial").enabled and editor.drafts[0] == linked, "stale suggestion rechecks path threshold")
+	game.run.cult.proficiency.light = 1600.0
+	click("weave:inspect:炎霜雷")
+	await frame()
+	click("weave:trial")
+	await frame("guide-applied")
+	var trial: Dictionary = editor.drafts[0].duplicate(true)
+	check(editor.mode == "edit" and trial.points.slice(0, 2) == linked.points and [1, 0] in trial.edges \
+		and trial.ids[editor.selected] == ICE and editor.step_index == 1 and button("weave:save").enabled \
+		and paper.shows("三劫齐临") and editor.guided_link == "三劫齐临", "trial keeps manual work and selects triggering strike")
+	check(editor.history[0].size() == depth + 1 and game.run.snapshot() == before, "one undoable draft, no inventory or save changes")
+	click("weave:guide:0")
+	await frame()
+	click("weave:inspect:炎风")
+	await frame("guide-locate")
+	check(button("weave:locate").enabled and paper.shows("定位第 1 击"), "already active link gives a jump")
+	click("weave:locate")
+	await frame()
+	check(editor.selected == 0 and editor.step_index == 0 and editor.guided_link == "风助火势" and editor.drafts[0] == trial, "jump to the first matching strike")
+	key(KEY_Z, true)
+	await frame()
+	check(editor.drafts[0] == linked and editor.guided_link == "" and game.run.snapshot() == before, "undo recovers previous draft and selection is no longer pinned")
+	key(KEY_Y, true)
+	await frame()
+	check(editor.drafts[0] == trial, "redo trial")
+	key(KEY_Z, true)
+	await frame()
+
+
+func _assists() -> void:
+	var editor = game.expedition.killer
+	var before: Dictionary = game.run.snapshot()
+	var loose: Dictionary = editor.drafts[0].duplicate(true)
+	click("weave:complete")
+	await frame("complete")
+	var linked: Dictionary = editor.drafts[0].duplicate(true)
+	check(linked.edges == [[1, 0]] and linked.points == loose.points and button("weave:save").enabled \
+		and not button("weave:complete").enabled, "fill arrows, leave placement alone")
+	var line: PackedVector2Array = editor.canvas.wires[0].line
+	await _splice(linked, line[line.size() / 2])
+	await _link_trial(linked)
+	ui.pointer = line[line.size() / 2]
+	await frame()
+	check(paper.shows("右键断开连线"), "hover tests the visible curve")
+	var cut := InputEventMouseButton.new()
+	cut.pressed = true
+	cut.position = ui.pointer
+	cut.button_index = MOUSE_BUTTON_RIGHT
+	ui._input(cut)
+	await frame()
+	check(editor.drafts[0] == loose and editor.canvas.wires.is_empty(), "cut clears the cached arrow")
+	key(KEY_Z, true)
+	await frame()
+	click("weave:port:0")
+	await frame()
+	ui.pointer = button("weave:pick:1").rect.get_center()
+	await frame("wire-cycle")
+	check(paper.shows("无法连接") and editor.canvas.invalid_wire and editor.drafts[0] == linked, "cycle warning before dropping")
+	key(KEY_ESCAPE)
+	await frame()
+	click("weave:pick:1")
+	await frame()
+	click("weave:replace")
+	await frame()
+	click("weave:filter:2")
+	await frame("replace")
+	check(editor.replacing == 1 and paper.shows("保留位置与连线") and paper.shows("换入"), "filter leaves replacement active")
+	ui.pointer = button("weave:add:" + THUNDER).rect.get_center()
+	await frame("replace-preview")
+	check(paper.shows("换蛊预览") and paper.shows("失去联动  风助火势") and paper.shows("每元直伤") \
+		and editor.drafts[0] == linked and game.run.snapshot() == before, "compare lost links and cost while keeping the draft unchanged")
+	await add_gu(THUNDER)
+	check(editor.drafts[0].ids == [FIRE, THUNDER] and editor.drafts[0].edges == linked.edges \
+		and editor.drafts[0].points == linked.points and not button("weave:redo").enabled, "replace keeps topology and starts new history")
+	key(KEY_Z, true)
+	await frame()
+	check(editor.drafts[0] == linked, "keyboard undo")
+	key(KEY_Y, true)
+	await frame()
+	check(editor.drafts[0].ids == [FIRE, THUNDER], "keyboard redo")
+	click("weave:undo")
+	await frame()
+	click("weave:undo")
+	await frame()
+	check(editor.drafts[0] == loose, "completion is one undoable edit")
+	key(KEY_Z, true, true)
+	await frame()
+	check(editor.drafts[0] == linked, "alternate keyboard redo")
+	click("weave:undo")
+	await frame()
+	click("weave:filter:0")
+	await frame()
+	check(editor.drafts[0] == loose and game.run.snapshot() == before, "all canvas edits are local")
+
+
 func _book() -> void:
 	var run = game.run
 	var editor = game.expedition.killer
@@ -143,13 +399,69 @@ func _book() -> void:
 	await frame("book-four")
 	check(editor.mode == "book" and paper.shows("共 4 式") and paper.shows("替换二式"), "fourth move has three destinations")
 	check(run.custom_recipes == active and run.weave_reserve[0].recipe == fourth and editor.drafts[2] == active[2], "store without swapping")
+	run.weave_reserve[0].mastery = 5
+	var stored: Dictionary = run.snapshot()
+	click("weave:show:1")
+	await frame()
+	click("weave:guide:0")
+	await frame()
+	click("weave:inspect:炎霜")
+	await frame("book-guide")
+	check(editor.guide.from_book and paper.shows("回招库") and paper.shows("定位第 3 击"), "guide shows the selected book entry, not the draft")
+	click("weave:locate")
+	await frame("book-located")
+	check(editor.mode == "book" and editor.book.index == 1 and editor.step_index == 2 and editor.selected == 3 \
+		and editor.detail_page > 0 and paper.shows("冰火相激"), "jump to a link on the second detail page")
+	click("weave:detail:0")
+	await frame()
+	check(editor.detail_page == 0 and editor.guided_link == "", "manual paging releases link focus")
+	click("weave:guide:0")
+	await frame()
+	click("weave:guide:1")
+	await frame()
+	key(KEY_ESCAPE)
+	await frame()
+	check(editor.mode == "book" and editor.book.index == 1 and editor.slot == 2 and run.snapshot() == stored, "Esc restores the selected book entry")
+	click("weave:show:3")
+	await frame()
+	click("weave:guide:0")
+	await frame()
+	click("weave:inspect:炎风")
+	await frame()
+	click("weave:trial")
+	await frame()
+	check(editor.mode == "edit" and editor.slot == 2 and editor.drafts[2].ids.has(TIME) and editor.drafts[2].ids.has(WIND) \
+		and editor.guided_link == "风助火势" and run.snapshot() == stored, "extend the reserve in a draft without touching the book")
+	click("weave:undo")
+	await frame()
+	check(editor.drafts[2] == active[2], "undo reserve trial restores destination draft")
+	click("weave:book")
+	await frame()
+	click("weave:copy")
+	await frame("copied")
+	check(editor.drafts[2] == fourth and editor.mode == "edit" and paper.shows("熟稔 · 5") \
+		and not button("weave:store").enabled and button("weave:save").enabled, "copy previews reserve mastery, no duplicate store")
+	click("weave:overview")
+	await frame("comparison")
+	check(paper.shows("每元直伤") and paper.shows("对照三式") and paper.shows("再成招 10 次"), "compare to current slot")
+	click("weave:compare:0")
+	await frame()
+	check(paper.shows("触发直伤") and paper.shows("超时直伤") and editor.slot == 2, "compare to ambush without changing target")
+	click("weave:step:1")
+	await frame()
+	check(not editor.overview and paper.shows("预计首伤"), "strike returns from comparison")
+	click("weave:undo")
+	await frame()
+	check(editor.drafts[2] == active[2] and run.snapshot() == stored, "undo copy never touches the book")
+	click("weave:book")
+	await frame()
 	click("weave:pick:1")
 	await frame()
 	check(editor.selected == 1 and paper.shows("连催") and button("weave:port:1").is_empty(), "inspect library graph without editing")
 	click("weave:equip:1")
 	await frame("book-swapped")
 	check(run.custom_recipes == [active[0], fourth, active[2]] and run.weave_reserve[0].recipe == active[1], "swap only chosen slot")
-	check(editor.drafts[1] == fourth and run.killer_moves[1].steps[0].repeat, "editor and combat see the replacement")
+	check(editor.drafts[1] == fourth and run.killer_moves[1].steps[0].repeat and run.weave_mastery[1] == 5, "editor and combat see the replacement")
 	click("weave:unequip")
 	await frame()
 	check(run.custom_recipes[1].is_empty() and run.weave_reserve.size() == 2 and paper.shows("编入二式"), "free a slot without forgetting")
@@ -212,9 +524,11 @@ func _book() -> void:
 	await frame()
 	blocked = run.snapshot()
 	game.on_action("weave:equip:2")
+	game.on_action("weave:copy")
 	game.on_action("weave:discard")
 	game.on_action("weave:discard")
-	check(not button("weave:equip:2").enabled and run.snapshot() == blocked, "pending perk prevents lineup changes")
+	check(not button("weave:equip:2").enabled and button("weave:copy").is_empty() \
+		and editor.mode == "book" and run.snapshot() == blocked, "pending perk prevents lineup changes")
 	run.pending_perk_pick = false
 	key(KEY_ESCAPE)
 	await frame()
@@ -273,15 +587,25 @@ func _run() -> void:
 	var first_pos: Vector2 = editor.canvas.point(Vector2(0.31, 0.13))
 	await add_gu(FIRE, first_pos)
 	check(editor.canvas.point(editor.drafts[0].points[0]).distance_to(first_pos) < 2, "drop Gu at paper position")
+	click("weave:suggest")
+	await frame()
+	check(FIRE in editor.drafts[0].ids and button("weave:save").enabled, "suggest around a chosen Gu")
+	click("weave:undo")
+	await frame()
 	await add_gu(WIND)
 	check(paper.shows("未接入") and not button("weave:save").enabled, "disconnected Gu")
+	await _assists()
 	await wire(0, 1)
 	check(paper.shows("后还需连接出手蛊") and not button("weave:save").enabled, "trailing buff warning")
 	await wire(0, 1)
 	click("weave:port:1")
 	await frame()
+	click("weave:filter:1")
+	await frame()
 	check(editor.source == 1, "tap output to connect")
 	click("weave:pick:0")
+	await frame()
+	click("weave:filter:0")
 	await frame()
 	check(paper.shows("风助火势") and button("weave:save").enabled, "tap input activates link")
 	await wire(0, 1)
@@ -312,6 +636,9 @@ func _run() -> void:
 	click("weave:arrange")
 	await frame("sequence")
 	check(paper.shows("冲刺") and button("weave:save").enabled, "delayed branch")
+	click("weave:overview")
+	await frame("overview")
+	check(paper.shows("超时直伤") and paper.shows("未上阵") and paper.shows("3 击"), "ambush overview before first save")
 	click("weave:slot:1")
 	await frame()
 	check(editor.drafts[1].ids.is_empty() and run.snapshot() == before, "separate drafts")
@@ -372,6 +699,23 @@ func _run() -> void:
 	click("weave:save")
 	await frame()
 	check(run.killer_moves[1].steps.size() == 3 and run.custom_recipes[1].edges.size() == 7, "saved topology")
+	game.on_action("weave:edge:0:1")
+	await frame()
+	var rows: Array = ui.buttons.filter(func(b): return b.action.begins_with("weave:add:"))
+	check(paper.shows("蛊位已满") and not rows.is_empty() and rows.all(func(b): return not b.enabled) \
+		and button("weave:remove").enabled, "at capacity an arrow can still be cut")
+	game.on_action("weave:splice:%s:0:1" % TIME)
+	await frame()
+	check(editor.drafts[1] == run.custom_recipes[1], "cannot insert a seventh Gu")
+	click("weave:pick:4")
+	await frame()
+	click("weave:replace")
+	await frame()
+	check(editor.replacing == 4 and editor.drafts[1].ids.size() == run.WEAVE.capacity(run), "can replace at capacity")
+	await add_gu(TIME)
+	check(editor.drafts[1].ids[4] == TIME and not button("weave:save").enabled and run.custom_recipes[1].ids[4] == THUNDER, "bad replacement leaves slot unchanged")
+	click("weave:undo")
+	await frame()
 	await _book()
 	click("weave:guide:0")
 	await frame("active-guide")
@@ -385,6 +729,12 @@ func _run() -> void:
 		await frame("960-" + preset)
 		click("weave:book")
 		await frame("book-960-" + preset)
+		click("weave:guide:0")
+		await frame()
+		click("weave:inspect:炎霜雷")
+		await frame("guide-960-" + preset)
+		key(KEY_ESCAPE)
+		await frame()
 		key(KEY_ESCAPE)
 		await frame()
 	root.size = Vector2i(1366, 768)
@@ -400,6 +750,27 @@ func _run() -> void:
 	click("weave:forge")
 	await frame("single")
 	check(run.custom_killer_moves.size() == 1 and run.custom_killer_moves[0].has_control and run.custom_killer_moves[0].morphology == "ring", "main single-core builder")
+	var kid: String = run.custom_killer_moves[0].id
+	run.km_cooldowns[kid] = 3.5
+	run.record_custom_km_cast(kid, false)
+	check(not button("weave:forge").enabled, "unchanged recipe cannot create extra copies")
+	click("weave:clear")
+	await frame()
+	click("weave:load")
+	await frame()
+	check(editor.forge.editing_id == kid and editor.forge.graph.roles == ["control"] and editor.forge.morph == "ring", "load existing single-core recipe")
+	click("weave:role")
+	await frame()
+	key(KEY_Z, true)
+	await frame()
+	check(not button("weave:forge").enabled and editor.forge.graph.roles == ["control"], "single-core undo")
+	click("weave:redo")
+	await frame("single-modified")
+	check(paper.shows("更新单核式") and run.custom_killer_moves[0].has_control, "stage changes without altering original")
+	click("weave:forge")
+	await frame()
+	check(run.custom_killer_moves.size() == 1 and run.custom_killer_moves[0].id == kid and run.custom_killer_moves[0].has_morph \
+		and run.custom_killer_moves[0].mastery_casts == 1 and run.km_cooldowns[kid] == 3.5, "update in place without resetting cooldown")
 	click("weave:rename")
 	await frame()
 	click("weave:delete")
@@ -408,6 +779,15 @@ func _run() -> void:
 	click("weave:delete")
 	await frame()
 	check(run.custom_killer_moves.is_empty(), "single-core removal")
+	click("weave:forge")
+	await frame()
+	click("weave:clear")
+	await frame()
+	await add_gu(ICE)
+	run.pending_perk_pick = true
+	await frame("single-locked")
+	check(paper.shows("变阵扩展") and editor.forge.graph.ids == [ICE] and not button("weave:load").enabled, "show saved single-core, keep unfinished draft private")
+	run.pending_perk_pick = false
 	click("weave:slot:1")
 	await frame()
 	click("weave:forget")
@@ -450,6 +830,20 @@ func _run() -> void:
 	game.on_action("weave:auto")
 	game.on_action("weave:clear")
 	check(game.study_page == "killer" and paper.shows("只读查阅") and not button("weave:clear").enabled, "combat scroll is read only")
+	var battle_editor = game.expedition.killer
+	var battle_drafts: Array = battle_editor.drafts.duplicate(true)
+	game.on_action("weave:splice:%s:1:0" % THUNDER)
+	click("weave:guide:0")
+	await frame()
+	click("weave:inspect:炎霜")
+	await frame("guide-read-only")
+	check(paper.shows("只读查阅") and not button("weave:trial").enabled, "battle guide skips suggestions")
+	game.on_action("weave:trial")
+	click("weave:inspect:炎风")
+	await frame()
+	click("weave:locate")
+	await frame()
+	check(battle_editor.mode == "edit" and battle_editor.drafts == battle_drafts and paper.shows("风助火势"), "battle can locate without touching drafts")
 	click("weave:book")
 	await frame("book-read-only")
 	check(not button("weave:equip:0").enabled and not button("weave:discard").enabled, "battle reserve is read only")
@@ -460,6 +854,11 @@ func _run() -> void:
 	await frame()
 	check(not button("weave:unequip").enabled, "cannot unload during battle")
 	game.on_action("weave:unequip")
+	click("weave:single:0")
+	await frame("single-read-only")
+	check(paper.shows("只读查阅") and paper.shows("变阵扩展") and not button("weave:forge").enabled, "inspect saved single-core in battle")
+	for cmd in ["weave:load", "weave:delete", "weave:delete", "weave:role", "weave:forge", "weave:replace", "weave:undo"]:
+		game.on_action(cmd)
 	key(KEY_ESCAPE)
 	await frame()
 	check(game.run.snapshot() == combat_before and not ui._battle_active(), "hidden and synthetic combat changes blocked")

@@ -1,0 +1,58 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+SCRIPT ERROR: Parse Error: Too many arguments for "settle()" call. Expected at most 2 but received 5.
+   at: GDScript::reload (res://rules/growth/integration/session.gd:584)
+SCRIPT ERROR: Compile Error: Failed to compile depended scripts.
+   at: GDScript::reload (res://app/growth/integration/controller.gd:0)
+SCRIPT ERROR: Compile Error: Failed to compile depended scripts.
+   at: GDScript::reload (res://app/main.gd:0)
+ERROR: Failed to load script "res://app/main.gd" with error "Compilation failed".
+   at: load (modules/gdscript/gdscript_resource_format.cpp:50)
+ROOMS_Q saves=C:/Users/ADMINI~1/AppData/Local/Temp/opencode/growth-rooms-Q-0ho6uym_/growth_rooms_journey/Godot/app_userdata/GuWorld/rooms-Q-23356-3217497/
+SCRIPT ERROR: Invalid call. Nonexistent function 'new' in base 'GDScript'.
+   at: run (res://tests/growth_rooms_acceptance/contracts.gd:30)
+   GDScript backtrace (most recent call first):
+       [0] run (res://tests/growth_rooms_acceptance/contracts.gd:30)
+       [1] _run (res://tests/growth_rooms_journey.gd:427)
+SCRIPT ERROR: Invalid call. Nonexistent function 'new' in base 'GDScript'.
+   at: _open (res://tests/growth_rooms_journey.gd:182)
+   GDScript backtrace (most recent call first):
+       [0] _open (res://tests/growth_rooms_journey.gd:182)
+BLOCKED v1 prerequisites; no dependent steps credited
+SCRIPT ERROR: Invalid call. Nonexistent function 'new' in base 'GDScript'.
+   at: open (res://app/growth/integration/controller.gd:40)
+   GDScript backtrace (most recent call first):
+       [0] open (res://app/growth/integration/controller.gd:40)
+       [1] _act (res://app/main.gd:398)
+       [2] handle_key (res://app/hub/hub_controller.gd:148)
+       [3] _input (res://app/main.gd:707)
+       [4] _key (res://tests/growth_rooms_journey.gd:65)
+       [5] _portal (res://tests/growth_rooms_journey.gd:160)
+       [6] _open (res://tests/growth_rooms_journey.gd:187)
+FAIL well hub E -> growth slots
+BLOCKED well prerequisites; no dependent steps credited
+SCRIPT ERROR: Invalid call. Nonexistent function 'new' in base 'GDScript'.
+   at: open (res://app/growth/integration/controller.gd:40)
+   GDScript backtrace (most recent call first):
+       [0] open (res://app/growth/integration/controller.gd:40)
+       [1] _act (res://app/main.gd:398)
+       [2] handle_key (res://app/hub/hub_controller.gd:148)
+       [3] _input (res://app/main.gd:707)
+       [4] _key (res://tests/growth_rooms_journey.gd:65)
+       [5] _portal (res://tests/growth_rooms_journey.gd:160)
+       [6] _open (res://tests/growth_rooms_journey.gd:187)
+FAIL relic hub E -> growth slots
+BLOCKED relic prerequisites; no dependent steps credited
+SCRIPT ERROR: Invalid call. Nonexistent function 'new' in base 'GDScript'.
+   at: open (res://app/growth/integration/controller.gd:40)
+   GDScript backtrace (most recent call first):
+       [0] open (res://app/growth/integration/controller.gd:40)
+       [1] _act (res://app/main.gd:398)
+       [2] handle_key (res://app/hub/hub_controller.gd:148)
+       [3] _input (res://app/main.gd:707)
+       [4] _key (res://tests/growth_rooms_journey.gd:65)
+       [5] _portal (res://tests/growth_rooms_journey.gd:160)
+       [6] _open (res://tests/growth_rooms_journey.gd:187)
+FAIL mine hub E -> growth slots
+BLOCKED mine prerequisites; no dependent steps credited
+GROWTH_ROOMS_JOURNEY checks=16 failures=3

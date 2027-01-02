@@ -153,6 +153,9 @@ var weave_mastery := [0, 0, 0]
 # Only equipped recipes own combat slots. Each other formula occurs once
 # in the reserve, together with the mastery earned by that formula.
 var weave_reserve := []
+# Includes suspended slots: losing a component must not let the player
+# equip an equivalent formula which would collide on reacquisition.
+var _weave_signatures := [[], [], []]
 var km_cooldowns: Dictionary = {}
 var auto_cast_km := true
 
@@ -818,12 +821,38 @@ func _matches_requirements(req_list: Array, w_counts: Dictionary, max_w_rank: Di
 
 
 func _reserved_index(key: Array) -> int:
-	return weave_reserve.find_custom(func(entry): return WEAVE.recipe_key(entry.recipe) == key)
+	for i in weave_reserve.size():
+		var recipe: Variant = weave_reserve[i].recipe
+		# Most entries use different Gu. Avoid copying and sorting all of
+		# their wires on every lookup of an editor draft.
+		if recipe is Dictionary and (key.is_empty() or not key[0] is Array or key[0] != recipe.ids):
+			continue
+		if WEAVE.recipe_key(recipe) == key:
+			return i
+	return -1
+
+
+func weave_entry_for(recipe: Variant) -> Dictionary:
+	var key := WEAVE.recipe_key(recipe)
+	for i in WEAVE.SLOTS:
+		if not custom_recipes[i].is_empty() and WEAVE.recipe_key(custom_recipes[i]) == key:
+			return {"slot": i, "mastery": weave_mastery[i]}
+	var index := _reserved_index(key)
+	if index >= 0:
+		return {"index": index, "mastery": weave_reserve[index].mastery}
+	return {}
+
+
+func equivalent_weave_slot(signature: Array, skip: int) -> int:
+	if not signature.is_empty():
+		for i in WEAVE.SLOTS:
+			if i != skip and _weave_signatures[i] == signature:
+				return i
+	return -1
 
 
 func has_weave_recipe(recipe: Variant) -> bool:
-	var key := WEAVE.recipe_key(recipe)
-	return custom_recipes.any(func(active): return WEAVE.recipe_key(active) == key) or _reserved_index(key) >= 0
+	return not weave_entry_for(recipe).is_empty()
 
 
 func store_killer_move(recipe: Variant) -> String:
@@ -855,16 +884,12 @@ func _equip_weave(slot: int, recipe: Variant, index: int) -> String:
 	# Drawing a stored formula again is equivalent to taking it from the book.
 	# Validate before moving either recipe, and leave slot cooldowns untouched.
 	var key := WEAVE.recipe_key(recipe)
-	if index < 0:
-		index = _reserved_index(key)
-	var mastery := 0
-	if index >= 0:
-		mastery = weave_reserve.pop_at(index).mastery
-	if WEAVE.recipe_key(custom_recipes[slot]) == key:
-		mastery = weave_mastery[slot]
-	elif not custom_recipes[slot].is_empty():
+	var entry := weave_entry_for(recipe) if index < 0 else {"index": index, "mastery": weave_reserve[index].mastery}
+	if entry.has("index"):
+		weave_reserve.remove_at(entry.index)
+	if WEAVE.recipe_key(custom_recipes[slot]) != key and not custom_recipes[slot].is_empty():
 		_stow_weave(slot)
-	weave_mastery[slot] = mastery
+	weave_mastery[slot] = entry.get("mastery", 0)
 	custom_recipes[slot] = WEAVE.copy_recipe(recipe)
 	refresh_killer_moves(false)
 	add_log("杀招上阵 · %s" % plan.name)
@@ -915,10 +940,14 @@ func refresh_killer_moves(announce := true) -> void:
 	# Retain incomplete formulas in the book. Equipped, complete ones get the
 	# first hotkeys, followed by every unlocked inherited move as before.
 	for i in WEAVE.SLOTS:
+		_weave_signatures[i] = []
 		if custom_recipes[i].is_empty():
 			continue
-		var plan := WEAVE.build(self, i, custom_recipes[i])
-		if plan.error == "" and _matches_requirements(plan.required_gu, w_counts, max_w_rank) \
+		var plan := WEAVE.build(self, i, custom_recipes[i], false)
+		if plan.error != "":
+			continue
+		_weave_signatures[i] = plan.signature
+		if plan.ids.size() <= WEAVE.capacity(self) and _matches_requirements(plan.required_gu, w_counts, max_w_rank) \
 				and (not plan.get("graph", false) or WEAVE.GRAPH.restriction(self, plan) == ""):
 			killer_moves.append(plan)
 			if not km_cooldowns.has(plan.id):
@@ -955,9 +984,8 @@ func refresh_killer_moves(announce := true) -> void:
 
 
 func can_activate_killer_move(km: Dictionary) -> bool:
-	if km.get("graph", false):
-		if WEAVE.GRAPH.restriction(self, km) != "":
-			return false
+	if km.get("woven", false):
+		return WEAVE.requirements_blocker(self, km) == ""
 	elif bool(km.get("is_custom", false)):
 		return bool(km.get("active", false)) and bool(CUSTOM_KM.validate_and_preview(self, km, {}, true, true).ok)
 	var usable := {}
@@ -984,8 +1012,8 @@ func _new_custom_id() -> String:
 	return ""
 
 
-func save_custom_km(draft: Dictionary) -> Dictionary:
-	var prev := CUSTOM_KM.validate_and_preview(self, draft)
+func save_custom_km(draft: Dictionary, require_active := false) -> Dictionary:
+	var prev := CUSTOM_KM.validate_and_preview(self, draft, {}, require_active)
 	if not bool(prev["ok"]):
 		return prev
 	var km: Dictionary = prev["km"]

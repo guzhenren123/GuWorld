@@ -21,6 +21,8 @@ static func tick_enemy_shockwaves(sim, dt: float) -> void:
 		var center: Vector2 = wave["pos"]
 		var dist := center.distance_to(ppos)
 		if dist >= inner - 12.0 and dist <= minf(outer + 12.0, reach):
+			if sim.get("growth_frame") != null and not sim.growth_frame.segment(center, ppos).wall.is_empty():
+				continue
 			wave["spent"] = true
 			if float(sim.invuln_timer) <= 0.0:
 				sim._hurt_player(int(wave["dmg"]), center)
@@ -37,6 +39,7 @@ static func tick_projectiles(sim, dt: float) -> void:
 	var pillars: Array = sim.event_state.get("pillars", [])
 	var ppos: Vector2 = sim.player_pos
 	var hits: Array = []
+	var field = sim.get("growth_frame")
 	for i in range(projectiles.size() - 1, -1, -1):
 		var p: Dictionary = projectiles[i]
 		if bool(p["boomerang"]) and float(p["dist_left"]) < float(p["max_dist"]) * 0.45 and not bool(p["returning"]):
@@ -67,6 +70,12 @@ static func tick_projectiles(sim, dt: float) -> void:
 		var travel := minf(speed * dt, float(p["dist_left"]))
 		var direction := velocity / speed
 		var dest := from + direction * travel
+		var wall := {}
+		if field != null:
+			var clip: Dictionary = field.segment(from, dest)
+			dest = clip.to
+			wall = clip.wall
+			travel = from.distance_to(dest)
 		p["pos"] = dest
 		p["dist_left"] = float(p["dist_left"]) - travel
 
@@ -89,6 +98,8 @@ static func tick_projectiles(sim, dt: float) -> void:
 				continue
 			var entry := segment_entry(from, direction, travel, center, radius)
 			if entry < INF:
+				if field != null and not field.segment(from, center).wall.is_empty():
+					continue
 				hits.append({"entry": entry, "enemy": e})
 		for pillar in pillars:
 			if not bool(pillar["alive"]):
@@ -115,6 +126,9 @@ static func tick_projectiles(sim, dt: float) -> void:
 			var e: Dictionary = hit["enemy"]
 			if float(e["hp"]) <= 0.0:
 				continue
+			if field != null and int(p["piercing"]) <= 0:
+				p.pos = impact
+				wall = {}
 			hit_uids.append(e["uid"])
 			var contact := {"position": impact, "direction": direction, "texture": p["hit_tex"]}
 			var wopts: Dictionary = p.get("wopts", {})
@@ -137,7 +151,9 @@ static func tick_projectiles(sim, dt: float) -> void:
 			else:
 				consumed = true
 				break
-		if consumed or not bounds.has_point(p["pos"]) or float(p["dist_left"]) <= 0.0:
+		if consumed or not wall.is_empty() or (field == null and not bounds.has_point(p["pos"])) or float(p["dist_left"]) <= 0.0:
+			if field != null:
+				field.contact(p.pos, wall, p.path if p.path in ["ice", "lightning"] else "basic")
 			trigger_proj_on_end(sim, p)
 			projectiles.remove_at(i)
 
@@ -164,6 +180,7 @@ static func segment_entry(from: Vector2, direction: Vector2, length: float, cent
 
 static func tick_enemy_shots(sim, dt: float) -> void:
 	var shots: Array = sim.enemy_shots
+	var field = sim.get("growth_frame")
 	var bounds: Rect2 = sim.arena_rect
 	var ppos: Vector2 = sim.player_pos
 	for i in range(shots.size() - 1, -1, -1):
@@ -172,13 +189,22 @@ static func tick_enemy_shots(sim, dt: float) -> void:
 		var vel: Vector2 = s["vel"]
 		var spd := vel.length()
 		var dest := from + vel * dt
+		var blocked := false
+		if field != null:
+			var clip: Dictionary = field.segment(from, dest)
+			dest = clip.to
+			blocked = not clip.wall.is_empty()
 		s["pos"] = dest
 		s["left"] = float(s["left"]) - dt
-		if float(s["left"]) <= 0.0 or not bounds.has_point(dest):
+		if float(s["left"]) <= 0.0 or (field == null and not bounds.has_point(dest)):
 			shots.remove_at(i)
 			continue
 		var dir := vel / maxf(1.0, spd)
-		var travel := spd * dt
+		var travel := spd * dt if field == null else from.distance_to(dest)
+		if field != null and from.distance_to(ppos) <= travel + 34.0 and not field.segment(from, ppos).wall.is_empty():
+			if blocked:
+				shots.remove_at(i)
+			continue
 		if float(sim.dash_timer) > 0.0 and segment_entry(from, dir, travel, ppos, 34.0) < INF:
 			sim.perfect_dash_count = int(sim.perfect_dash_count) + 1
 			sim.combo_count = int(sim.combo_count) + 2
@@ -198,6 +224,8 @@ static func tick_enemy_shots(sim, dt: float) -> void:
 				sim._hurt_player(maxi(1, int(s["dmg"])), ppos - dir * 18.0, true)
 				if bool(sim.player_dead) or shots.size() != remaining:
 					return
+		elif blocked:
+			shots.remove_at(i)
 
 
 static func tick_zone_hazards(sim, dt: float) -> void:
@@ -331,6 +359,8 @@ static func has_melee_target(sim, dir: Vector2, radius: float, spread := 0.0) ->
 	var ppos: Vector2 = sim.player_pos
 	for e in sim.enemies:
 		if float(e["hp"]) > 0.0 and in_melee_arc(ppos, aim, radius, e["pos"], min_dot):
+			if sim.get("growth_frame") != null and not sim.growth_frame.segment(ppos, e.pos).wall.is_empty():
+				continue
 			return true
 	for pillar in sim.event_state.get("pillars", []):
 		if bool(pillar["alive"]) and in_melee_arc(ppos, aim, radius, pillar["pos"], min_dot):

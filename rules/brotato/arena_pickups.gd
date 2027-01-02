@@ -28,7 +28,7 @@ static func tick_pickups(sim, dt: float) -> void:
 			var kind := str(pk["kind"])
 			var val := int(pk["val"])
 			if kind == "gold":
-				collect_gold(sim, val)
+				sim._collect_gold(val)
 				show_gold_pickup(sim, val)
 			elif kind == "rough":
 				(run.rough_stones as Array).append(pk["stone"])

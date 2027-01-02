@@ -1,0 +1,41 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+ROOMS_Q saves=C:/Users/Administrator/AppData/Local/Temp/opencode/Q-A-994aca66/baseline-full/Godot/app_userdata/GuWorld/rooms-Q-10444-3041843/
+FAIL X0 Q01 controlled well RM.inspect -> unsupported
+FAIL X0 Q01 controlled outside RM.inspect -> unsupported
+FAIL X0 Q02 controlled gap RM.inspect -> unsupported
+FAIL X0 Q03 controlled fork RM.inspect -> unsupported
+OPEN v1 seed=0 v=1 actor=character_ri_fang_yuan_proto gu=weapon_ri_moon_blade difficulty=standard pos={ "band": 3, "x": 352.0, "y": 224.0 } hint=
+TRACE v1 seed=0 t=0 key F gate=D4:M attempt=0 site=D3 xy=(352.0, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE v1 seed=0 t=0 hold S gate=D4:M attempt=0 site=D4 xy=(352.0, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE v1 seed=0 t=18 hold  gate=D4:M attempt=0 site=D4 xy=(352.0, 288.5001) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE v1 seed=0 t=18 arrive (5, 4) gate=D4:M attempt=0 site=D4 xy=(352.0, 288.5001) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE v1 seed=0 t=18 hold D gate=D4:M attempt=0 site=D4 xy=(352.0, 288.5001) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE v1 seed=0 t=143 hold  gate=D4:M attempt=0 site=D4 xy=(799.9155, 288.5001) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE v1 seed=0 t=143 arrive (12, 4) gate=D4:M attempt=0 site=D4 xy=(799.9155, 288.5001) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE v1 seed=0 t=143 hold S gate=D4:M attempt=0 site=D4 xy=(799.9155, 288.5001) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE v1 seed=0 t=214 hold  gate=D4:M attempt=0 site=D4 xy=(799.9155, 542.9172) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE v1 seed=0 t=214 arrive (12, 8) gate=D4:M attempt=0 site=D4 xy=(799.9155, 542.9172) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE v1 seed=0 t=214 hold D gate=D4:M attempt=0 site=D4 xy=(799.9155, 542.9172) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE v1 seed=0 t=234 hold  gate=D4:M attempt=1 site=D4 xy=(865.0262, 542.9172) hp=15.0 active 2+0 kills=0 gold=30 mortal=2
+TRACE v1 seed=0 t=234 arrive (13, 8) gate=D4:M attempt=1 site=D4 xy=(865.0262, 542.9172) hp=15.0 active 2+0 kills=0 gold=30 mortal=2
+TRACE v1 seed=0 t=235 key F5 gate=D4:M attempt=1 site=D4 xy=(867.6651, 542.9172) hp=15.0 active 2+0 kills=0 gold=30 mortal=2
+TRACE v1 seed=0 t=235 key Escape gate=D4:M attempt=1 site=D4 xy=(867.6651, 542.9172) hp=15.0 active 2+0 kills=0 gold=30 mortal=2
+TRACE v1 seed=0 t=235 resumed gate=D4:M attempt=1 site=D4 xy=(867.6651, 542.9172) hp=15.0 active 2+0 kills=0 gold=30 mortal=2
+COMPLETE v1
+OPEN well seed=0 v=1 actor=character_ri_fang_yuan_proto gu=weapon_ri_moon_blade difficulty=standard pos={ "band": 3, "x": 352.0, "y": 224.0 } hint=
+FAIL well Q01 default Enter -> v2 qingmao + rooms; got { "schema": 1, "character_id": "river-000001", "seed": 0, "generator_version": 1, "tick": 0 }
+TRACE well seed=0 t=0 failure gate=c1.r01.a:gate attempt=0 site=D3 xy=(352.0, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+BEFORE C:/Users/Administrator/AppData/Local/Temp/opencode/Q-A-994aca66/baseline-full/Godot/app_userdata/GuWorld/rooms-Q-10444-3041843/well/before-5.var
+BLOCKED well prerequisites; no dependent steps credited
+OPEN relic seed=0 v=1 actor=character_ri_fang_yuan_proto gu=weapon_ri_moon_blade difficulty=standard pos={ "band": 3, "x": 352.0, "y": 224.0 } hint=
+FAIL relic Q01 default Enter -> v2 qingmao + rooms; got { "schema": 1, "character_id": "river-000001", "seed": 0, "generator_version": 1, "tick": 0 }
+TRACE relic seed=0 t=0 failure gate=c1.r01.a:gate attempt=0 site=D3 xy=(352.0, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+BEFORE C:/Users/Administrator/AppData/Local/Temp/opencode/Q-A-994aca66/baseline-full/Godot/app_userdata/GuWorld/rooms-Q-10444-3041843/relic/before-6.var
+BLOCKED relic prerequisites; no dependent steps credited
+OPEN mine seed=0 v=1 actor=character_ri_fang_yuan_proto gu=weapon_ri_moon_blade difficulty=standard pos={ "band": 3, "x": 352.0, "y": 224.0 } hint=
+FAIL mine Q01 default Enter -> v2 qingmao + rooms; got { "schema": 1, "character_id": "river-000001", "seed": 0, "generator_version": 1, "tick": 0 }
+TRACE mine seed=0 t=0 failure gate=c1.r01.a:gate attempt=0 site=D3 xy=(352.0, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+BEFORE C:/Users/Administrator/AppData/Local/Temp/opencode/Q-A-994aca66/baseline-full/Godot/app_userdata/GuWorld/rooms-Q-10444-3041843/mine/before-7.var
+BLOCKED mine prerequisites; no dependent steps credited
+GROWTH_ROOMS_JOURNEY checks=52 failures=7

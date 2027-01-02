@@ -46,6 +46,10 @@ func reset() -> void:
 	move_origin = Vector2.ZERO
 	move_pos = Vector2.ZERO
 	move_vec = Vector2.ZERO
+	reset_actions()
+
+
+func reset_actions() -> void:
 	aim_touch_id = -1
 	aim_pos = Vector2.INF
 	aim_held = false

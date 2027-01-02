@@ -21,6 +21,8 @@ const DASH := "item_ri_space_focus_gu"
 const KILL := "item_ri_enslavement_focus_gu"
 const THUNDER := "item_ri_light_focus_gu"
 const Graph = preload("res://rules/brotato/weave_graph.gd")
+const Planner = preload("res://rules/brotato/weave_planner.gd")
+const Links = preload("res://rules/brotato/weave_links.gd")
 const Canon = preload("res://rules/brotato/canon_combat.gd")
 
 var defs := Catalog.new()
@@ -48,6 +50,10 @@ func _initialize() -> void:
 	_canvas_rules()
 	_canvas_combat()
 	_reserve()
+	_planner()
+	_link_guide()
+	_forecast()
+	_suspended()
 	_corrupt_jobs()
 	print("killer_weave checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures else 0)
@@ -325,6 +331,198 @@ func _trained() -> Run:
 	for id in [FIRE, ICE, WATER, WIND, TIME, SPACE, LOTUS, SPIRIT, DASH, THUNDER, KILL]:
 		run.cult.proficiency[Weave.definition(run, id).path] = 180.0
 	return run
+
+
+func _planner() -> void:
+	var run := _trained()
+	var before := run.snapshot()
+	for seed_id in ["", FIRE, ICE, WIND, DASH, SPACE, TIME, SPIRIT, LOTUS]:
+		var suggested := Planner.suggest(run, 1, seed_id)
+		check(not suggested.is_empty() and (seed_id == "" or seed_id in suggested.ids), "keep seed " + seed_id)
+		check(Weave.save_blocker(run, Weave.build(run, 1, suggested)) == "", "suggest a usable move " + seed_id)
+		check(Planner.suggest(run, 1, seed_id) == suggested, "suggest without RNG " + seed_id)
+	check(Planner.suggest(run, 0, "missing").is_empty(), "unavailable seed has no suggestion")
+	var samples := [
+		Graph.draft([WIND, FIRE], [], [Vector2.ZERO, Vector2.ONE]),
+		Graph.draft([FIRE, WIND, ICE], [[1, 0]]),
+		Graph.draft([FIRE, ICE, WATER, LOTUS]),
+		Graph.draft([WIND, TIME, FIRE, ICE], [[0, 1]]),
+		Graph.draft([FIRE, DASH, ICE, TIME], [[0, 1], [1, 3]]),
+		Graph.draft([SPACE, FIRE, WATER, ICE], [[0, 1]]),
+		Graph.draft([WIND, FIRE, ICE, WATER, THUNDER], [[0, 1], [0, 2], [1, 3], [2, 3]]),
+		Graph.draft([FIRE, KILL, ICE, LOTUS], [[1, 2]]),
+		Graph.draft([SPIRIT, FIRE, TIME, ICE, LOTUS]),
+	]
+	for g in samples:
+		var original: Dictionary = g.duplicate(true)
+		var result := Planner.complete(run, 0, g)
+		check(result.reason == "", "complete %s: %s" % [g.ids, result.reason])
+		if result.reason != "":
+			continue
+		var linked: Dictionary = result.graph
+		check(g == original and g.ids == linked.ids and g.points == linked.points, "same Gu, positions and immutable input")
+		check(g.edges.all(func(e): return e in linked.edges), "keep manual arrows")
+		check(Weave.save_blocker(run, Weave.build(run, 0, linked)) == "", "completion passes real compiler")
+		check(Planner.complete(run, 0, g) == result and not Planner.complete(run, 0, linked).has("graph"), "deterministic and idempotent")
+		linked.edges.clear()
+		check(g == original, "independent completion")
+	for bad in [Graph.draft(), Graph.draft([FIRE]), Graph.draft([FIRE, FIRE]), Graph.draft([WIND, TIME]),
+			Graph.draft([WIND, FIRE], [[1, 0]]), Graph.draft([FIRE, SPACE]), Graph.draft([KILL, FIRE]),
+			Graph.draft([FIRE, ICE, DASH, KILL]), Graph.draft([FIRE, ICE], [[0, 1], [1, 0]]),
+			Graph.draft([FIRE, ICE], [[1, 100]]), Graph.draft([FIRE, ICE], [], [Vector2.INF, Vector2.ONE]),
+			{"v": [], "ids": [FIRE, ICE]}, {"v": 2, "ids": [], "edges": 2}]:
+		var original: Dictionary = bad.duplicate(true)
+		var failure := Planner.complete(run, 0, bad)
+		check(failure.reason != "" and not failure.has("graph") and bad == original, "failed completion is atomic")
+	var wire := Graph.draft([WIND, FIRE, ICE], [[0, 1], [1, 2]])
+	check(Graph.wire_action(wire, 0, 1) == "disconnect" and Graph.wire_action(wire, 2, 0) == "cycle" \
+		and Graph.wire_action(wire, 0, 2) == "connect" and Graph.wire_action(wire, -1, 1) == "invalid", "wire preview matches action")
+	check(run.snapshot() == before, "editing aids do not change save or simulation")
+	run.cult.proficiency.flame = 1.0
+	check("101" in Planner.complete(run, 0, samples[0]).reason, "completion respects actual proficiency")
+	run.cult.proficiency.flame = 180.0
+	run.soul.value = 10.0
+	var one := Planner.complete(run, 0, Graph.draft([FIRE, SPACE, ICE]))
+	check(one.reason == "" and Weave.build(run, 0, one.graph).minds == 1, "automatic parallel with one mind")
+	check(run.remove_item(WIND) and "未持有" in Planner.complete(run, 1, samples[0]).reason, "suspended Gu cannot be auto-wired")
+
+
+func _link_guide() -> void:
+	var run := _trained()
+	var base := Graph.draft([WIND, FIRE], [[0, 1]], [Vector2.ZERO, Vector2.ONE])
+	var original := base.duplicate(true)
+	var before := run.snapshot()
+	var result := Links.suggest(run, 1, base, "炎霜雷")
+	var first: Dictionary = result.offers.front()
+	check(result.reason == "" and first.keep and first.graph.ids.slice(0, 2) == base.ids \
+		and [0, 1] in first.graph.edges and first.step == 1, "extend an existing formula to reach a triad")
+	check(result.offers.size() >= 2, "more than one way to trigger the triad")
+	check(Links.suggest(run, 1, base, "炎霜雷") == result, "repeat selection is deterministic")
+	var plan := Weave.build(run, 1, first.graph)
+	check(Weave.save_blocker(run, plan) == "" and Links.strike(plan, Weave.TRIADS["炎霜雷"]) == first.step, "real strike carries selected link")
+	first.graph.ids.clear()
+	first.graph.edges.clear()
+	check(base == original and run.snapshot() == before and not result.offers[1].graph.ids.is_empty(), "guide does not share draft storage or change the run")
+	var loose := Graph.draft([WIND, TIME], [[0, 1]])
+	var bridged: Dictionary = Links.suggest(run, 1, loose, "炎霜").offers.front()
+	plan = Weave.build(run, 1, bridged.graph)
+	check(bridged.keep and [0, 1] in bridged.graph.edges and plan.steps[bridged.step].repeat \
+		and WIND in plan.steps[bridged.step].sources and Weave.LINKS["炎霜"] in plan.steps[bridged.step].links, \
+		"an unfinished support branch connects to the target strike without losing its arrow")
+	var extra: Dictionary = Links.suggest(run, 1, Graph.draft([WIND, FIRE]), "炎霜").offers.front()
+	check(extra.keep and extra.graph.ids.slice(0, 2) == [WIND, FIRE] and extra.graph.edges.size() == 2, "use loose Gu picked before wiring")
+	check("缺音" in Links.suggest(run, 0, base, "雷音").reason, "repeat operator cannot supply a nature")
+	var examples := Links.examples(run, Links.pool(run, []), "雷音")
+	check(examples.size() == 2 and examples[0] == THUNDER and Weave.nature(run, examples[1]) == "音" \
+		and examples[1] not in Weave.OPERATORS and Weave.availability(run, examples[1]) != "", "show an obtainable example without borrowing it")
+	check(not Links.suggest(run, 0, base, "bad").has("offers") and not Links.suggest(run, -1, base, "炎霜").has("offers") \
+		and not Links.suggest(run, 1, Graph.draft([FIRE, FIRE]), "炎霜").has("offers"), "invalid guide requests")
+	var ambush := Graph.draft([FIRE, DASH, ICE], [[0, 1], [1, 2]])
+	check(Links.strike(Weave.build(run, 0, ambush), Weave.LINKS["炎霜"]) < 0, "presence across an ambush is not a link")
+	result = Links.suggest(run, 0, ambush, "炎霜")
+	check(result.reason == "" and not result.offers[0].keep and result.offers[0].graph.ids.size() == 2, "offer a fresh recipe if existing wires conflict")
+	run.cult.proficiency.flame = 1.0
+	run.cult.proficiency.ice = 1.0
+	check("101" in Links.suggest(run, 0, base, "炎霜").reason, "catalog does not bypass cross-path gates")
+	run.cult.proficiency.ice = 180.0
+	check(Links.suggest(run, 0, Graph.draft(), "炎霜").offers[0].graph.ids.front() == ICE, "reverse attacks when only second core is trained")
+	run.cult.feeding = {"dormant": {"slot_1": true}}
+	check("缺霜" in Links.suggest(run, 0, base, "炎霜").reason, "dormant Gu excluded")
+	run.cult.feeding = {"dormant": {"slot_0": true, "slot_1": true}}
+	check("攻伐" in Links.suggest(run, 0, base, "雷风").reason, "helpers still require a usable core")
+
+	run = _trained()
+	run.soul.value = 1500
+	check(run.add_weapon("weapon_ri_thunder_burst") and run.remove_item(THUNDER), "three attack fixture")
+	run.cult.proficiency.lightning = 180.0
+	run.soul.value = 10
+	result = Links.suggest(run, 0, Graph.draft(), "炎霜雷")
+	check(result.reason == "" and Weave.build(run, 0, result.offers[0].graph).minds == 1 and result.offers[0].step == 2, "three attack natures join without concurrent casts")
+
+	run = _trained()
+	run.soul.value = 2500
+	for item in defs.items:
+		if Weave.eligible(run, item.id) and not defs.weapons_by_id.has(item.id) and not run.items.has(item.id):
+			run.add_item(item.id)
+	for id in Planner.inventory(run):
+		run.cult.proficiency[Weave.definition(run, id).path] = 1600.0
+	before = run.snapshot()
+	var entries := Links.catalog()
+	check(entries.size() == 30, "all link families in the guide")
+	for tag in entries:
+		result = Links.suggest(run, 2, Graph.draft(), tag)
+		check(result.reason == "", "catalog example for %s: %s" % [tag, result.reason])
+		if not result.has("offers"):
+			continue
+		check(result.offers.size() in range(1, Links.MAX_OFFERS + 1), "bounded number of options")
+		var signatures := []
+		for offer in result.offers:
+			plan = Weave.build(run, 2, offer.graph)
+			check(Weave.save_blocker(run, plan) == "" and entries[tag] in plan.steps[offer.step].links, "compiler confirms link " + tag)
+			check(plan.signature not in signatures, "variants differ in combat: " + tag)
+			signatures.append(plan.signature)
+	check(before == run.snapshot(), "full catalog leaves inventory, mastery and RNG intact")
+
+
+func _forecast() -> void:
+	# A single target stays put until both attacks and the repeat land.
+	# The ice field's later pulses and other effects do not belong to direct damage.
+	for trigger in [true, false]:
+		var run := _trained()
+		var graph := Graph.draft([FIRE, DASH, TIME, ICE], [[0, 1], [1, 2], [2, 3]])
+		check(run.record_killer_move(1, graph) == "", "forecast fixture")
+		run.weave_mastery[1] = 15
+		run.refresh_killer_moves(false)
+		var km: Dictionary = run.killer_moves.front()
+		var same := graph.duplicate(true)
+		same.edges.reverse()
+		var plan := Weave.build(run, 1, same)
+		check(plan.mastery_casts == 15, "rewiring order retains mastery in preview")
+		var sim := _arena(run)
+		var snapshot := run.snapshot()
+		sim.gu_momentum = 50.0
+		var estimate := Planner.forecast(run, plan, sim.cached_stats, 1.3)
+		check(estimate.hits == 3 and estimate.trigger == "冲刺" and estimate.direct > estimate.timeout, "ambush projection")
+		check(snapshot == run.snapshot() and not sim.weapon_runtime.has("woven_jobs"), "projection has no side effects")
+		var hp: float = sim.enemies[0].hp
+		var funds := Cult.get_equivalent_essence(run.cult)
+		check(sim.trigger_killer_move(0), "cast forecast")
+		check(is_equal_approx(run.km_cooldowns[km.id], estimate.cooldown) \
+			and is_equal_approx(funds - Cult.get_equivalent_essence(run.cult), estimate.cost) \
+			and is_equal_approx(estimate.channel, Canon.killer_move_channel_duration(run, km)), "live costs and casting time")
+		if trigger:
+			Combat.on_dash(sim)
+		else:
+			sim.elapsed = Weave.TRIGGER_WINDOW
+		Combat.tick(sim)
+		sim.elapsed += Weave.REPEAT_DELAY
+		Combat.tick(sim)
+		check(is_equal_approx(hp - float(sim.enemies[0].hp), estimate.direct if trigger else estimate.timeout), "forecast agrees with arena")
+		check(run.unequip_killer_move(1) and run.weave_entry_for(same) == {"index": 0, "mastery": 16}, "draft finds reserve mastery")
+		check(run.record_killer_move(2, same) == "" and run.weave_entry_for(graph) == {"slot": 2, "mastery": 16} \
+			and run.weave_reserve.is_empty(), "redrawing reserve preserves progression without duplicate")
+
+
+func _suspended() -> void:
+	var run := _trained()
+	var linear := [WIND, TIME, FIRE, ICE, LOTUS]
+	var second := [WIND, FIRE, DASH, ICE, LOTUS]
+	var graph := Graph.draft([WIND, FIRE, ICE, WATER, THUNDER], [[0, 1], [0, 2], [1, 3], [2, 3], [4, 3]])
+	check(run.record_killer_move(0, linear) == "" and run.store_killer_move(second) == "" \
+		and run.record_killer_move(2, graph) == "", "ranked book")
+	var plans := run.killer_moves.duplicate()
+	run.cult.zhuanshu = 1
+	check(not run.can_activate_killer_move(plans[0]) and not run.can_activate_killer_move(plans[1]), "capacity checked even on a cached plan")
+	var loaded := _run()
+	check(loaded.restore(run.snapshot()) and loaded.custom_recipes == [linear, [], graph] \
+		and loaded.weave_reserve[0].recipe == second, "over-capacity legacy and graph entries survive load")
+	var raw := loaded.snapshot()
+	check(not loaded.killer_moves.any(func(k): return k.get("woven", false)) \
+		and loaded.equip_reserved_killer_move(0, 0) != "" and loaded.snapshot() == raw, "all suspended without loss")
+	loaded.cult.zhuanshu = 4
+	loaded.refresh_killer_moves(false)
+	check(loaded.killer_moves[0].id == "woven_0" and loaded.killer_moves[1].id == "woven_2" \
+		and loaded.equip_reserved_killer_move(1, 0) == "", "raised capacity reactivates the book")
 
 
 func _reserve() -> void:

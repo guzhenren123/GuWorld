@@ -30,6 +30,34 @@ static func _migrate_liquor_clue(ref: Dictionary) -> void:
 			unlocked.append("liquor_2")
 
 
+static func _restore_single_moves(run, data: Dictionary) -> void:
+	run.custom_killer_moves.clear()
+	run._custom_km_seq = maxi(0, data.custom_km_seq) if data.get("custom_km_seq") is int else 0
+	if not data.get("custom_killer_moves") is Array:
+		return
+	var seen := {}
+	for km in run.defs.killer_moves:
+		seen[km.id] = true
+	for raw in data.custom_killer_moves:
+		if not raw is Dictionary or not raw.get("id") is String or raw.id.is_empty():
+			continue
+		# Preserve a suspended design even if an old component has been retired.
+		# A single-core save cannot supply graph flags or derived combat stats.
+		var instance := {
+			"id": raw.id, "is_custom": true, "name": str(raw.get("name", "自创杀招")),
+			"core_gu_id": str(raw.get("core_gu_id", "")), "morphology": str(raw.get("morphology", "cone")),
+			"aux_list": raw.aux_list.duplicate(true) if raw.get("aux_list") is Array else [],
+			"mastery_casts": maxi(0, raw.mastery_casts) if raw.get("mastery_casts") is int else 0,
+		}
+		if seen.has(instance.id) or instance.id.begins_with("woven_"):
+			var cd := float(run.km_cooldowns.get(instance.id, 0.0))
+			instance.id = run._new_custom_id()
+			run.km_cooldowns[instance.id] = cd
+		seen[instance.id] = true
+		run.custom_killer_moves.append(instance)
+	run._custom_km_seq = maxi(run.custom_killer_moves.size(), run._custom_km_seq)
+
+
 static func snapshot(run) -> Dictionary:
 	var out := {
 		"v": 2,
@@ -361,20 +389,7 @@ static func restore(run, raw: Variant, in_wave := false) -> bool:
 		run.roll_levelup_choices()
 	else:
 		run.levelup_choices.clear()
-	run.custom_killer_moves.clear()
-	run._custom_km_seq = maxi(0, int(d.get("custom_km_seq", 0)))
-	var seen_km := {}
-	if d.get("custom_killer_moves") is Array:
-		for ckm in d["custom_killer_moves"]:
-			if ckm is Dictionary and not str(ckm.get("id", "")).is_empty():
-				var instance: Dictionary = ckm.duplicate(true)
-				if seen_km.has(instance.id):
-					var cd := float(run.km_cooldowns.get(instance.id, 0.0))
-					instance.id = run._new_custom_id()
-					run.km_cooldowns[instance.id] = cd
-				seen_km[instance.id] = true
-				run.custom_killer_moves.append(instance)
-	run._custom_km_seq = maxi(run.custom_killer_moves.size(), run._custom_km_seq)
+	_restore_single_moves(run, d)
 	run.custom_recipes = run.WEAVE.restore_recipes(run, d.get("custom_recipes", []))
 	run.weave_mastery = [0, 0, 0]
 	if d.get("weave_mastery") is Array:

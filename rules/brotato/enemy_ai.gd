@@ -192,6 +192,7 @@ static func tick_enemies(sim, dt: float) -> void:
 	var elapsed: float = float(sim.elapsed)
 	grid.rebuild(enemies)
 	var target_pos: Vector2 = sim.stealth_decoy_pos if elapsed < float(sim.utility_veil_until) else player_pos
+	var field = sim.get("growth_frame")
 	var frame_enemies: Array = sim._frame_enemies_buf
 	frame_enemies.clear()
 	frame_enemies.append_array(enemies)
@@ -303,7 +304,12 @@ static func tick_enemies(sim, dt: float) -> void:
 		if controlled:
 			slow_factor = 0.0 if bool(e.get("control_root", false)) else minf(slow_factor, 1.0 - float(e["control_slow"]))
 		var was_charging := float(e.get("charge_t", 0.0)) > 0.0
-		var velocity := (e["pos"] as Vector2).direction_to(target_pos) * float(e["speed"]) * slow_factor if locked else enemy_attack_velocity(sim, e, target_pos, slow_factor, dt)
+		var goal := target_pos
+		if field != null and not was_charging and float(e.get("attack_windup", 0.0)) <= 0.0:
+			goal = field.waypoint(e.pos, target_pos, e.radius)
+		# A corner on the route is a steering point, never an attack target.
+		var steer := locked or not goal.is_equal_approx(target_pos)
+		var velocity := (e["pos"] as Vector2).direction_to(goal) * float(e["speed"]) * slow_factor if steer else enemy_attack_velocity(sim, e, target_pos, slow_factor, dt)
 		var kb_v: Vector2 = e.get("kb_vel", Vector2.ZERO)
 		if kb_v.length_squared() > 1.0:
 			kb_v = kb_v.move_toward(Vector2.ZERO, 960.0 * dt)
@@ -331,6 +337,8 @@ static func tick_enemies(sim, dt: float) -> void:
 			e["pos"] = ep + sep * dt * 22.0
 		var margin := maxf(26.0, my_r)
 		var clamped_pos := Vector2(clampf((e["pos"] as Vector2).x, margin, arena_rect.size.x - margin), clampf((e["pos"] as Vector2).y, margin, arena_rect.size.y - margin))
+		if field != null:
+			clamped_pos = field.sweep(prev_pos, e.pos, my_r)
 		e["pos"] = clamped_pos
 		e["vel"] = (clamped_pos - prev_pos) / maxf(0.001, dt)
 
@@ -343,6 +351,8 @@ static func tick_enemies(sim, dt: float) -> void:
 			var contact_pos := Geometry2D.get_closest_point_to_segment(player_pos, prev_pos, clamped_pos) if was_charging else clamped_pos
 			var reach := my_r + 14.0
 			if contact_pos.distance_squared_to(player_pos) <= reach * reach:
+				if field != null and not field.segment(contact_pos, player_pos).wall.is_empty():
+					continue
 				mark_enemy_attack_pose(sim, e, prev_pos.direction_to(player_pos))
 				sim._hurt_player(int(e["dmg"]), contact_pos)
 
@@ -447,9 +457,12 @@ static func fire_enemy_volley(sim, e: Dictionary, attack: String, direction: Vec
 	var shots: Array = sim.enemy_shots
 	for i in range(count):
 		var heading := direction.rotated(start_angle + float(i) * spacing)
+		var muzzle: Vector2 = pos + heading * (float(e["radius"]) + 4.0)
+		if sim.get("growth_frame") != null and not sim.growth_frame.segment(pos, muzzle).wall.is_empty():
+			continue
 		shots.append({
-			"pos": pos + heading * (float(e["radius"]) + 4.0),
-			"_draw_from": pos + heading * (float(e["radius"]) + 4.0),
+			"pos": muzzle,
+			"_draw_from": muzzle,
 			"vel": heading * speed,
 			"dmg": float(e["dmg"]),
 			"left": lifetime,

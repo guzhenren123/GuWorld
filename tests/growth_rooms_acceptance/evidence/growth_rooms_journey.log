@@ -1,0 +1,324 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+ROOMS_Q saves=C:/Users/ADMINI~1/AppData/Local/Temp/opencode/growth-rooms-Q-bfbzf1tb/growth_rooms_journey/Godot/app_userdata/GuWorld/rooms-Q-27324-3044220/
+CONTROL gap seed=0 gate=c1.r01.a:gate attempt=1 ticks=0..31 closed; tick=32 1+5
+CONTROL occupied seed=0 gate=c1.r01.a:gate attempt=1 (3,12) ticks=45; released 1+5
+HUB v1 portal_dungeon F / qingmao standard / E slots=1
+SLOT v1 1 resume explicit v1
+OPEN v1 seed=0 v=1 actor=character_ri_fang_yuan_proto gu=weapon_ri_moon_blade difficulty=standard pos={ "band": 3, "x": 352.0, "y": 224.0 } hint=
+TRACE v1 seed=0 t=0 key F gate=D4:M attempt=0 site=D3 xy=(352.0, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE v1 seed=0 t=0 hold S gate=D4:M attempt=0 site=D4 xy=(352.0, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE v1 seed=0 t=18 hold  gate=D4:M attempt=0 site=D4 xy=(352.0, 288.5001) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE v1 seed=0 t=18 arrive (5, 4) gate=D4:M attempt=0 site=D4 xy=(352.0, 288.5001) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE v1 seed=0 t=18 hold D gate=D4:M attempt=0 site=D4 xy=(352.0, 288.5001) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE v1 seed=0 t=143 hold  gate=D4:M attempt=0 site=D4 xy=(799.9155, 288.5001) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE v1 seed=0 t=143 arrive (12, 4) gate=D4:M attempt=0 site=D4 xy=(799.9155, 288.5001) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE v1 seed=0 t=143 hold S gate=D4:M attempt=0 site=D4 xy=(799.9155, 288.5001) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE v1 seed=0 t=214 hold  gate=D4:M attempt=0 site=D4 xy=(799.9155, 542.9172) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE v1 seed=0 t=214 arrive (12, 8) gate=D4:M attempt=0 site=D4 xy=(799.9155, 542.9172) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE v1 seed=0 t=214 hold D gate=D4:M attempt=0 site=D4 xy=(799.9155, 542.9172) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE v1 seed=0 t=234 hold  gate=D4:M attempt=1 site=D4 xy=(865.0262, 542.9172) hp=15.0 active 2+0 kills=0 gold=30 mortal=2
+TRACE v1 seed=0 t=234 arrive (13, 8) gate=D4:M attempt=1 site=D4 xy=(865.0262, 542.9172) hp=15.0 active 2+0 kills=0 gold=30 mortal=2
+TRACE v1 seed=0 t=235 key F5 gate=D4:M attempt=1 site=D4 xy=(867.6651, 542.9172) hp=15.0 active 2+0 kills=0 gold=30 mortal=2
+TRACE v1 seed=0 t=235 key Escape gate=D4:M attempt=1 site=D4 xy=(867.6651, 542.9172) hp=15.0 active 2+0 kills=0 gold=30 mortal=2
+HUB v1 portal_dungeon F / qingmao standard / E slots=1
+TRACE v1 seed=0 t=235 resumed gate=D4:M attempt=1 site=D4 xy=(867.6651, 542.9172) hp=15.0 active 2+0 kills=0 gold=30 mortal=2
+COMPLETE v1
+HUB well portal_dungeon F / qingmao standard / E slots=0
+SLOT well default Enter
+OPEN well seed=0 v=2 actor=character_ri_fang_yuan_proto gu=weapon_ri_moon_blade difficulty=standard pos={ "band": 3, "x": 352.0, "y": 224.0 } hint=第一房 · 妖兽蛊窟　沿山路往东
+TRACE well seed=0 t=0 birth 第一房 · 妖兽蛊窟　沿山路往东 gate=c1.r01.a:gate attempt=0 site=D3 xy=(352.0, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE well seed=0 t=0 key F gate=c1.r01.a:gate attempt=0 site=D3 xy=(352.0, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE well seed=0 t=0 descended 蛊窟在地表　F 沿井返回 gate=c1.r01.a:gate attempt=0 site=D4 xy=(352.0, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE well seed=0 t=0 hold D gate=c1.r01.a:gate attempt=0 site=D4 xy=(352.0, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE well seed=0 t=36 hold  gate=c1.r01.a:gate attempt=0 site=D4 xy=(481.0004, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE well seed=0 t=36 arrive (7, 3) gate=c1.r01.a:gate attempt=0 site=D4 xy=(481.0004, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE well seed=0 t=36 wrong turn 蛊窟在地表　回井边上行 gate=c1.r01.a:gate attempt=0 site=D4 xy=(481.0004, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE well seed=0 t=36 hold A gate=c1.r01.a:gate attempt=0 site=D4 xy=(481.0004, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE well seed=0 t=72 hold  gate=c1.r01.a:gate attempt=0 site=D4 xy=(352.0, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE well seed=0 t=72 arrive (5, 3) gate=c1.r01.a:gate attempt=0 site=D4 xy=(352.0, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE well seed=0 t=72 key F gate=c1.r01.a:gate attempt=0 site=D4 xy=(352.0, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE well seed=0 t=72 returned 第一房 · 妖兽蛊窟　沿山路往东 gate=c1.r01.a:gate attempt=0 site=D3 xy=(352.0, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE well seed=0 t=72 hold D gate=c1.r01.a:gate attempt=0 site=D3 xy=(352.0, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE well seed=0 t=233 hold  gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE well seed=0 t=233 arrive (14, 3) gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE well seed=0 t=233 turn 第一房 · 妖兽蛊窟　沿廊向南 gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE well seed=0 t=233 hold S gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE well seed=0 t=394 hold  gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 800.9157) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE well seed=0 t=394 arrive (14, 12) gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 800.9157) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE well seed=0 t=394 Q01 ticks=322 seconds=5.367 妖兽蛊窟　10 敌 · 清房 21 元石　F 入房 gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 800.9157) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+COMPLETE well
+HUB relic portal_dungeon F / qingmao standard / E slots=0
+SLOT relic default Enter
+OPEN relic seed=0 v=2 actor=character_ri_fang_yuan_proto gu=weapon_ri_moon_blade difficulty=standard pos={ "band": 3, "x": 352.0, "y": 224.0 } hint=第一房 · 妖兽蛊窟　沿山路往东
+TRACE relic seed=0 t=0 birth 第一房 · 妖兽蛊窟　沿山路往东 gate=c1.r01.a:gate attempt=0 site=D3 xy=(352.0, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE relic seed=0 t=0 hold D gate=c1.r01.a:gate attempt=0 site=D3 xy=(352.0, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE relic seed=0 t=161 hold  gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE relic seed=0 t=161 arrive (14, 3) gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE relic seed=0 t=161 turn 第一房 · 妖兽蛊窟　沿廊向南 gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE relic seed=0 t=161 hold S gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE relic seed=0 t=322 hold  gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 800.9157) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE relic seed=0 t=322 arrive (14, 12) gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 800.9157) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE relic seed=0 t=322 Q01 ticks=322 seconds=5.367 妖兽蛊窟　10 敌 · 清房 21 元石　F 入房 gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 800.9157) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE relic seed=0 t=352 key Space gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 800.9157) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE relic seed=0 t=352 hold A gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 800.9157) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE relic seed=0 t=412 hold  gate=c1.r01.a:gate attempt=0 site=D3 xy=(908.001, 800.9157) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE relic seed=0 t=412 dash contact 妖兽蛊窟　10 敌 · 清房 21 元石　F 入房 gate=c1.r01.a:gate attempt=0 site=D3 xy=(908.001, 800.9157) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE relic seed=0 t=412 key F gate=c1.r01.a:gate attempt=0 site=D3 xy=(908.001, 800.9157) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+A5 relic t=412 disk=1 picked=c1.r01.a trail=[]
+TRACE relic seed=0 t=412 opening 在场 4 · 待出 6 gate=c1.r01.a:gate attempt=1 site=D3 xy=(800.0, 800.0) hp=15 active 4+6 kills=0 gold=30 mortal=2
+TRACE relic seed=0 t=412 wave uid=[1, 2, 3, 4] gate=c1.r01.a:gate attempt=1 site=D3 xy=(800.0, 800.0) hp=15 active 4+6 kills=0 gold=30 mortal=2
+TRACE relic seed=0 t=412 hold A+S gate=c1.r01.a:gate attempt=1 site=D3 xy=(800.0, 800.0) hp=15 active 4+6 kills=0 gold=30 mortal=2
+TRACE relic seed=0 t=438 hold S gate=c1.r01.a:gate attempt=1 site=D3 xy=(738.7564, 861.2436) hp=15.0 active 4+6 kills=0 gold=30 mortal=2
+TRACE relic seed=0 t=444 wave uid=[1, 2, 3, 4, 6] gate=c1.r01.a:gate attempt=1 site=D3 xy=(735.4664, 881.3808) hp=15.0 active 5+5 kills=0 gold=30 mortal=2
+TRACE relic seed=0 t=475 wave uid=[1, 2, 3, 4, 6, 8] gate=c1.r01.a:gate attempt=1 site=D3 xy=(735.4664, 992.4635) hp=15.0 active 6+4 kills=0 gold=30 mortal=2
+TRACE relic seed=0 t=479 wave uid=[1, 2, 3, 4, 6, 8] gate=c1.r01.a:gate attempt=1 site=D3 xy=(735.4664, 1006.797) hp=15.0 active 5+4 kills=1 gold=30 mortal=2
+TRACE relic seed=0 t=506 wave uid=[1, 2, 3, 4, 6, 8, 11] gate=c1.r01.a:gate attempt=1 site=D3 xy=(735.4664, 1103.548) hp=15.0 active 6+3 kills=1 gold=30 mortal=2
+TRACE relic seed=0 t=508 hold A+S gate=c1.r01.a:gate attempt=1 site=D3 xy=(735.4664, 1110.714) hp=15.0 active 6+3 kills=1 gold=30 mortal=2
+TRACE relic seed=0 t=510 hold A gate=c1.r01.a:gate attempt=1 site=D3 xy=(733.3107, 1116.988) hp=15.0 active 6+3 kills=1 gold=30 mortal=2
+TRACE relic seed=0 t=537 wave uid=[1, 2, 3, 4, 6, 8, 11, 13] gate=c1.r01.a:gate attempt=1 site=D3 xy=(640.6086, 1122.623) hp=15.0 active 7+2 kills=1 gold=30 mortal=2
+TRACE relic seed=0 t=568 wave uid=[1, 2, 3, 4, 6, 8, 11, 13, 15] gate=c1.r01.a:gate attempt=1 site=D3 xy=(529.5259, 1122.623) hp=15.0 active 8+1 kills=1 gold=30 mortal=2
+TRACE relic seed=0 t=579 hold A+W gate=c1.r01.a:gate attempt=1 site=D3 xy=(498.4747, 1136.262) hp=12.0 active 8+1 kills=1 gold=30 mortal=2
+TRACE relic seed=0 t=587 hold A gate=c1.r01.a:gate attempt=1 site=D3 xy=(481.9091, 1124.349) hp=12.0 active 8+1 kills=1 gold=30 mortal=2
+TRACE relic seed=0 t=602 wave uid=[1, 2, 3, 4, 6, 8, 11, 13, 15, 19] gate=c1.r01.a:gate attempt=1 site=D3 xy=(429.5218, 1121.059) hp=12.0 active 9+0 kills=1 gold=30 mortal=2
+TRACE relic seed=0 t=674 hold A+W gate=c1.r01.a:gate attempt=1 site=D3 xy=(171.5214, 1121.059) hp=12.0 active 9+0 kills=1 gold=30 mortal=2
+TRACE relic seed=0 t=677 hold W gate=c1.r01.a:gate attempt=1 site=D3 xy=(162.5573, 1116.748) hp=12.0 active 9+0 kills=1 gold=30 mortal=2
+TRACE relic seed=0 t=698 wave uid=[1, 2, 3, 4, 6, 8, 11, 13, 15, 19] gate=c1.r01.a:gate attempt=1 site=D3 xy=(158.6083, 1043.592) hp=12.0 active 8+0 kills=2 gold=30 mortal=2
+TRACE relic seed=0 t=765 wave uid=[1, 2, 3, 4, 6, 8, 11, 13, 15, 19] gate=c1.r01.a:gate attempt=1 site=D3 xy=(158.6083, 810.6766) hp=15.0 active 7+0 kills=3 gold=32 mortal=2
+TRACE relic seed=0 t=776 wave uid=[1, 2, 3, 4, 6, 8, 11, 13, 15, 19] gate=c1.r01.a:gate attempt=1 site=D3 xy=(158.6083, 771.2602) hp=15.0 active 6+0 kills=4 gold=32 mortal=2
+TRACE relic seed=0 t=797 wave uid=[1, 2, 3, 4, 6, 8, 11, 13, 15, 19] gate=c1.r01.a:gate attempt=1 site=D3 xy=(158.6083, 696.0106) hp=15.0 active 5+0 kills=5 gold=32 mortal=2
+TRACE relic seed=0 t=798 wave uid=[1, 2, 3, 4, 6, 8, 11, 13, 15, 19] gate=c1.r01.a:gate attempt=1 site=D3 xy=(158.6083, 692.4273) hp=15.0 active 4+0 kills=6 gold=32 mortal=2
+TRACE relic seed=0 t=828 wave uid=[1, 2, 3, 4, 6, 8, 11, 13, 15, 19] gate=c1.r01.a:gate attempt=1 site=D3 xy=(158.6083, 584.9279) hp=15.0 active 3+0 kills=7 gold=32 mortal=2
+TRACE relic seed=0 t=839 hold D+W gate=c1.r01.a:gate attempt=1 site=D3 xy=(158.6083, 552.6781) hp=15.0 active 3+0 kills=7 gold=32 mortal=2
+TRACE relic seed=0 t=841 hold D gate=c1.r01.a:gate attempt=1 site=D3 xy=(160.764, 546.4044) hp=15.0 active 3+0 kills=7 gold=32 mortal=2
+TRACE relic seed=0 t=861 wave uid=[1, 2, 3, 4, 6, 8, 11, 13, 15, 19] gate=c1.r01.a:gate attempt=1 site=D3 xy=(228.3832, 540.7693) hp=15.0 active 2+0 kills=8 gold=32 mortal=2
+TRACE relic seed=0 t=892 wave uid=[1, 2, 3, 4, 6, 8, 11, 13, 15, 19] gate=c1.r01.a:gate attempt=1 site=D3 xy=(339.4667, 540.7693) hp=15.0 active 1+0 kills=9 gold=32 mortal=2
+Q02 relic pre_tick=918 pre_hp=15.0 hostile=[{ "pos": { "band": 3, "x": 337.481079101563, "y": 690.779052734375 }, "_draw_from": (434.2528, 910.404), "vel": (-129.0292, -292.8335), "dmg": 3.0, "left": 1.85, &"id": "river-000001:c1.r01.a:1:object:40", &"uid": 40, &"hostile": true }, { "pos": { "band": 3, "x": 377.498474121094, "y": 716.7314453125 }, "_draw_from": (467.6384, 904.1857), "vel": (-138.6772, -288.3897), "dmg": 3.0, "left": 1.95, &"id": "river-000001:c1.r01.a:1:object:41", &"uid": 41, &"hostile": true }] won_shots=0 won_shockwaves=0
+TRACE relic seed=0 t=919 finished pre_alive=1 pre_shots=10 pre_hostile=2 gate=c1.r01.a:gate attempt=1 site=D3 xy=(436.217, 540.7693) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+RECEIPT c1.r01.a { "safe": false, "clear_gold": 21, "xp": 28, "mortal": 0, "bonus": "", "room_id": "c1.r01.a", "encounter_id": "river-000001:c1.r01.a:1", "room_type": "gu_room", "difficulty_id": "standard", "gold_before": 30, "picked_gold": 2, "collected_gold": 10, "upkeep": 2, "upkeep_due": 0, "net_gold": 31, "net_mortal": 0, "healed": 0.0 }
+A5 relic t=919 disk=2 picked= trail=["c1.r01.a"]
+TRACE relic seed=0 t=919 first clear offers=[{ "gate_id": "c1.r02.a:gate", "text": "出门正对面：宝匣 22 元石＋1 凡材" }, { "gate_id": "c1.r02.b:gate", "text": "沿廊向南：元矿 38 元石" }] gate=c1.r01.a:gate attempt=1 site=D3 xy=(436.217, 540.7693) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE relic seed=0 t=919 hold  gate=c1.r01.a:gate attempt=1 site=D3 xy=(436.217, 540.7693) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE relic seed=0 t=1039 post-clear +120 shots=0 shockwaves=0 gate=c1.r01.a:gate attempt=1 site=D3 xy=(436.217, 540.7693) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE relic seed=0 t=1039 Q03 [{ "gate_id": "c1.r02.a:gate", "text": "出门正对面：宝匣 22 元石＋1 凡材" }, { "gate_id": "c1.r02.b:gate", "text": "沿廊向南：元矿 38 元石" }] gate=c1.r02.a:gate attempt=0 site=D3 xy=(436.217, 540.7693) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE relic seed=0 t=1039 hold S gate=c1.r02.a:gate attempt=0 site=D3 xy=(436.217, 540.7693) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE relic seed=0 t=1111 hold D gate=c1.r02.a:gate attempt=0 site=D3 xy=(436.217, 798.7679) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE relic seed=0 t=1248 hold  gate=c1.r02.a:gate attempt=0 site=D3 xy=(927.1315, 798.7679) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE relic seed=0 t=1248 arrive (14, 12) gate=c1.r02.a:gate attempt=0 site=D3 xy=(927.1315, 798.7679) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE relic seed=0 t=1248 key 2 gate=c1.r02.a:gate attempt=0 site=D3 xy=(927.1315, 798.7679) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE relic seed=0 t=1248 preview c1.r02.b:gate -> { "band": 3, "x": 928.0, "y": 1632.0 } gate=c1.r02.a:gate attempt=0 site=D3 xy=(927.1315, 798.7679) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE relic seed=0 t=1248 key 1 gate=c1.r02.a:gate attempt=0 site=D3 xy=(927.1315, 798.7679) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE relic seed=0 t=1248 preview c1.r02.a:gate -> { "band": 3, "x": 1056.0, "y": 800.0 } gate=c1.r02.a:gate attempt=0 site=D3 xy=(927.1315, 798.7679) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE relic seed=0 t=1248 click (879.3014, 401.1252) double=false gate=c1.r02.a:gate attempt=0 site=D3 xy=(927.1315, 798.7679) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE relic seed=0 t=1248 distant click -> 请先走到这扇门前 gate=c1.r02.a:gate attempt=0 site=D3 xy=(927.1315, 798.7679) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE relic seed=0 t=1248 hold D gate=c1.r02.a:gate attempt=0 site=D3 xy=(927.1315, 798.7679) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE relic seed=0 t=1284 hold  gate=c1.r02.a:gate attempt=0 site=D3 xy=(1056.131, 798.7679) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE relic seed=0 t=1284 arrive (16, 12) gate=c1.r02.a:gate attempt=0 site=D3 xy=(1056.131, 798.7679) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE relic seed=0 t=1314 key Space gate=c1.r02.a:gate attempt=0 site=D3 xy=(1056.131, 798.7679) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE relic seed=0 t=1314 hold D gate=c1.r02.a:gate attempt=0 site=D3 xy=(1056.131, 798.7679) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE relic seed=0 t=1374 hold  gate=c1.r02.a:gate attempt=0 site=D3 xy=(1075.999, 798.7679) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE relic seed=0 t=1374 dash contact 宝匣　11 敌 · 清房 22 元石＋1 凡材　F 入房 gate=c1.r02.a:gate attempt=0 site=D3 xy=(1075.999, 798.7679) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE relic seed=0 t=1374 click (694.5942, 401.1252) double=false gate=c1.r02.a:gate attempt=0 site=D3 xy=(1075.999, 798.7679) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE relic seed=0 t=1374 click (694.5942, 401.1252) double=true gate=c1.r02.a:gate attempt=1 site=D3 xy=(1184.0, 800.0) hp=15.0 active 4+7 kills=10 gold=61 mortal=2
+A5 relic t=1374 disk=3 picked=c1.r02.a trail=["c1.r01.a"]
+TRACE relic seed=0 t=1374 opening 在场 4 · 待出 7 gate=c1.r02.a:gate attempt=1 site=D3 xy=(1184.0, 800.0) hp=15.0 active 4+7 kills=10 gold=61 mortal=2
+TRACE relic seed=0 t=1374 wave uid=[1, 2, 3, 4] gate=c1.r02.a:gate attempt=1 site=D3 xy=(1184.0, 800.0) hp=15.0 active 4+7 kills=10 gold=61 mortal=2
+TRACE relic seed=0 t=1374 hold D+W gate=c1.r02.a:gate attempt=1 site=D3 xy=(1184.0, 800.0) hp=15.0 active 4+7 kills=10 gold=61 mortal=2
+TRACE relic seed=0 t=1400 hold W gate=c1.r02.a:gate attempt=1 site=D3 xy=(1245.244, 738.7564) hp=15.0 active 4+7 kills=10 gold=61 mortal=2
+TRACE relic seed=0 t=1406 wave uid=[1, 2, 3, 4, 5] gate=c1.r02.a:gate attempt=1 site=D3 xy=(1248.533, 718.6192) hp=15.0 active 5+6 kills=10 gold=61 mortal=2
+TRACE relic seed=0 t=1437 wave uid=[1, 2, 3, 4, 5, 6] gate=c1.r02.a:gate attempt=1 site=D3 xy=(1248.533, 607.5365) hp=15.0 active 6+5 kills=10 gold=61 mortal=2
+TRACE relic seed=0 t=1452 hold D+W gate=c1.r02.a:gate attempt=1 site=D3 xy=(1248.533, 553.7868) hp=15.0 active 6+5 kills=10 gold=61 mortal=2
+TRACE relic seed=0 t=1454 hold D gate=c1.r02.a:gate attempt=1 site=D3 xy=(1250.689, 547.5131) hp=15.0 active 6+5 kills=10 gold=61 mortal=2
+TRACE relic seed=0 t=1468 wave uid=[1, 2, 3, 4, 5, 6, 8] gate=c1.r02.a:gate attempt=1 site=D3 xy=(1296.809, 541.8781) hp=15.0 active 7+4 kills=10 gold=61 mortal=2
+TRACE relic seed=0 t=1480 wave uid=[1, 2, 3, 4, 5, 6, 8] gate=c1.r02.a:gate attempt=1 site=D3 xy=(1339.809, 541.8781) hp=15.0 active 6+4 kills=11 gold=61 mortal=2
+TRACE relic seed=0 t=1499 wave uid=[1, 2, 3, 4, 5, 6, 8, 13] gate=c1.r02.a:gate attempt=1 site=D3 xy=(1407.893, 541.8781) hp=15.0 active 7+3 kills=11 gold=61 mortal=2
+TRACE relic seed=0 t=1508 wave uid=[1, 2, 3, 4, 5, 6, 8, 13] gate=c1.r02.a:gate attempt=1 site=D3 xy=(1440.144, 541.8781) hp=15.0 active 6+3 kills=12 gold=61 mortal=2
+TRACE relic seed=0 t=1530 wave uid=[1, 2, 3, 4, 5, 6, 8, 13, 16] gate=c1.r02.a:gate attempt=1 site=D3 xy=(1518.978, 541.8781) hp=15.0 active 7+2 kills=12 gold=61 mortal=2
+TRACE relic seed=0 t=1562 wave uid=[1, 2, 3, 4, 5, 6, 8, 13, 16, 18] gate=c1.r02.a:gate attempt=1 site=D3 xy=(1623.629, 554.3546) hp=12.0 active 8+1 kills=12 gold=63 mortal=2
+TRACE relic seed=0 t=1562 hold D+W gate=c1.r02.a:gate attempt=1 site=D3 xy=(1623.629, 554.3546) hp=12.0 active 8+1 kills=12 gold=63 mortal=2
+TRACE relic seed=0 t=1568 hold D gate=c1.r02.a:gate attempt=1 site=D3 xy=(1635.127, 547.5094) hp=12.0 active 8+1 kills=12 gold=63 mortal=2
+TRACE relic seed=0 t=1570 wave uid=[1, 2, 3, 4, 5, 6, 8, 13, 16, 18] gate=c1.r02.a:gate attempt=1 site=D3 xy=(1641.088, 544.5975) hp=15.0 active 7+1 kills=13 gold=64 mortal=2
+TRACE relic seed=0 t=1595 wave uid=[1, 2, 3, 4, 5, 6, 8, 13, 16, 18, 20] gate=c1.r02.a:gate attempt=1 site=D3 xy=(1730.515, 544.2194) hp=15.0 active 8+0 kills=13 gold=64 mortal=2
+TRACE relic seed=0 t=1616 hold D+S gate=c1.r02.a:gate attempt=1 site=D3 xy=(1814.578, 543.4007) hp=12.0 active 8+0 kills=13 gold=64 mortal=2
+TRACE relic seed=0 t=1618 hold S gate=c1.r02.a:gate attempt=1 site=D3 xy=(1820.852, 545.5564) hp=12.0 active 8+0 kills=13 gold=64 mortal=2
+TRACE relic seed=0 t=1627 wave uid=[1, 2, 3, 4, 5, 6, 8, 13, 16, 18, 20] gate=c1.r02.a:gate attempt=1 site=D3 xy=(1826.487, 573.7589) hp=12.0 active 7+0 kills=14 gold=64 mortal=2
+TRACE relic seed=0 t=1685 hold A+S gate=c1.r02.a:gate attempt=1 site=D3 xy=(1833.246, 767.0888) hp=9.0 active 7+0 kills=14 gold=64 mortal=2
+TRACE relic seed=0 t=1690 hold S gate=c1.r02.a:gate attempt=1 site=D3 xy=(1828.935, 776.053) hp=9.0 active 7+0 kills=14 gold=64 mortal=2
+TRACE relic seed=0 t=1699 wave uid=[1, 2, 3, 4, 5, 6, 8, 13, 16, 18, 20] gate=c1.r02.a:gate attempt=1 site=D3 xy=(1826.779, 807.4099) hp=9.0 active 6+0 kills=15 gold=65 mortal=2
+TRACE relic seed=0 t=1732 wave uid=[1, 2, 3, 4, 5, 6, 8, 13, 16, 18, 20] gate=c1.r02.a:gate attempt=1 site=D3 xy=(1826.779, 925.6592) hp=9.0 active 5+0 kills=16 gold=65 mortal=2
+TRACE relic seed=0 t=1734 wave uid=[1, 2, 3, 4, 5, 6, 8, 13, 16, 18, 20] gate=c1.r02.a:gate attempt=1 site=D3 xy=(1826.779, 932.8259) hp=9.0 active 4+0 kills=17 gold=65 mortal=2
+TRACE relic seed=0 t=1783 hold A+S gate=c1.r02.a:gate attempt=1 site=D3 xy=(1826.779, 1108.41) hp=9.0 active 4+0 kills=17 gold=65 mortal=2
+TRACE relic seed=0 t=1786 hold A gate=c1.r02.a:gate attempt=1 site=D3 xy=(1822.468, 1117.374) hp=9.0 active 4+0 kills=17 gold=65 mortal=2
+TRACE relic seed=0 t=1825 wave uid=[1, 2, 3, 4, 5, 6, 8, 13, 16, 18, 20] gate=c1.r02.a:gate attempt=1 site=D3 xy=(1684.812, 1121.323) hp=9.0 active 3+0 kills=18 gold=65 mortal=2
+TRACE relic seed=0 t=1859 wave uid=[1, 2, 3, 4, 5, 6, 8, 13, 16, 18, 20] gate=c1.r02.a:gate attempt=1 site=D3 xy=(1570.144, 1121.323) hp=9.0 active 2+0 kills=19 gold=65 mortal=2
+TRACE relic seed=0 t=1891 wave uid=[1, 2, 3, 4, 5, 6, 8, 13, 16, 18, 20] gate=c1.r02.a:gate attempt=1 site=D3 xy=(1462.642, 1121.323) hp=9.0 active 1+0 kills=20 gold=65 mortal=2
+TRACE relic seed=0 t=1893 finished pre_alive=1 pre_shots=7 pre_hostile=1 gate=c1.r02.a:gate attempt=1 site=D3 xy=(1455.476, 1121.323) hp=9.0 won 0+0 kills=21 gold=94 mortal=3
+RECEIPT c1.r02.a { "safe": false, "clear_gold": 22, "xp": 28, "mortal": 1, "bonus": "1 凡材", "room_id": "c1.r02.a", "encounter_id": "river-000001:c1.r02.a:1", "room_type": "relic_room", "difficulty_id": "standard", "gold_before": 61, "picked_gold": 4, "collected_gold": 9, "upkeep": 2, "upkeep_due": 0, "net_gold": 33, "net_mortal": 1, "healed": 0.0 }
+A5 relic t=1893 disk=4 picked= trail=["c1.r01.a", "c1.r02.a"]
+TRACE relic seed=0 t=1893 hold  gate=c1.r02.a:gate attempt=1 site=D3 xy=(1455.476, 1121.323) hp=9.0 won 0+0 kills=21 gold=94 mortal=3
+TRACE relic seed=0 t=2013 post-clear +120 shots=0 shockwaves=0 gate=c1.r02.a:gate attempt=1 site=D3 xy=(1455.476, 1121.323) hp=9.0 won 0+0 kills=21 gold=94 mortal=3
+TRACE relic seed=0 t=2013 key F5 gate=c1.r02.a:gate attempt=1 site=D3 xy=(1455.476, 1121.323) hp=9.0 won 0+0 kills=21 gold=94 mortal=3
+TRACE relic seed=0 t=2013 key Escape gate=c1.r02.a:gate attempt=1 site=D3 xy=(1455.476, 1121.323) hp=9.0 won 0+0 kills=21 gold=94 mortal=3
+HUB relic portal_dungeon F / qingmao standard / E slots=1
+TRACE relic seed=0 t=2013 resumed gate=c1.r02.a:gate attempt=1 site=D3 xy=(1455.476, 1121.323) hp=9.0 won 0+0 kills=21 gold=94 mortal=3
+TRACE relic seed=0 t=2013 hold W gate=c1.r02.a:gate attempt=1 site=D3 xy=(1455.476, 1121.323) hp=9.0 won 0+0 kills=21 gold=94 mortal=3
+TRACE relic seed=0 t=2103 hold A gate=c1.r02.a:gate attempt=1 site=D3 xy=(1455.476, 798.8229) hp=9.0 won 0+0 kills=21 gold=94 mortal=3
+TRACE relic seed=0 t=2214 hold  gate=c1.r02.a:gate attempt=1 site=D3 xy=(1057.721, 798.8229) hp=9.0 won 0+0 kills=21 gold=94 mortal=3
+TRACE relic seed=0 t=2214 arrive (16, 12) gate=c1.r02.a:gate attempt=1 site=D3 xy=(1057.721, 798.8229) hp=9.0 won 0+0 kills=21 gold=94 mortal=3
+TRACE relic seed=0 t=2214 hold A gate=c1.r02.b:gate attempt=0 site=D3 xy=(1057.721, 798.8229) hp=9.0 won 0+0 kills=21 gold=94 mortal=3
+TRACE relic seed=0 t=2250 hold S gate=c1.r02.b:gate attempt=0 site=D3 xy=(928.7213, 798.8229) hp=9.0 won 0+0 kills=21 gold=94 mortal=3
+TRACE relic seed=0 t=2482 hold  gate=c1.r02.b:gate attempt=0 site=D3 xy=(928.7213, 1630.162) hp=9.0 won 0+0 kills=21 gold=94 mortal=3
+TRACE relic seed=0 t=2482 arrive (14, 25) gate=c1.r02.b:gate attempt=0 site=D3 xy=(928.7213, 1630.162) hp=9.0 won 0+0 kills=21 gold=94 mortal=3
+TRACE relic seed=0 t=2512 key Space gate=c1.r02.b:gate attempt=0 site=D3 xy=(928.7213, 1630.162) hp=9.0 won 0+0 kills=21 gold=94 mortal=3
+TRACE relic seed=0 t=2512 hold A gate=c1.r02.b:gate attempt=0 site=D3 xy=(928.7213, 1630.162) hp=9.0 won 0+0 kills=21 gold=94 mortal=3
+TRACE relic seed=0 t=2572 hold  gate=c1.r02.b:gate attempt=0 site=D3 xy=(908.001, 1630.162) hp=9.0 won 0+0 kills=21 gold=94 mortal=3
+TRACE relic seed=0 t=2572 dash contact 本房已选另一扇门，此门封闭 gate=c1.r02.b:gate attempt=0 site=D3 xy=(908.001, 1630.162) hp=9.0 won 0+0 kills=21 gold=94 mortal=3
+TRACE relic seed=0 t=2572 key F gate=c1.r02.b:gate attempt=0 site=D3 xy=(908.001, 1630.162) hp=9.0 won 0+0 kills=21 gold=94 mortal=3
+TRACE relic seed=0 t=2572 hold D gate=c1.r01.a:gate attempt=1 site=D3 xy=(908.001, 1630.162) hp=9.0 won 0+0 kills=21 gold=94 mortal=3
+TRACE relic seed=0 t=2578 hold W gate=c1.r01.a:gate attempt=1 site=D3 xy=(929.5009, 1630.162) hp=9.0 won 0+0 kills=21 gold=94 mortal=3
+TRACE relic seed=0 t=2810 hold  gate=c1.r01.a:gate attempt=1 site=D3 xy=(929.5009, 798.8229) hp=9.0 won 0+0 kills=21 gold=94 mortal=3
+TRACE relic seed=0 t=2810 arrive (14, 12) gate=c1.r01.a:gate attempt=1 site=D3 xy=(929.5009, 798.8229) hp=9.0 won 0+0 kills=21 gold=94 mortal=3
+TRACE relic seed=0 t=2810 hold A gate=c1.r01.a:gate attempt=1 site=D3 xy=(929.5009, 798.8229) hp=9.0 won 0+0 kills=21 gold=94 mortal=3
+TRACE relic seed=0 t=2846 hold  gate=c1.r01.a:gate attempt=1 site=D3 xy=(800.5016, 798.8229) hp=9.0 won 0+0 kills=21 gold=94 mortal=3
+TRACE relic seed=0 t=2846 arrive (12, 12) gate=c1.r01.a:gate attempt=1 site=D3 xy=(800.5016, 798.8229) hp=9.0 won 0+0 kills=21 gold=94 mortal=3
+TRACE relic seed=0 t=2846 key F gate=c1.r01.a:gate attempt=1 site=D3 xy=(800.5016, 798.8229) hp=9.0 won 0+0 kills=21 gold=94 mortal=3
+TRACE relic seed=0 t=2906 old room +60, trail=["c1.r01.a", "c1.r02.a"] gate=c1.r01.a:gate attempt=1 site=D3 xy=(800.5016, 798.8229) hp=9.0 won 0+0 kills=21 gold=94 mortal=3
+COMPLETE relic
+HUB mine portal_dungeon F / qingmao standard / E slots=0
+SLOT mine default Enter
+OPEN mine seed=0 v=2 actor=character_ri_fang_yuan_proto gu=weapon_ri_moon_blade difficulty=standard pos={ "band": 3, "x": 352.0, "y": 224.0 } hint=第一房 · 妖兽蛊窟　沿山路往东
+TRACE mine seed=0 t=0 birth 第一房 · 妖兽蛊窟　沿山路往东 gate=c1.r01.a:gate attempt=0 site=D3 xy=(352.0, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE mine seed=0 t=0 hold D gate=c1.r01.a:gate attempt=0 site=D3 xy=(352.0, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE mine seed=0 t=161 hold  gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE mine seed=0 t=161 arrive (14, 3) gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE mine seed=0 t=161 turn 第一房 · 妖兽蛊窟　沿廊向南 gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE mine seed=0 t=161 hold S gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 224.0) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE mine seed=0 t=322 hold  gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 800.9157) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE mine seed=0 t=322 arrive (14, 12) gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 800.9157) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE mine seed=0 t=322 Q01 ticks=322 seconds=5.367 妖兽蛊窟　10 敌 · 清房 21 元石　F 入房 gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 800.9157) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE mine seed=0 t=352 key Space gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 800.9157) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE mine seed=0 t=352 hold A gate=c1.r01.a:gate attempt=0 site=D3 xy=(928.9147, 800.9157) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE mine seed=0 t=412 hold  gate=c1.r01.a:gate attempt=0 site=D3 xy=(908.001, 800.9157) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE mine seed=0 t=412 dash contact 妖兽蛊窟　10 敌 · 清房 21 元石　F 入房 gate=c1.r01.a:gate attempt=0 site=D3 xy=(908.001, 800.9157) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+TRACE mine seed=0 t=412 key F gate=c1.r01.a:gate attempt=0 site=D3 xy=(908.001, 800.9157) hp=15 idle 0+0 kills=0 gold=30 mortal=2
+A5 mine t=412 disk=1 picked=c1.r01.a trail=[]
+TRACE mine seed=0 t=412 opening 在场 4 · 待出 6 gate=c1.r01.a:gate attempt=1 site=D3 xy=(800.0, 800.0) hp=15 active 4+6 kills=0 gold=30 mortal=2
+TRACE mine seed=0 t=412 wave uid=[1, 2, 3, 4] gate=c1.r01.a:gate attempt=1 site=D3 xy=(800.0, 800.0) hp=15 active 4+6 kills=0 gold=30 mortal=2
+TRACE mine seed=0 t=412 hold A+S gate=c1.r01.a:gate attempt=1 site=D3 xy=(800.0, 800.0) hp=15 active 4+6 kills=0 gold=30 mortal=2
+TRACE mine seed=0 t=438 hold S gate=c1.r01.a:gate attempt=1 site=D3 xy=(738.7564, 861.2436) hp=15.0 active 4+6 kills=0 gold=30 mortal=2
+TRACE mine seed=0 t=444 wave uid=[1, 2, 3, 4, 6] gate=c1.r01.a:gate attempt=1 site=D3 xy=(735.4664, 881.3808) hp=15.0 active 5+5 kills=0 gold=30 mortal=2
+TRACE mine seed=0 t=475 wave uid=[1, 2, 3, 4, 6, 8] gate=c1.r01.a:gate attempt=1 site=D3 xy=(735.4664, 992.4635) hp=15.0 active 6+4 kills=0 gold=30 mortal=2
+TRACE mine seed=0 t=479 wave uid=[1, 2, 3, 4, 6, 8] gate=c1.r01.a:gate attempt=1 site=D3 xy=(735.4664, 1006.797) hp=15.0 active 5+4 kills=1 gold=30 mortal=2
+TRACE mine seed=0 t=506 wave uid=[1, 2, 3, 4, 6, 8, 11] gate=c1.r01.a:gate attempt=1 site=D3 xy=(735.4664, 1103.548) hp=15.0 active 6+3 kills=1 gold=30 mortal=2
+TRACE mine seed=0 t=508 hold A+S gate=c1.r01.a:gate attempt=1 site=D3 xy=(735.4664, 1110.714) hp=15.0 active 6+3 kills=1 gold=30 mortal=2
+TRACE mine seed=0 t=510 hold A gate=c1.r01.a:gate attempt=1 site=D3 xy=(733.3107, 1116.988) hp=15.0 active 6+3 kills=1 gold=30 mortal=2
+TRACE mine seed=0 t=537 wave uid=[1, 2, 3, 4, 6, 8, 11, 13] gate=c1.r01.a:gate attempt=1 site=D3 xy=(640.6086, 1122.623) hp=15.0 active 7+2 kills=1 gold=30 mortal=2
+TRACE mine seed=0 t=568 wave uid=[1, 2, 3, 4, 6, 8, 11, 13, 15] gate=c1.r01.a:gate attempt=1 site=D3 xy=(529.5259, 1122.623) hp=15.0 active 8+1 kills=1 gold=30 mortal=2
+TRACE mine seed=0 t=579 hold A+W gate=c1.r01.a:gate attempt=1 site=D3 xy=(498.4747, 1136.262) hp=12.0 active 8+1 kills=1 gold=30 mortal=2
+TRACE mine seed=0 t=587 hold A gate=c1.r01.a:gate attempt=1 site=D3 xy=(481.9091, 1124.349) hp=12.0 active 8+1 kills=1 gold=30 mortal=2
+TRACE mine seed=0 t=602 wave uid=[1, 2, 3, 4, 6, 8, 11, 13, 15, 19] gate=c1.r01.a:gate attempt=1 site=D3 xy=(429.5218, 1121.059) hp=12.0 active 9+0 kills=1 gold=30 mortal=2
+TRACE mine seed=0 t=674 hold A+W gate=c1.r01.a:gate attempt=1 site=D3 xy=(171.5214, 1121.059) hp=12.0 active 9+0 kills=1 gold=30 mortal=2
+TRACE mine seed=0 t=677 hold W gate=c1.r01.a:gate attempt=1 site=D3 xy=(162.5573, 1116.748) hp=12.0 active 9+0 kills=1 gold=30 mortal=2
+TRACE mine seed=0 t=698 wave uid=[1, 2, 3, 4, 6, 8, 11, 13, 15, 19] gate=c1.r01.a:gate attempt=1 site=D3 xy=(158.6083, 1043.592) hp=12.0 active 8+0 kills=2 gold=30 mortal=2
+TRACE mine seed=0 t=765 wave uid=[1, 2, 3, 4, 6, 8, 11, 13, 15, 19] gate=c1.r01.a:gate attempt=1 site=D3 xy=(158.6083, 810.6766) hp=15.0 active 7+0 kills=3 gold=32 mortal=2
+TRACE mine seed=0 t=776 wave uid=[1, 2, 3, 4, 6, 8, 11, 13, 15, 19] gate=c1.r01.a:gate attempt=1 site=D3 xy=(158.6083, 771.2602) hp=15.0 active 6+0 kills=4 gold=32 mortal=2
+TRACE mine seed=0 t=797 wave uid=[1, 2, 3, 4, 6, 8, 11, 13, 15, 19] gate=c1.r01.a:gate attempt=1 site=D3 xy=(158.6083, 696.0106) hp=15.0 active 5+0 kills=5 gold=32 mortal=2
+TRACE mine seed=0 t=798 wave uid=[1, 2, 3, 4, 6, 8, 11, 13, 15, 19] gate=c1.r01.a:gate attempt=1 site=D3 xy=(158.6083, 692.4273) hp=15.0 active 4+0 kills=6 gold=32 mortal=2
+TRACE mine seed=0 t=828 wave uid=[1, 2, 3, 4, 6, 8, 11, 13, 15, 19] gate=c1.r01.a:gate attempt=1 site=D3 xy=(158.6083, 584.9279) hp=15.0 active 3+0 kills=7 gold=32 mortal=2
+TRACE mine seed=0 t=839 hold D+W gate=c1.r01.a:gate attempt=1 site=D3 xy=(158.6083, 552.6781) hp=15.0 active 3+0 kills=7 gold=32 mortal=2
+TRACE mine seed=0 t=841 hold D gate=c1.r01.a:gate attempt=1 site=D3 xy=(160.764, 546.4044) hp=15.0 active 3+0 kills=7 gold=32 mortal=2
+TRACE mine seed=0 t=861 wave uid=[1, 2, 3, 4, 6, 8, 11, 13, 15, 19] gate=c1.r01.a:gate attempt=1 site=D3 xy=(228.3832, 540.7693) hp=15.0 active 2+0 kills=8 gold=32 mortal=2
+TRACE mine seed=0 t=892 wave uid=[1, 2, 3, 4, 6, 8, 11, 13, 15, 19] gate=c1.r01.a:gate attempt=1 site=D3 xy=(339.4667, 540.7693) hp=15.0 active 1+0 kills=9 gold=32 mortal=2
+Q02 mine pre_tick=918 pre_hp=15.0 hostile=[{ "pos": { "band": 3, "x": 337.481079101563, "y": 690.779052734375 }, "_draw_from": (434.2528, 910.404), "vel": (-129.0292, -292.8335), "dmg": 3.0, "left": 1.85, &"id": "river-000001:c1.r01.a:1:object:40", &"uid": 40, &"hostile": true }, { "pos": { "band": 3, "x": 377.498474121094, "y": 716.7314453125 }, "_draw_from": (467.6384, 904.1857), "vel": (-138.6772, -288.3897), "dmg": 3.0, "left": 1.95, &"id": "river-000001:c1.r01.a:1:object:41", &"uid": 41, &"hostile": true }] won_shots=0 won_shockwaves=0
+TRACE mine seed=0 t=919 finished pre_alive=1 pre_shots=10 pre_hostile=2 gate=c1.r01.a:gate attempt=1 site=D3 xy=(436.217, 540.7693) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+RECEIPT c1.r01.a { "safe": false, "clear_gold": 21, "xp": 28, "mortal": 0, "bonus": "", "room_id": "c1.r01.a", "encounter_id": "river-000001:c1.r01.a:1", "room_type": "gu_room", "difficulty_id": "standard", "gold_before": 30, "picked_gold": 2, "collected_gold": 10, "upkeep": 2, "upkeep_due": 0, "net_gold": 31, "net_mortal": 0, "healed": 0.0 }
+A5 mine t=919 disk=2 picked= trail=["c1.r01.a"]
+TRACE mine seed=0 t=919 first clear offers=[{ "gate_id": "c1.r02.a:gate", "text": "出门正对面：宝匣 22 元石＋1 凡材" }, { "gate_id": "c1.r02.b:gate", "text": "沿廊向南：元矿 38 元石" }] gate=c1.r01.a:gate attempt=1 site=D3 xy=(436.217, 540.7693) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE mine seed=0 t=919 hold  gate=c1.r01.a:gate attempt=1 site=D3 xy=(436.217, 540.7693) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE mine seed=0 t=1039 post-clear +120 shots=0 shockwaves=0 gate=c1.r01.a:gate attempt=1 site=D3 xy=(436.217, 540.7693) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE mine seed=0 t=1039 Q03 [{ "gate_id": "c1.r02.a:gate", "text": "出门正对面：宝匣 22 元石＋1 凡材" }, { "gate_id": "c1.r02.b:gate", "text": "沿廊向南：元矿 38 元石" }] gate=c1.r02.b:gate attempt=0 site=D3 xy=(436.217, 540.7693) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE mine seed=0 t=1039 hold S gate=c1.r02.b:gate attempt=0 site=D3 xy=(436.217, 540.7693) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE mine seed=0 t=1111 hold D gate=c1.r02.b:gate attempt=0 site=D3 xy=(436.217, 798.7679) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE mine seed=0 t=1248 hold  gate=c1.r02.b:gate attempt=0 site=D3 xy=(927.1315, 798.7679) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE mine seed=0 t=1248 arrive (14, 12) gate=c1.r02.b:gate attempt=0 site=D3 xy=(927.1315, 798.7679) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE mine seed=0 t=1248 key 2 gate=c1.r02.b:gate attempt=0 site=D3 xy=(927.1315, 798.7679) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE mine seed=0 t=1248 preview c1.r02.b:gate -> { "band": 3, "x": 928.0, "y": 1632.0 } gate=c1.r02.b:gate attempt=0 site=D3 xy=(927.1315, 798.7679) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE mine seed=0 t=1248 key 1 gate=c1.r02.b:gate attempt=0 site=D3 xy=(927.1315, 798.7679) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE mine seed=0 t=1248 preview c1.r02.a:gate -> { "band": 3, "x": 1056.0, "y": 800.0 } gate=c1.r02.b:gate attempt=0 site=D3 xy=(927.1315, 798.7679) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE mine seed=0 t=1248 key 2 gate=c1.r02.b:gate attempt=0 site=D3 xy=(927.1315, 798.7679) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE mine seed=0 t=1248 preview c1.r02.b:gate -> { "band": 3, "x": 928.0, "y": 1632.0 } gate=c1.r02.b:gate attempt=0 site=D3 xy=(927.1315, 798.7679) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE mine seed=0 t=1248 click (879.3014, 401.1252) double=false gate=c1.r02.b:gate attempt=0 site=D3 xy=(927.1315, 798.7679) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE mine seed=0 t=1248 distant click -> 请先走到这扇门前 gate=c1.r02.b:gate attempt=0 site=D3 xy=(927.1315, 798.7679) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE mine seed=0 t=1248 hold S gate=c1.r02.b:gate attempt=0 site=D3 xy=(927.1315, 798.7679) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE mine seed=0 t=1480 hold  gate=c1.r02.b:gate attempt=0 site=D3 xy=(927.1315, 1630.107) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE mine seed=0 t=1480 arrive (14, 25) gate=c1.r02.b:gate attempt=0 site=D3 xy=(927.1315, 1630.107) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE mine seed=0 t=1510 key Space gate=c1.r02.b:gate attempt=0 site=D3 xy=(927.1315, 1630.107) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE mine seed=0 t=1510 hold A gate=c1.r02.b:gate attempt=0 site=D3 xy=(927.1315, 1630.107) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE mine seed=0 t=1570 hold  gate=c1.r02.b:gate attempt=0 site=D3 xy=(908.001, 1630.107) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE mine seed=0 t=1570 dash contact 元矿　11 敌 · 清房 38 元石　F 入房 gate=c1.r02.b:gate attempt=0 site=D3 xy=(908.001, 1630.107) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE mine seed=0 t=1570 click (585.3881, 401.7294) double=false gate=c1.r02.b:gate attempt=0 site=D3 xy=(908.001, 1630.107) hp=15.0 won 0+0 kills=10 gold=61 mortal=2
+TRACE mine seed=0 t=1570 click (585.3881, 401.7294) double=true gate=c1.r02.b:gate attempt=1 site=D3 xy=(800.0, 1632.0) hp=15.0 active 4+7 kills=10 gold=61 mortal=2
+A5 mine t=1570 disk=3 picked=c1.r02.b trail=["c1.r01.a"]
+TRACE mine seed=0 t=1570 opening 在场 4 · 待出 7 gate=c1.r02.b:gate attempt=1 site=D3 xy=(800.0, 1632.0) hp=15.0 active 4+7 kills=10 gold=61 mortal=2
+TRACE mine seed=0 t=1570 wave uid=[1, 2, 3, 4] gate=c1.r02.b:gate attempt=1 site=D3 xy=(800.0, 1632.0) hp=15.0 active 4+7 kills=10 gold=61 mortal=2
+TRACE mine seed=0 t=1570 hold A+W gate=c1.r02.b:gate attempt=1 site=D3 xy=(800.0, 1632.0) hp=15.0 active 4+7 kills=10 gold=61 mortal=2
+TRACE mine seed=0 t=1596 hold W gate=c1.r02.b:gate attempt=1 site=D3 xy=(738.7564, 1570.756) hp=15.0 active 4+7 kills=10 gold=61 mortal=2
+TRACE mine seed=0 t=1602 wave uid=[1, 2, 3, 4, 6] gate=c1.r02.b:gate attempt=1 site=D3 xy=(735.4664, 1550.619) hp=15.0 active 5+6 kills=10 gold=61 mortal=2
+TRACE mine seed=0 t=1610 wave uid=[1, 2, 3, 4, 6] gate=c1.r02.b:gate attempt=1 site=D3 xy=(735.4664, 1521.952) hp=15.0 active 4+6 kills=11 gold=61 mortal=2
+TRACE mine seed=0 t=1633 wave uid=[1, 2, 3, 4, 6, 10] gate=c1.r02.b:gate attempt=1 site=D3 xy=(735.4664, 1439.535) hp=15.0 active 5+5 kills=11 gold=61 mortal=2
+TRACE mine seed=0 t=1640 wave uid=[1, 2, 3, 4, 6, 10] gate=c1.r02.b:gate attempt=1 site=D3 xy=(735.4664, 1414.451) hp=15.0 active 4+5 kills=12 gold=61 mortal=2
+TRACE mine seed=0 t=1648 hold A+W gate=c1.r02.b:gate attempt=1 site=D3 xy=(735.4664, 1385.784) hp=15.0 active 4+5 kills=12 gold=61 mortal=2
+TRACE mine seed=0 t=1650 hold A gate=c1.r02.b:gate attempt=1 site=D3 xy=(733.3107, 1379.51) hp=15.0 active 4+5 kills=12 gold=61 mortal=2
+TRACE mine seed=0 t=1664 wave uid=[1, 2, 3, 4, 6, 10, 13] gate=c1.r02.b:gate attempt=1 site=D3 xy=(687.1917, 1373.875) hp=15.0 active 5+4 kills=12 gold=61 mortal=2
+TRACE mine seed=0 t=1669 wave uid=[1, 2, 3, 4, 6, 10, 13] gate=c1.r02.b:gate attempt=1 site=D3 xy=(669.2751, 1373.875) hp=15.0 active 4+4 kills=13 gold=61 mortal=2
+TRACE mine seed=0 t=1695 wave uid=[1, 2, 3, 4, 6, 10, 13, 16] gate=c1.r02.b:gate attempt=1 site=D3 xy=(576.109, 1373.875) hp=15.0 active 5+3 kills=13 gold=61 mortal=2
+TRACE mine seed=0 t=1726 wave uid=[1, 2, 3, 4, 6, 10, 13, 16, 17] gate=c1.r02.b:gate attempt=1 site=D3 xy=(465.0259, 1373.875) hp=15.0 active 6+2 kills=13 gold=61 mortal=2
+TRACE mine seed=0 t=1760 wave uid=[1, 2, 3, 4, 6, 10, 13, 16, 17, 20] gate=c1.r02.b:gate attempt=1 site=D3 xy=(366.3564, 1373.591) hp=12.0 active 7+1 kills=13 gold=63 mortal=2
+TRACE mine seed=0 t=1791 wave uid=[1, 2, 3, 4, 6, 10, 13, 16, 17, 20, 23] gate=c1.r02.b:gate attempt=1 site=D3 xy=(255.2727, 1373.591) hp=12.0 active 8+0 kills=13 gold=63 mortal=2
+TRACE mine seed=0 t=1815 hold A+S gate=c1.r02.b:gate attempt=1 site=D3 xy=(169.2728, 1373.591) hp=12.0 active 8+0 kills=13 gold=63 mortal=2
+TRACE mine seed=0 t=1817 hold S gate=c1.r02.b:gate attempt=1 site=D3 xy=(162.9991, 1375.746) hp=12.0 active 8+0 kills=13 gold=63 mortal=2
+TRACE mine seed=0 t=1860 wave uid=[1, 2, 3, 4, 6, 10, 13, 16, 17, 20, 23] gate=c1.r02.b:gate attempt=1 site=D3 xy=(157.3641, 1525.784) hp=12.0 active 7+0 kills=14 gold=63 mortal=2
+TRACE mine seed=0 t=1929 wave uid=[1, 2, 3, 4, 6, 10, 13, 16, 17, 20, 23] gate=c1.r02.b:gate attempt=1 site=D3 xy=(158.6377, 1742.754) hp=12.0 active 6+0 kills=15 gold=66 mortal=2
+TRACE mine seed=0 t=1985 hold D+S gate=c1.r02.b:gate attempt=1 site=D3 xy=(158.6377, 1943.423) hp=12.0 active 6+0 kills=15 gold=66 mortal=2
+TRACE mine seed=0 t=1987 hold D gate=c1.r02.b:gate attempt=1 site=D3 xy=(160.7934, 1949.697) hp=12.0 active 6+0 kills=15 gold=66 mortal=2
+TRACE mine seed=0 t=2020 wave uid=[1, 2, 3, 4, 6, 10, 13, 16, 17, 20, 23] gate=c1.r02.b:gate attempt=1 site=D3 xy=(274.9959, 1955.332) hp=12.0 active 5+0 kills=16 gold=66 mortal=2
+TRACE mine seed=0 t=2145 wave uid=[1, 2, 3, 4, 6, 10, 13, 16, 17, 20, 23] gate=c1.r02.b:gate attempt=1 site=D3 xy=(715.7455, 1955.332) hp=12.0 active 4+0 kills=17 gold=66 mortal=2
+TRACE mine seed=0 t=2150 hold D+W gate=c1.r02.b:gate attempt=1 site=D3 xy=(726.4954, 1955.332) hp=12.0 active 4+0 kills=17 gold=66 mortal=2
+TRACE mine seed=0 t=2152 hold W gate=c1.r02.b:gate attempt=1 site=D3 xy=(732.7692, 1953.176) hp=12.0 active 4+0 kills=17 gold=66 mortal=2
+TRACE mine seed=0 t=2175 wave uid=[1, 2, 3, 4, 6, 10, 13, 16, 17, 20, 23] gate=c1.r02.b:gate attempt=1 site=D3 xy=(738.4042, 1874.806) hp=12.0 active 3+0 kills=18 gold=66 mortal=2
+TRACE mine seed=0 t=2207 wave uid=[1, 2, 3, 4, 6, 10, 13, 16, 17, 20, 23] gate=c1.r02.b:gate attempt=1 site=D3 xy=(738.4042, 1767.305) hp=12.0 active 2+0 kills=19 gold=66 mortal=2
+TRACE mine seed=0 t=2267 wave uid=[1, 2, 3, 4, 6, 10, 13, 16, 17, 20, 23] gate=c1.r02.b:gate attempt=1 site=D3 xy=(738.4042, 1552.302) hp=12.0 active 1+0 kills=20 gold=66 mortal=2
+TRACE mine seed=0 t=2313 hold A+W gate=c1.r02.b:gate attempt=1 site=D3 xy=(738.4042, 1387.467) hp=12.0 active 1+0 kills=20 gold=66 mortal=2
+TRACE mine seed=0 t=2316 hold A gate=c1.r02.b:gate attempt=1 site=D3 xy=(734.0928, 1378.503) hp=12.0 active 1+0 kills=20 gold=66 mortal=2
+TRACE mine seed=0 t=2327 finished pre_alive=1 pre_shots=11 pre_hostile=1 gate=c1.r02.b:gate attempt=1 site=D3 xy=(696.7717, 1374.554) hp=12.0 won 0+0 kills=21 gold=112 mortal=2
+RECEIPT c1.r02.b { "safe": false, "clear_gold": 38, "xp": 28, "mortal": 0, "bonus": "", "room_id": "c1.r02.b", "encounter_id": "river-000001:c1.r02.b:1", "room_type": "mine_room", "difficulty_id": "standard", "gold_before": 61, "picked_gold": 5, "collected_gold": 10, "upkeep": 2, "upkeep_due": 0, "net_gold": 51, "net_mortal": 0, "healed": 0.0 }
+A5 mine t=2327 disk=4 picked= trail=["c1.r01.a", "c1.r02.b"]
+TRACE mine seed=0 t=2327 hold  gate=c1.r02.b:gate attempt=1 site=D3 xy=(696.7717, 1374.554) hp=12.0 won 0+0 kills=21 gold=112 mortal=2
+TRACE mine seed=0 t=2447 post-clear +120 shots=0 shockwaves=0 gate=c1.r02.b:gate attempt=1 site=D3 xy=(696.7717, 1374.554) hp=12.0 won 0+0 kills=21 gold=112 mortal=2
+TRACE mine seed=0 t=2447 key F5 gate=c1.r02.b:gate attempt=1 site=D3 xy=(696.7717, 1374.554) hp=12.0 won 0+0 kills=21 gold=112 mortal=2
+TRACE mine seed=0 t=2447 key Escape gate=c1.r02.b:gate attempt=1 site=D3 xy=(696.7717, 1374.554) hp=12.0 won 0+0 kills=21 gold=112 mortal=2
+HUB mine portal_dungeon F / qingmao standard / E slots=1
+TRACE mine seed=0 t=2447 resumed gate=c1.r02.b:gate attempt=1 site=D3 xy=(696.7717, 1374.554) hp=12.0 won 0+0 kills=21 gold=112 mortal=2
+TRACE mine seed=0 t=2447 hold S gate=c1.r02.b:gate attempt=1 site=D3 xy=(696.7717, 1374.554) hp=12.0 won 0+0 kills=21 gold=112 mortal=2
+TRACE mine seed=0 t=2519 hold D gate=c1.r02.b:gate attempt=1 site=D3 xy=(696.7717, 1632.557) hp=12.0 won 0+0 kills=21 gold=112 mortal=2
+TRACE mine seed=0 t=2583 hold  gate=c1.r02.b:gate attempt=1 site=D3 xy=(926.1038, 1632.557) hp=12.0 won 0+0 kills=21 gold=112 mortal=2
+TRACE mine seed=0 t=2583 arrive (14, 25) gate=c1.r02.b:gate attempt=1 site=D3 xy=(926.1038, 1632.557) hp=12.0 won 0+0 kills=21 gold=112 mortal=2
+TRACE mine seed=0 t=2583 hold D gate=c1.r02.a:gate attempt=0 site=D3 xy=(926.1038, 1632.557) hp=12.0 won 0+0 kills=21 gold=112 mortal=2
+TRACE mine seed=0 t=2619 hold W gate=c1.r02.a:gate attempt=0 site=D3 xy=(1055.104, 1632.557) hp=12.0 won 0+0 kills=21 gold=112 mortal=2
+TRACE mine seed=0 t=2851 hold  gate=c1.r02.a:gate attempt=0 site=D3 xy=(1055.104, 801.218) hp=12.0 won 0+0 kills=21 gold=112 mortal=2
+TRACE mine seed=0 t=2851 arrive (16, 12) gate=c1.r02.a:gate attempt=0 site=D3 xy=(1055.104, 801.218) hp=12.0 won 0+0 kills=21 gold=112 mortal=2
+TRACE mine seed=0 t=2881 key Space gate=c1.r02.a:gate attempt=0 site=D3 xy=(1055.104, 801.218) hp=12.0 won 0+0 kills=21 gold=112 mortal=2
+TRACE mine seed=0 t=2881 hold D gate=c1.r02.a:gate attempt=0 site=D3 xy=(1055.104, 801.218) hp=12.0 won 0+0 kills=21 gold=112 mortal=2
+TRACE mine seed=0 t=2941 hold  gate=c1.r02.a:gate attempt=0 site=D3 xy=(1075.999, 801.218) hp=12.0 won 0+0 kills=21 gold=112 mortal=2
+TRACE mine seed=0 t=2941 dash contact 本房已选另一扇门，此门封闭 gate=c1.r02.a:gate attempt=0 site=D3 xy=(1075.999, 801.218) hp=12.0 won 0+0 kills=21 gold=112 mortal=2
+TRACE mine seed=0 t=2941 key F gate=c1.r02.a:gate attempt=0 site=D3 xy=(1075.999, 801.218) hp=12.0 won 0+0 kills=21 gold=112 mortal=2
+TRACE mine seed=0 t=2941 hold A gate=c1.r01.a:gate attempt=1 site=D3 xy=(1075.999, 801.218) hp=12.0 won 0+0 kills=21 gold=112 mortal=2
+TRACE mine seed=0 t=2982 hold  gate=c1.r01.a:gate attempt=1 site=D3 xy=(929.0823, 801.218) hp=12.0 won 0+0 kills=21 gold=112 mortal=2
+TRACE mine seed=0 t=2982 arrive (14, 12) gate=c1.r01.a:gate attempt=1 site=D3 xy=(929.0823, 801.218) hp=12.0 won 0+0 kills=21 gold=112 mortal=2
+TRACE mine seed=0 t=2982 hold A gate=c1.r01.a:gate attempt=1 site=D3 xy=(929.0823, 801.218) hp=12.0 won 0+0 kills=21 gold=112 mortal=2
+TRACE mine seed=0 t=3018 hold  gate=c1.r01.a:gate attempt=1 site=D3 xy=(800.0831, 801.218) hp=12.0 won 0+0 kills=21 gold=112 mortal=2
+TRACE mine seed=0 t=3018 arrive (12, 12) gate=c1.r01.a:gate attempt=1 site=D3 xy=(800.0831, 801.218) hp=12.0 won 0+0 kills=21 gold=112 mortal=2
+TRACE mine seed=0 t=3018 key F gate=c1.r01.a:gate attempt=1 site=D3 xy=(800.0831, 801.218) hp=12.0 won 0+0 kills=21 gold=112 mortal=2
+TRACE mine seed=0 t=3078 old room +60, trail=["c1.r01.a", "c1.r02.b"] gate=c1.r01.a:gate attempt=1 site=D3 xy=(800.0831, 801.218) hp=12.0 won 0+0 kills=21 gold=112 mortal=2
+COMPLETE mine
+GROWTH_ROOMS_JOURNEY checks=261 failures=0

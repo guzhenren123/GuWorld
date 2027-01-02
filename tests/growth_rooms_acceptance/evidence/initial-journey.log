@@ -1,0 +1,18 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+ROOMS_Q saves=C:/Users/Administrator/AppData/Local/Temp/opencode/Q-A-994aca66/red-2/Godot/app_userdata/GuWorld/rooms-Q-25776-2712499/
+FAIL X0 Q01 controlled well RM.inspect -> unsupported
+FAIL X0 Q01 controlled outside RM.inspect -> unsupported
+FAIL X0 Q02 controlled gap RM.inspect -> unsupported
+FAIL X0 Q03 controlled fork RM.inspect -> unsupported
+OPEN v1 seed=0 v=1 actor=character_ri_fang_yuan_proto gu=weapon_ri_moon_blade difficulty=standard pos={ "band": 3, "x": 352.0, "y": 224.0 } hint=
+OPEN well seed=0 v=1 actor=character_ri_fang_yuan_proto gu=weapon_ri_moon_blade difficulty=standard pos={ "band": 3, "x": 352.0, "y": 224.0 } hint=
+FAIL well Q01 default Enter -> v2 qingmao + rooms; got { "schema": 1, "character_id": "river-000001", "seed": 0, "generator_version": 1, "tick": 0 }
+BLOCKED well prerequisites; no dependent steps credited
+OPEN relic seed=0 v=1 actor=character_ri_fang_yuan_proto gu=weapon_ri_moon_blade difficulty=standard pos={ "band": 3, "x": 352.0, "y": 224.0 } hint=
+FAIL relic Q01 default Enter -> v2 qingmao + rooms; got { "schema": 1, "character_id": "river-000001", "seed": 0, "generator_version": 1, "tick": 0 }
+BLOCKED relic prerequisites; no dependent steps credited
+OPEN mine seed=0 v=1 actor=character_ri_fang_yuan_proto gu=weapon_ri_moon_blade difficulty=standard pos={ "band": 3, "x": 352.0, "y": 224.0 } hint=
+FAIL mine Q01 default Enter -> v2 qingmao + rooms; got { "schema": 1, "character_id": "river-000001", "seed": 0, "generator_version": 1, "tick": 0 }
+BLOCKED mine prerequisites; no dependent steps credited
+GROWTH_ROOMS_JOURNEY checks=41 failures=7
